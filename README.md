@@ -1,4 +1,4 @@
-# Buch-App
+# +°ღ wiktoria¹⁷★
 
 Persönliche Bibliothek für PDF-Bücher und Scans auf macOS und Android-Tablets. Lesen, Schreiben, Suchen, lokale Texterkennung und Sichern funktionieren ohne Konto. Google Drive ist optional. Die App hat keinen eigenen Server.
 
@@ -7,6 +7,21 @@ Persönliche Bibliothek für PDF-Bücher und Scans auf macOS und Android-Tablets
 [Geprüfte Installationsdateien für beide Mac-Architekturen und Android](docs/PRUEFUNG.md#installationsdateien-im-geprüften-lauf) · [Installationsanleitung](#installation-und-start)
 
 ![Bibliothek beim ersten Start mit Import für VSV VAk](docs/Bibliothek.png)
+
+## Neu in Version 0.2.0
+
+**Beim Aktualisieren** bleiben Paketkennung, Speicherorte und Buchdaten erhalten. Auf Android braucht ein Update denselben Signaturschlüssel wie die installierte App. Vor einem Wechsel der Test-APK unten die [Hinweise zur Signatur](#android-tablet) beachten und für jedes Buch eine ZIP-Sicherung anlegen.
+
+| Aktion | So geht es |
+| --- | --- |
+| [Markieren](docs/Textauswahl.png) | Text auswählen, einen der sechs Farbtöne antippen und **Markieren** wählen. Alternativ in der Zeichenleiste den Textmarker wählen und über die Wörter ziehen. Der Ring und das Häkchen zeigen die Auswahl. Das bunte Plus öffnet eigene Farben. Der Regler beginnt bei 30 %. |
+| Umfärben | Die vorhandene Markierung beim Lesen antippen oder mit **Auswahl** anklicken. Farbe oder Deckkraft ändern. Die zuletzt verwendete Einstellung gilt auch für neue Markierungen. **Auswahl aufheben** beendet die Bearbeitung. |
+| Radieren | **Zeichenwerkzeuge → Radierer** wählen. Einen Strich oder eine Textmarkierung antippen oder darüberstreichen. Eine mehrzeilige Markierung aus einer gemeinsamen Auswahl wird als Ganzes entfernt. **Rückgängig** und **Wiederholen** behandeln einen Radierzug als einen Schritt. Alternativ ein Objekt auswählen und **Löschen** drücken. |
+| [Randkommentar](docs/Randkommentar.png) | Text auswählen und **Kommentieren** drücken oder mit dem Werkzeug **Kommentar** eine Stelle antippen. Die Karte speichert beim Schreiben und beim Schließen. Zum Öffnen die Sprechblase am Außenrand antippen. Eine Zahl bündelt mehrere Karten, die sich über nummerierte Schalter wechseln lassen. Auf [schmalen Tablets](docs/Randkarte-Tablet.png) öffnet sich die Karte unten. |
+| [Lesezeichen](docs/Lesezeichen.png) | Ein leeres Symbol fügt ein Lesezeichen hinzu. Ein gefülltes Symbol öffnet die Rückfrage. Bei mehreren Einträgen zuerst die gewünschte Stelle auswählen. **Ja, entfernen** löscht nur diesen Eintrag. **Abbrechen** behält alle Einträge. Weitere Stellen über **Lesezeichen → Position merken** hinzufügen. Am Mac funktioniert ⌘B, unter Windows Strg+B. |
+| [Scananzeige](docs/Scananzeige.png) | Das Scan-Symbol in der Kopfzeile öffnet Zoom, Drehung, Beschnitt, Hell/Dunkel, Helligkeit und Kontrast. Die Ansicht wird pro Buch im Geräteprofil gespeichert. **Originaldarstellung** setzt die Anzeige zurück. OCR ergänzt die Textebene für Suche, Auswahl und Markierungen. Die sichtbare Schrift bleibt Teil der eingescannten Seite. |
+
+![Tatsächliche Browseransicht mit sechs Markerfarben und zwei Kommentaren im Beispielbuch](docs/Marker.png)
 
 ## Erstes Buch öffnen
 
@@ -29,7 +44,7 @@ Die Leseansicht beginnt auf geeigneten breiten Flächen mit einer zentrierten Ti
 
 | Ziel | Download und Installation |
 | --- | --- |
-| Mac ab macOS 13 mit Apple-Chip | `Buch-App-ARM64` herunterladen. ZIP entpacken, DMG öffnen und **Buch-App** nach **Programme** ziehen. |
+| Mac ab macOS 13 mit Apple-Chip | `Buch-App-ARM64` herunterladen. ZIP entpacken, DMG öffnen und die App nach **Programme** ziehen. |
 | Mac ab macOS 13 mit Intel-Prozessor | `Buch-App-X64` herunterladen und wie oben installieren. Unter **Über diesen Mac** wird der Prozessor angezeigt. |
 | Android-Tablet | `Buch-App-Android-Test` herunterladen. ZIP entpacken und `app-debug.apk` auf dem Tablet öffnen. Vor einem Installationswechsel die Hinweise zur Testsignatur weiter unten beachten. |
 
@@ -54,7 +69,7 @@ Für einen Mac mit macOS 13 oder neuer gibt es [vorbereitete Pakete](https://git
 3. Falls die Entwicklerwerkzeuge fehlen, auf dem Mac im Terminal `xcode-select --install` ausführen und die Installation abschließen.
 4. `Einrichten.command` im entpackten Ordner öffnen. Das [einsehbare Skript](packaging/Einrichten.command) prüft Dateien, kopiert die Vorlage in einen neuen Ordner, kompiliert den Druckhelfer und signiert die App lokal. Es erzeugt und prüft `Buch-App.dmg`. Das Abbild öffnen und die App nach **Programme** ziehen.
 
-Der separate Workflow erstellt diese Vorbereitung unter Linux bei Änderungen am Paketierungsskript oder auf manuellen Start. Der Quellstand kann vom neuesten App-Build abweichen. Für die neueste Ausgabe das fertige DMG aus **Buch-App bauen** bevorzugen. Es enthält zusätzlich die vom macOS-Packager eingebettete Integritätsprüfung für das Programmarchiv.
+Der separate Workflow erstellt diese Vorbereitung unter Linux bei Änderungen am Paketierungsskript oder auf manuellen Start. Der Quellstand kann vom neuesten App-Build abweichen. Für die neueste Ausgabe das fertige DMG aus **+°ღ wiktoria¹⁷★ bauen** bevorzugen. Es enthält zusätzlich die vom macOS-Packager eingebettete Integritätsprüfung für das Programmarchiv.
 
 ### Mac aus dem Quellcode
 
@@ -67,7 +82,7 @@ xcrun --find swiftc
 npm run mac
 ```
 
-Für ein Installationsabbild nach dem Beenden `npm run package:mac` ausführen. `release/Buch-App-arm64.dmg` bzw. `release/Buch-App-x64.dmg` öffnen und **Buch-App** nach **Programme** ziehen. Die App wird lokal ad hoc signiert. Es gibt keine Apple-Notarisierung oder Store-Veröffentlichung. Falls macOS ein heruntergeladenes Testpaket blockiert, kann derselbe Quellstand lokal gebaut werden.
+Für ein Installationsabbild nach dem Beenden `npm run package:mac` ausführen. `release/Buch-App-arm64.dmg` bzw. `release/Buch-App-x64.dmg` öffnen und die App nach **Programme** ziehen. Die App wird lokal ad hoc signiert. Es gibt keine Apple-Notarisierung oder Store-Veröffentlichung. Falls macOS ein heruntergeladenes Testpaket blockiert, kann derselbe Quellstand lokal gebaut werden.
 
 ### Android-Tablet
 
@@ -79,6 +94,20 @@ npm run android
 ```
 
 Alternativ die Datei `app-debug.apk` auf das Tablet kopieren und dort öffnen. Das ist eine Debug-APK. Aktualisierungen erfordern dieselbe Signatur. Ein neuer CI-Lauf kann einen anderen Schlüssel erzeugen. Vor einem Wechsel der Signatur alle Bücher als ZIP sichern, da eine Deinstallation die lokalen Daten entfernt. Für dauerhafte Nutzung denselben eigenen Signierschlüssel aufbewahren. Keinen Schlüssel in Git ablegen.
+
+**Für den Wechsel vom GitHub-Testpaket 0.1.0 auf 0.2.0** stehen [Signatur, Sicherung und der neue SHA-1-Fingerabdruck](docs/PRUEFUNG.md#installationsdateien-im-geprüften-lauf) im Prüfprotokoll. Die Testpakete haben verschiedene Schlüssel. Vor einer Deinstallation die Übertragungen abschließen und die Sicherungen außerhalb der App prüfen.
+
+### Browserprobe unter Windows
+
+Git und Node.js 24 installieren. Im ausgecheckten Projekt in PowerShell ausführen.
+
+```powershell
+npm.cmd ci
+npm.cmd run build
+npm.cmd run preview
+```
+
+[http://localhost:3000](http://localhost:3000) in Chrome oder Edge öffnen und eine PDF importieren. Für bereits gespeicherte Bücher dasselbe Browserprofil und dieselbe Adresse einschließlich Port verwenden. `127.0.0.1` und `localhost` führen getrennte Bibliotheken. Mit Strg+C den Server schließen. Die Probe erfordert kein Drive-Konto. Die Browserdaten werden beim Löschen der Websitedaten entfernt.
 
 ### Lokale Entwicklung und Tests
 
@@ -99,6 +128,7 @@ npm audit
 - `npm run samples` erzeugt unter `test-results/samples/` die öffentlichen Testmotive und synthetischen Test-PDFs. `npm test` und `npm run e2e` erledigen das automatisch. Die Länge der beiden langen Dokumente lässt sich mit `PAGES=500 npm run samples` verändern.
 - `npm run e2e` baut zuerst die App. Port 4173 muss frei sein. Auf Linux kann Playwright über `CHROMIUM_PATH` oder `/usr/bin/chromium` ein lokales Chromium verwenden.
 - `npm run build` erzeugt `dist/` mit Worker, Schriften und OCR-Daten. `npm run preview` zeigt diesen Stand lokal auf Port 3000. `npm run format` formatiert den gemeinsamen Quellcode.
+- Für den [Profilwechsel von 0.1 auf 0.2](checks/profile-upgrade.cjs) den früheren [Stand 05c4281](https://github.com/toska612/reference-book/commit/05c4281bdd3ae35abffebfc5944284634b84945a) in einem separaten Ordner mit `npm ci` und `npm run build` bauen. Im aktuellen Projekt `npm run samples`, `npm run build` und `node checks/profile-upgrade.cjs ../reference-book-0.1/dist` aufrufen. Den Pfad an den früheren Build anpassen. Der Test öffnet beide Versionen nacheinander in einem eigenen temporären Chromium-Profil.
 - Für den [zusätzlichen Konflikttest](checks/drive-profiles.cjs) zuerst `npm run samples`, `npm run build` und `npm run preview` ausführen. In einem zweiten Terminal `node checks/drive-profiles.cjs` starten. Der Test verwendet zwei frische Browserprofile und eine simulierte Drive-Schnittstelle.
 - Nach `npm run package:mac` und `npm run samples` öffnet `node scripts/test-desktop.mjs` das gepackte Programm mit einem eigenen Testprofil, importiert einen Scan, erkennt Text und prüft das Wiederöffnen einer Notiz.
 
@@ -110,8 +140,8 @@ npm audit
 | --- | --- |
 | Bearbeitbaren Stand aufbewahren | **Menü → ZIP-Sicherung** für jedes Buch. Das unverschlüsselte Paket enthält Original-PDF, Anmerkungen, Blätter, eigene Sticker und Bilder, Werkzeugsets, Verzeichnisse, Sammlungen, Lesezeichen, OCR und Ansicht. Privat und getrennt vom Gerät aufbewahren. |
 | Wieder einsteigen | In der leeren Bibliothek **Sicherung öffnen** oder **Einstellungen → ZIP-Sicherung wiederherstellen**. Auf leerem Profil wird die Ansicht mitgebracht. Bei vorhandenen Daten werden Versionen zusammengeführt. Für einen isolierten historischen Stand ein frisches Profil verwenden. |
-| Buch oder Sammlung weitergeben | **Drucken und Export → Buch / Sammlung**. Umfang, Anmerkungsarten und Papier wählen. Lesefilter und Randbeschnitt sind zunächst aus. Die Seite wird mit den gewählten Anmerkungen als Bild in eine PDF gesetzt. |
-| Vollständige Notizen ausgeben | **Alle Notizen** wählen. Optional **Zugehörige Buchseiten hinzufügen**. Bei aktiver Sammlung für das ganze Buch den Umfang **Buch** einstellen. Eingeklappte Kommentare und geschlossene Blätter sind enthalten. Reine Texte über **Markdown speichern** weiterverwenden. |
+| Buch oder Sammlung weitergeben | **Drucken und Export → Buch / Sammlung**. Umfang, Anmerkungsarten und Papier wählen. Lesefilter und Randbeschnitt sind zunächst aus. Das Seitenbild enthält die gewählten Zeichnungen und Marker. Kommentare liegen mit vollem Text als PDF-Notizen am Rand. Ihre Anzeige hängt vom verwendeten PDF-Programm ab. |
+| Vollständige Notizen ausgeben | **Alle Notizen** wählen. Optional **Zugehörige Buchseiten hinzufügen**. Bei aktiver Sammlung für das ganze Buch den Umfang **Buch** einstellen. Eingeklappte Kommentare und geschlossene Blätter sind enthalten. Über **Markdown speichern** Texte sowie markierte Zitate mit Farbcode und Deckkraft weiterverwenden. |
 | Ausgabe kontrollieren | **Vorschau erstellen**, Seiten durchblättern, dann PDF speichern, teilen oder im Systemdialog drucken. Alle drei Wege verwenden dieselbe Vorschau-PDF. |
 | Bild übernehmen | **Menü → Originalseite als PNG** oder mit **Ausschnitt** den gewünschten Bereich aufziehen. Danach speichern, kopieren oder in ein Blatt übernehmen. |
 
@@ -126,4 +156,4 @@ npm audit
 | Leertaste beim Ziehen · Esc | Verschieben und aktuelle Aktion beenden |
 | ⌥1 bis ⌥9 · ⇧⌘T | Favorisiertes Werkzeug und letztes geschlossenes Buch |
 
-Auf dem Tablet scrollt ein Finger, zwei Finger zoomen. Mit ausgewähltem Zeichenwerkzeug schreibt der Stift. Zum Ändern eines Stickers erst auswählen, dann an einer Ecke ziehen oder über den Körper verschieben. Der Knopf **Drehen** arbeitet in 15-Grad-Schritten. **Werkzeug einstellen** enthält Farben, Größe, Deckkraft, Formhilfen und Favoriten.
+Im Lesemodus scrollt auf dem Tablet ein Finger, zwei Finger zoomen. Mit aktivem Marker oder Radierer kann auch ein Finger markieren oder radieren. Mit ausgewähltem Zeichenwerkzeug schreibt der Stift. Zum Ändern eines Stickers erst auswählen, dann an einer Ecke ziehen oder über den Körper verschieben. Der Knopf **Drehen** arbeitet in 15-Grad-Schritten. **Werkzeug einstellen** enthält Farben, Größe, Deckkraft, Formhilfen und Favoriten.

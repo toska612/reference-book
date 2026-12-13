@@ -32,7 +32,23 @@ Der bei der technischen Prüfung leere öffentliche Standardbranch `main` enthie
 
 Sieben bearbeitbare Figma-Ansichten bilden Bibliothek, Doppelseite mit Navigation, Schreiben mit Karte und Blatt, Sammlungsraster, Hochformat, Querformat mit Sticker und Druckvorschau ab. Das persönliche Design ist separat verlinkt. Die App läuft ohne Figma-Verbindung. Lora hebt Titel hervor, Inter wird für Schaltflächen und Notizen verwendet. Creme, Blush, Altrosa und Pflaume sind in [app.css](../src/app.css) gebündelt. Die Schleife stammt aus dem Entwurf. Die übrigen eigenen Motive und Illustrationen liegen in [public](../public). Lesefilter wirken auf die Buchfläche.
 
-Der sichtbare Name ist in [native.ts](../src/native.ts), dem Fenstertitel in [index.html](../index.html), der Paketdefinition und den beiden Plattformen hinterlegt. Bei Umbenennung `productName` in [package.json](../package.json), `app.setName`, den Namen im Testskript und `app_name` im [Gradle-Modul](../android/app/build.gradle) abstimmen. Bei einer Änderung von `de.toska.buch` zusätzlich Java-Paket, App-Bundle-ID und Google-Client berücksichtigen. Vor einem Wechsel der Datenkennung eine ZIP-Sicherung anlegen.
+Für 0.2.0 wurden die sieben Ansichten und die vorhandenen Ebenen für Kopfzeile, Werkzeuge, Seiten und Karte über die Figma-Verbindung geprüft. Die Implementierung übernimmt die Creme- und Blushtöne, Lora, Inter, die Schleife und die abgerundeten Komponenten. Beim weiteren Abruf wurde das Aufruflimit des Starter-Tarifs erreicht. Die Aktualisierung der Entwurfsdatei mit dem neuen Schriftzug und den geänderten Bedienzuständen bleibt offen. Den Stand der laufenden App zeigen die [Browseraufnahmen](../README.md#neu-in-version-020).
+
+### Anzeigename und Bestandsschutz
+
+`displayName` in [package.json](../package.json) enthält **+°ღ wiktoria¹⁷★**. Die Oberfläche verwendet Lora Bold Italic, Inter und lokale Noto-Schriften. Das offene ღ wird im Schriftzug zusätzlich als Vektorkontur nach der Fotovorlage gezeichnet. Der zugängliche Name enthält die unveränderten Unicode-Zeichen. Die Schrift im Betriebssystem, im Browser-Tab und auf dem Android-Startbildschirm bestimmt die jeweilige Plattform.
+
+Der Browserseitentitel in [index.html](../index.html), das Android-Label im [Gradle-Modul](../android/app/build.gradle) und das macOS-Anzeigefeld `CFBundleDisplayName` entsprechen diesem Namen. `productName` bleibt für Dateinamen und den bisherigen Electron-Profilordner `Buch-App` reserviert. [Der Desktop-Start](../mac/main.cjs) legt die Pfade vor dem Wechsel des Anzeigenamens fest. `de.toska.buch`, `buch://app`, `https://appassets.androidplatform.net`, IndexedDB `BuchApp`, lokaler Geräteschlüssel, Drive-Zuordnungen und Sitzungsdatei bleiben bestehen. Der Wechsel erfordert keine Datenbankmigration. Ein anderer Android-Signierschlüssel kann trotzdem eine direkte Aktualisierung verhindern.
+
+Farbe und Deckkraft bleiben Teil jeder Anmerkung. Die letzte Werkzeugwahl liegt im Geräteprofil. Neue mehrzeilige Markierungen teilen eine optionale Gruppenkennung. Alte, separat gespeicherte Zeilen bleiben unabhängig editierbar, da sich ihre Zusammengehörigkeit nicht zuverlässig rekonstruieren lässt. Beim Radieren erhalten direkte Treffer Vorrang vor Treffern im Toleranzbereich. Die Zeichenreihenfolge entscheidet bei Überlagerung. Der Radierzug wird erst beim Loslassen als gemeinsame lokale Transaktion gespeichert.
+
+Die Position von Randkarten bleibt in PDF-Punkten gespeichert. Die Seitentransformation projiziert den Anker vor der Bündelung auf Bildschirmkoordinaten. Der Platz für die 44 Pixel großen Schaltflächen liegt außerhalb der beschnittenen Seite. Blätter, Sticker und importierte PDF-Anmerkungen werden durch den Radierer im Buch nicht gelöscht.
+
+### Spätere Scanaufbereitung
+
+- **Begradigung** lohnt sich bei einheitlich schiefen Zeilen und kann die OCR verbessern. Eine spätere Funktion sollte den Winkel pro Seite schätzen, eine Vorschau anbieten und eine umkehrbare Abbildung für Textrechtecke und Anmerkungen mitführen.
+- **Buchfalzkorrektur** ist vor allem bei stark gekrümmten Zeilen in gebundenen Vorlagen hilfreich. Sie benötigt ein nichtlineares Verzerrungsmodell und eine Qualitätskontrolle am Innenrand. Für flache Scans ist der zusätzliche Aufwand meist entbehrlich. Beide Korrekturen sollten eine abgeleitete Ansicht erzeugen und das Original erhalten.
+- **Optionaler OCR-Lesemodus** könnte erkannte Textblöcke mit wählbarer Schrift, Größe und Zeilenabstand neu umbrechen. Vorher müssen Lesereihenfolge, Spalten, Tabellen, Fußnoten und Überschriften geprüft werden. Jeder Abschnitt braucht eine Rückverknüpfung zu Originalseite und Textkoordinaten. Für zweifelhafte Stellen sollte die Originalansicht direkt erreichbar bleiben. Die aktuelle Version arbeitet mit der vorhandenen PDF und ihrer Textebene.
 
 ## Vorbilder, Komponenten und Lizenzen
 
@@ -44,7 +60,7 @@ Die [Okular-Menüs](https://github.com/KDE/okular/blob/518e5cc44915c29d5589de895
 | Tesseract.js, Tesseract und Sprachdaten | Apache-2.0, [Worker-API](https://github.com/naptha/tesseract.js/blob/master/docs/api.md). Die npm-Verpackungen der Sprachdaten weisen MIT aus. |
 | React, React DOM, pdf-lib, fontkit, Zod, noble-hashes | MIT. [PDF-Erzeugung](https://pdf-lib.js.org/) und [Datenprüfung](https://zod.dev/). |
 | Dexie und React-Anbindung, zip.js | Apache-2.0 für [Dexie](https://dexie.org/), BSD-3-Clause für [zip.js](https://gildas-lormeau.github.io/zip.js/). |
-| Inter, Lora, Lucide | SIL OFL 1.1 für die Schriften. [Lucide](https://lucide.dev/license) mit ISC und Hinweisen zu Feather. |
+| Inter, Lora, Noto Sans Georgian, Noto Sans Symbols 2, Lucide | SIL OFL 1.1 für die Schriften. [Lucide](https://lucide.dev/license) mit ISC und Hinweisen zu Feather. |
 | Electron, Apple-Systemframeworks | Electron MIT mit den im Paket enthaltenen Chromium-Hinweisen. [Schlüsselbundzugriff](https://www.electronjs.org/docs/latest/api/safe-storage), [PDFKit](https://developer.apple.com/documentation/pdfkit/pdfdocument). |
 | AndroidX, Google Play-Dienste | AndroidX unter Apache-2.0, Google Play-Dienste unter den [Google-Bedingungen](https://developers.google.com/terms). [Lokale Inhalte](https://developer.android.com/develop/ui/views/layout/webapps/load-local-content), [Stift](https://developer.android.com/develop/ui/views/touch-and-input/stylus-input/advanced-stylus-features), [Druck](https://developer.android.com/training/printing/custom-docs). |
 

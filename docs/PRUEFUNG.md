@@ -1,30 +1,49 @@
-# Prüfprotokoll vom 13. Dezember 2026
+# +°ღ wiktoria¹⁷★ · Prüfung der Version 0.2.0
 
-Quellstand der Anwendung [ea65871](https://github.com/toska612/reference-book/commit/ea65871ac00377020bdf66914e70d2d2263f4d68) · [Anforderungsmatrix](MATRIX.md) · [Start und Installation](../README.md)
+13. Dezember 2026 · [App-Code c10b28c](https://github.com/toska612/reference-book/commit/c10b28c9332ae2550d9d18897539a9e835cc7f06) · [Prüfstand f1b8c99](https://github.com/toska612/reference-book/commit/f1b8c99c0b60b753d8f5fbb23806e5264460771d) · [Anforderungsmatrix](MATRIX.md) · [Start und Installation](../README.md)
 
 ## Ausgeführte Prüfungen
 
-- Arbeitsumgebung mit Linux x86_64, Node 24.22.3, npm 11.19.1, Chromium 156, JDK 21.0.13.1, Gradle 8.13 und Android SDK 36. Kein angeschlossenes Tablet, kein beschleunigter Android-Emulator. Die macOS-Prüfungen in GitHub Actions sind getrennt ausgewiesen.
-- `npm run check` und `npm run build` erfolgreich. Vite weist auf zwei große JavaScript-Dateien hin. Die Berichterstellung und ZIP-Verarbeitung werden bei Bedarf geladen. `npm audit` und `npm audit --omit=dev` meldeten bei der Prüfung keine bekannten Schwachstellen.
-- `npm test` mit 12 bestandenen Tests. Reale PDF-Datei und Positionen, simulierte IndexedDB für die Datenlogik, Offline-Zustände und Abgleich mit Testgegenstelle. `npm run e2e` beziehungsweise nach dem Build `npx playwright test` mit 11 bestandenen Bedienabläufen im Browser und echter IndexedDB. [Testfälle](../tests/e2e/app.spec.ts)
-- [Zwei-Profile-Test](../checks/drive-profiles.cjs) gegen den gebauten lokalen Leser bestanden. Zwei Offline-Bearbeitungen desselben Blatts, Konfliktauswahl, Übernahme von Stand B in Profil A, genau eine Übertragung des Originals. Google-Autorisierung und Drive-HTTP-Antworten waren simuliert.
-- Zusätzliche Sichtprüfung der Bibliothek, Lese- und Schreibansicht, Werkzeugleiste, Tabletansichten und Druckvorschau. In einem weiteren Durchlauf einen Sticker umbenannt, im Blatt platziert und den gespeicherten Markdown-Inhalt kontrolliert.
-- Desktop-Paket mit Electron 45.7.0 unter Linux geöffnet. Der paketierte Test lädt einen Scan über `buch://app`, führt die lokale OCR aus und öffnet ein gespeichertes Blatt nach Neuladen wieder. Die plattformspezifischen Dialoge und OAuth wurden dabei nicht aufgerufen.
-- Android-APK lokal mit `assembleDebug` gebaut und mit `apksigner verify --verbose --print-certs` geprüft. Deutsche und englische Sprachdaten sind enthalten. Das Android-Modul enthält keine separaten Java-Unit-Tests. Der Gradle-Hinweis auf veraltete Funktionen betrifft den späteren Wechsel auf Gradle 9.
+- `npm run check`, `npm test` mit **16 von 16** Tests und `npm run build` waren erfolgreich. Vite weist auf zwei große JavaScript-Dateien hin. `npm audit` und `npm audit --omit=dev` meldeten keine bekannten Schwachstellen.
+- `npx playwright test` prüft [11 bestehende](../tests/e2e/app.spec.ts) und [8 zusätzliche Abläufe](../tests/e2e/updates.spec.ts) mit echter IndexedDB und erzeugten Test-PDFs. Unter Linux mit Chromium 156 bestanden **19 von 19** Tests. Im [ersten Windows-Lauf](https://github.com/toska612/reference-book/actions/runs/49176303572/job/151278511185) lieferte die Zwischenablage den Windows-Zeilenumbruch CRLF. Der Test vergleicht nun nach Vereinheitlichung der Zeilenumbrüche weiterhin alle Zeilen, Tabulatoren und Zellen. Im [Wiederholungslauf unter Windows Server 2025](https://github.com/toska612/reference-book/actions/runs/49176763094/job/151279958979) bestanden **19 von 19** Tests.
+- Beim [Versionswechsel](../checks/profile-upgrade.cjs) legte der frühere [Build 0.1](https://github.com/toska612/reference-book/commit/05c4281bdd3ae35abffebfc5944284634b84945a) Daten in einem frischen Chromium-Profil an. Nach Beenden des Browsers öffnete 0.2 unter derselben Adresse die Sammlung, das Lesezeichen, die Randnotiz und das Blatt. SHA-256 der Original-PDF, Gerätekennung, alle acht Datensätze mit Versionen und ihre acht ausstehenden Übertragungen waren identisch. Enthalten waren auch die alte Textmarkierung, der importierte Sticker und seine Platzierung. Die variable Leseposition ist vom Gleichheitsvergleich ausgenommen.
+- Der [Zwei-Profile-Test](../checks/drive-profiles.cjs) bestätigte zwei Offline-Bearbeitungen desselben Blatts, Konfliktauswahl, Übernahme von Stand B in Profil A und genau eine Übertragung des Originals. Google-Autorisierung und Drive-HTTP-Antworten waren simuliert. Die [Datenprüfungen](../tests/unit/flows.test.ts) umfassen auch Übertragung der Markerwerte, vollständigen Kommentartext und Löschungen.
+- Ein weiterer Wechsel von 0.1.0 auf 0.2.0 mit beiden gepackten Electron-Versionen unter Linux nutzte ein isoliertes Benutzerverzeichnis ohne explizite Profilvorgabe. Beide Versionen verwendeten denselben Standardpfad für `userData` und `sessionData`. Die neue App öffnete Buch, Lesezeichen und Blatt aus der alten Version. Sie öffnete außerdem einen Scan über `buch://app`, führte die lokale OCR aus und lud das gespeicherte Blatt erneut.
+- Die lokale Debug-APK wurde mit JDK 21, Gradle 8.13 und Android SDK 36 gebaut. `apksigner` bestätigte die Signatur. `aapt` bestätigte Anzeigename, Version und unveränderte Kennung. Kein physisches Tablet oder beschleunigter Android-Emulator war angeschlossen.
+
+## Neue Bedienabläufe
+
+| Bereich | Geprüftes Ergebnis |
+| --- | --- |
+| [Marker](Marker.png) und [Textauswahl](Textauswahl.png) | Zwei Farben und 30 bzw. 35 Prozent Deckkraft blieben beim Wiederöffnen erhalten. Der letzte Farbton blieb ausgewählt. Umfärben auf Mint und eine eigene Farbe sowie Löschen ließen die andere Markierung unverändert. Farbe, Deckkraft und Text wurden im PDF-Bericht, im Markdown und im wiederhergestellten ZIP geprüft. Ein zusätzlicher Maustest bestätigte den Wechsel auf Hellblau mit 50 Prozent und das erneute Öffnen mit dieser Einstellung. |
+| [Randkarte](Randkommentar.png) und [Tablet](Randkarte-Tablet.png) | Anker außerhalb der Seite, mindestens 44 × 44 Pixel, Zoom, Drehung, Beschnitt, Wechsel der Seite und Ansicht, gebündelte Symbole, sofortiges Schließen und erneutes Öffnen. Auch das Ende einer langen Notiz war nach dem Neustart in Suche und Bericht lesbar. PDF-Randanmerkung und Markdown enthielten den vollständigen Text. |
+| [Lesezeichen](Lesezeichen.png) | Hinzufügen, Abbrechen, Auswahl unter mehreren Einträgen, Listenaktion, Tastatur mit und ohne Texteingabe sowie ein Wechsel zur rechten Buchseite. Die aktive Sammlung blieb erhalten. |
+| Radierer | Antippen und Ziehen auf Buchseiten und in gedrehter Doppelseite mit Sammlung. Auswahl und Löschen, Rückgängig und Wiederholen, unberührte Originalseite und identische Änderungen in beiden Ansichten. [Einzeltests](../tests/unit/interaction.test.ts) prüfen überlappende Striche und Marker sowie ausgesparte Sticker und Kommentare. |
+| [Anzeigename](Bibliothek.png) | Unicode-Zeichen, kursive Schrift mit Gewicht 700 und hochgestellte 17 in der App, Seitentitel und Über-Ansicht. Der gesonderte Importknopf behält den Buchtitel „VSV VAk“. |
+| [Scan](Scananzeige.png) | OCR, Auswahl und Markierung, geänderte Helligkeit und Kontrast, dunkle Ansicht, Wiederöffnen und Rücksetzen ohne Änderung am Kommentar. [Mögliche spätere Scanaufbereitung](TECHNIK.md#spätere-scanaufbereitung) und [offener Figma-Abgleich](TECHNIK.md#gestaltung-und-anpassung) sind dokumentiert. |
 
 ## Installationsdateien im geprüften Lauf
 
-Beide Jobs waren erfolgreich. Auf dem [Intel-Mac mit macOS 15.8.3](https://github.com/toska612/reference-book/actions/runs/49135849486/job/151149305592) wurden die Swift-Druckhilfe für beide Prozessoren kompiliert und beide App-Pakete ad hoc signiert. `codesign --verify --deep --strict` und `hdiutil verify` waren für beide Varianten erfolgreich. Der Test der gepackten Intel-App hat die lokale OCR und das erneute Öffnen eines beschriebenen Blatts bestätigt. Die ARM64-App wurde auf diesem Intel-Rechner nicht ausgeführt. Die Geräteabnahme bleibt offen. Der [Android-Job](https://github.com/toska612/reference-book/actions/runs/49135849486/job/151149305809) hat die APK gebaut sowie alle 12 Daten- und 11 Browsertests bestätigt.
+Alle drei Jobs waren erfolgreich. Auf dem [Intel-Mac mit macOS 15.8.3](https://github.com/toska612/reference-book/actions/runs/49176763094/job/151279958580) wurden die Swift-Druckhilfe für beide Prozessoren kompiliert und beide App-Pakete ad hoc signiert. `codesign --verify --deep --strict` und `hdiutil verify` waren für beide Varianten erfolgreich. Der [Test der gepackten Intel-App](../scripts/test-desktop.mjs) bestätigte den Anzeigenamen, das Öffnen des Testprofils, lokale OCR und das Wiederöffnen eines beschriebenen Blatts. Das Paket für Apple-Chips wurde auf diesem Intel-Rechner nicht ausgeführt. Beide Mac-Pakete haben keine Apple-Notarisierung.
 
-Im [GitHub-Lauf 49135849486](https://github.com/toska612/reference-book/actions/runs/49135849486) wurden die folgenden ZIP-Dateien abgelegt. Für den Download bei GitHub anmelden. Aufbewahrung bis 20. Dezember 2026 laut GitHub, anschließend über **Buch-App bauen → Run workflow** oder die [lokalen Buildbefehle](../README.md#installation-und-start) neu erstellen.
+Der [Android-Job](https://github.com/toska612/reference-book/actions/runs/49176763094/job/151279958907) baute die APK und bestätigte 16 Daten- und 19 Browserprüfungen unter Ubuntu. Die [Windows-Prüfung](https://github.com/toska612/reference-book/actions/runs/49176763094/job/151279958979) nutzte Chromium unter Windows Server 2025.
 
-| Paket | SHA-256 des heruntergeladenen ZIP laut GitHub |
+Die drei ZIP-Dateien liegen im [GitHub-Lauf 49176763094](https://github.com/toska612/reference-book/actions/runs/49176763094). Zum Herunterladen bei GitHub anmelden. Aufbewahrung bis 20. Dezember 2026 laut GitHub. Anschließend über **+°ღ wiktoria¹⁷★ bauen → Run workflow** oder die [lokalen Buildbefehle](../README.md#installation-und-start) neu erstellen.
+
+| Paket | SHA-256 des ZIP-Archivs laut GitHub |
 | --- | --- |
-| [Mac mit Apple-Chip](https://github.com/toska612/reference-book/actions/runs/49135849486/artifacts/16684749849) | `a3d797700602be970b4f902e50837f3ea03ff81af912629821c51ca0e252748d` |
-| [Mac mit Intel-Prozessor](https://github.com/toska612/reference-book/actions/runs/49135849486/artifacts/16684924055) | `2e29157760e545fb376cf73f91664db3c812a0b18d93f04527dcfcc8a9dc904e` |
-| [Android-Tablet](https://github.com/toska612/reference-book/actions/runs/49135849486/artifacts/16684599190) | `4f4d494e1ac5f34fb4f3bc5a23881228cb2ddf8e7d995c0771df9a89553829cd` |
+| [Mac mit Apple-Chip](https://github.com/toska612/reference-book/actions/runs/49176763094/artifacts/16701878238) | `9ce20e048d50df8461bb8dece0d389a08a617d297e9a6e87777ed78af951d1ee` |
+| [Mac mit Intel-Prozessor](https://github.com/toska612/reference-book/actions/runs/49176763094/artifacts/16701659111) | `8327286a0acb03336757f1961e824189efae768b26471bf8da31bc4d382d6683` |
+| [Android-Tablet](https://github.com/toska612/reference-book/actions/runs/49176763094/artifacts/16702427328) | `750cfc311f1957e6e5c3e6fa0610a07d6cbed7c9f5f41d2de8172357e2e7bd02` |
 
-Die Android-Datei wurde nach dem Upload erneut abgerufen. Der ZIP-Prüfwert und die APK-Signatur (v2) sind gültig. 232 Dateien im Ordner `assets` stimmten byteweise mit dem lokalen Build überein. Für die Android-OAuth-Konfiguration dieser einen APK lautet der SHA-1-Fingerabdruck des Testzertifikats `F9:A9:F7:04:86:31:CA:23:81:BB:D1:7D:CB:FA:80:C1:9D:05:65:FB`. Für andere Builds die Signatur erneut prüfen.
+**Android-Update und Datensicherung** · Die Anwendung behält den Paketnamen `de.toska.buch`. Die geprüfte Test-APK trägt einen anderen Schlüssel als die GitHub-Testversion 0.1.0. Android erlaubt damit kein direktes Update. Wer den bisherigen Schlüssel hat, kann damit eine aktualisierte APK erstellen. Andernfalls vor einer Deinstallation den Synchronisierungsstand prüfen, **jedes Buch über Menü → ZIP-Sicherung sichern** und die ZIP-Dateien außerhalb der App aufbewahren. Wiederherstellung an einem getrennten Profil prüfen. Eine Deinstallation löscht lokale Daten. Die Sicherung enthält das Buch und die Bearbeitungen. Drive-Anmeldedaten und die Warteschlange laufender Übertragungen sind davon ausgenommen.
+
+Die Android-Datei wurde nach dem Upload erneut abgerufen. Der ZIP-Prüfwert und die APK-Signatur (v2) sind gültig. Alle 240 Dateien in `assets` stimmen byteweise mit dem lokalen Build überein. Das Android-Label lautet **+°ღ wiktoria¹⁷★**, der Versionscode ist 2.
+
+- SHA-256 der entpackten APK `34ad8bf95de970bc2ec07edd3415db28a2aed289308234466b611827b90df147`
+- SHA-1 des Testzertifikats für [Google OAuth](GOOGLE.md#android) bei dieser APK `56:84:FC:4A:67:FE:C8:CE:A3:5D:30:B2:38:0C:B7:CC:8D:5D:F6:0B`
+
+Für weitere Builds den Fingerabdruck erneut prüfen. Bei Google Drive das bestehende Google-Projekt beibehalten.
 
 ## 13 Szenarien
 
