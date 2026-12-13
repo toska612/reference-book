@@ -86,7 +86,7 @@ public final class MainActivity extends Activity {
         }
         WebViewCompat.addWebMessageListener(web,"buch",Collections.singleton(ORIGIN),
             (view,message,source,mainFrame,proxy)->{
-                if(!mainFrame || !ORIGIN.equals(source.toString()))return;
+                if(!mainFrame || !ORIGIN.equals(source.getScheme()+"://"+source.getAuthority()))return;
                 try{
                     JSONObject q=new JSONObject(message.getData());
                     Reply reply=new Reply(proxy,q.getString("id"));

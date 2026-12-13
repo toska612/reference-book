@@ -1,0 +1,216 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { db, save, current, hash, merge, type Revision, integrate, transaction } from '../../src/db'
+import { archive, restore } from '../../src/archive'
+import { reconcile, Drive, type Remote } from '../../src/sync'
+import {
+  styleFor,
+  range,
+  rows,
+  resize,
+  geometry,
+  type Word,
+  type IndexPage,
+  type Sheet,
+  type Mark,
+  type Book,
+} from '../../src/model'
+import { extract, label, matches, suggestions, defaultSearch } from '../../src/text'
+import { plan, type PrintOptions } from '../../src/reportPlan'
+import { readFileSync } from 'node:fs'
+
+const file = new Blob([new Uint8Array(readFileSync('test-results/samples/Text.pdf'))], {
+  type: 'application/pdf',
+})
+const id = await hash(file)
+const book: Book = {
+  kind: 'book',
+  title: 'Test',
+  cover: 'data:image/png;base64,QQ==',
+  count: 8,
+  author: '',
+  size: file.size,
+  scan: false,
+  outline: [],
+  labels: [],
+  first: { w: 595, h: 842 },
+}
+const sheet: Sheet = {
+  kind: 'sheet',
+  page: 3,
+  name: 'Blatt',
+  text: 'Fassung 1',
+  paper: 'Punktiert',
+  size: 16,
+}
+let device = 'mac'
+const reset = async () => {
+  await Promise.all(db.tables.map((t) => t.clear()))
+}
+beforeEach(async () => {
+  vi.unstubAllGlobals()
+  device = 'mac'
+  vi.stubGlobal('localStorage', { getItem: () => device, setItem: () => {} })
+  await reset()
+  await db.files.put({ id, blob: file })
+  await save(id, id, book)
+})
+test('keeps unsent changes and resumes after disconnection, transfers PDF once', async () => {
+  const files = new Map<string, Blob>()
+  let fails = true,
+    uploads = 0
+  const remote: Remote = {
+    list: async () => Array.from(files.keys(), (name) => ({ name, id: name })),
+    get: async (f) => files.get(f.name)!,
+    put: async (name, blob) => {
+      if (name.endsWith('pdf')) uploads++
+      else if (fails) throw Error('offline')
+      files.set(name, blob)
+    },
+  }
+  await save(id, 'sheet', sheet)
+  await expect(reconcile(remote)).rejects.toThrow('offline')
+  expect(await db.pending.count()).toBe(2)
+  fails = false
+  await reconcile(remote)
+  expect(await db.pending.count()).toBe(0)
+  const snapshot = await archive(id)
+  await save(id, 'sheet', { ...sheet, text: 'Auf dem Mac' })
+  await save(id, 'noteA', { ...sheet, name: 'Neu auf Mac' })
+  await reconcile(remote)
+  expect(uploads).toBe(1)
+  await reset()
+  device = 'tablet'
+  await restore(snapshot)
+  await save(id, 'sheet', { ...sheet, text: 'Auf dem Tablet' })
+  await save(id, 'noteB', { ...sheet, name: 'Neu auf Tablet' })
+  await reconcile(remote)
+  expect((await db.heads.get('sheet'))!.versions).toHaveLength(2)
+  expect(await db.heads.where('kind').equals('sheet').count()).toBe(3)
+  await reset()
+  await reconcile(remote)
+  expect(await db.heads.where('kind').equals('sheet').count()).toBe(3)
+  expect((await db.heads.get('sheet'))!.versions).toHaveLength(2)
+  await save(id, 'sheet', { ...sheet, text: 'Gelöst' }, true)
+  await reconcile(remote)
+  expect((await db.heads.get('sheet'))!.versions).toHaveLength(1)
+  expect(await hash((await db.files.get(id))!.blob)).toBe(id)
+  expect(uploads).toBe(1)
+})
+test('concurrent deletion is visible until deliberately resolved', async () => {
+  const a = await save(id, 'k', sheet)
+  const b = await save(id, 'k', null)
+  const c: Revision = {
+    ...a,
+    rev: 'neu',
+    clock: { mac: 1, tablet: 1 },
+    value: { ...sheet, text: 'Wichtig' },
+  }
+  await transaction(() => integrate(c))
+  const h = await db.heads.get('k')
+  expect(h?.versions).toHaveLength(2)
+  expect(current(h)).toEqual(c.value)
+  expect(merge(merge([b], c), a)).toEqual(merge(merge([a], c), b))
+  await save(id, 'k', null, true)
+  expect(current(await db.heads.get('k'))).toBeNull()
+})
+test('resumable upload probes accepted range on retry and sends the missing bytes', async () => {
+  const session = 'https://www.googleapis.com/upload/drive/v3/files?upload_id=test'
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(null, { status: 200, headers: { Location: session } }))
+    .mockRejectedValueOnce(Error('Unterbrochen'))
+    .mockResolvedValueOnce(new Response(null, { status: 308, headers: { Range: 'bytes=0-262143' } }))
+    .mockResolvedValueOnce(new Response(null, { status: 200 }))
+  vi.stubGlobal('fetch', fetchMock)
+  const d = new Drive('simuliert', 'person', new AbortController().signal),
+    b = new Blob([new Uint8Array(300000)])
+  await expect(d.put('abc', b)).rejects.toThrow('Unterbrochen')
+  await d.put('abc', b)
+  expect(fetchMock.mock.calls[2][1].headers.get('Content-Range')).toBe('bytes */300000')
+  expect(fetchMock.mock.calls[3][1].headers.get('Content-Range')).toBe('bytes 262144-299999/300000')
+  expect(await db.state.count()).toBe(0)
+})
+test('restore rejects invalid data before replacing local work', async () => {
+  await save(id, 'sheet', sheet)
+  await expect(restore(new Blob(['kein Archiv']))).rejects.toThrow()
+  expect(current(await db.heads.get('sheet'))).toEqual(sheet)
+})
+test('phrase search keeps positions over hyphenation, table layout, printed TOC and labels', () => {
+  const w = (s: string, x: number, line: number): Word => ({
+    s,
+    x,
+    line,
+    y: line * 18,
+    h: 10,
+    w: s.length * 7,
+  })
+  const words = [w('Blumen-', 10, 1), w('garten', 10, 2), w('im', 55, 2), w('Juni', 78, 2)]
+  const idx: IndexPage = { page: 1, words, ocr: true, book: id, id: id + ':1', w: 595, h: 842 }
+  expect(matches(idx, { ...defaultSearch, q: 'blumengarten im' })[0].words).toEqual(words.slice(0, 3))
+  expect(matches(idx, { ...defaultSearch, q: 'juni', sensitive: true })).toHaveLength(0)
+  expect(matches(idx, { ...defaultSearch, q: 'Juni nie', mode: 'all' })).toHaveLength(0)
+  expect(matches(idx, { ...defaultSearch, q: 'Juni nie', mode: 'any' })).toHaveLength(1)
+  expect(extract([w('A', 1, 1), w('B', 80, 1), w('C', 1, 2)], true)).toBe('A\tB\nC')
+  const maps = [
+    { page: 1, first: 1, format: 'i', prefix: '' },
+    { page: 5, first: 1, format: '1', prefix: '' },
+  ]
+  expect(label(4, [], maps)).toBe('iv')
+  expect(label(6, [], maps)).toBe('2')
+  expect(
+    suggestions(
+      { ...idx, words: [w('Rosen', 1, 1), w('.....', 60, 1), w('2', 180, 1)] },
+      true,
+      (s) => Number(s) + 4,
+    ),
+  ).toMatchObject([{ name: 'Rosen', page: 6 }])
+})
+test('four arrangements and four corner handles preserve original coordinates and ratio', () => {
+  const pages = range('5, 1, 7-6', 8)
+  expect(rows(pages, 'cover', 3, true)).toEqual([[5], [7, 1], [6]])
+  expect(rows(pages, 'single', 3)).toHaveLength(4)
+  expect(rows(pages, 'double', 3)).toHaveLength(2)
+  expect(rows(pages, 'grid', 3)[0]).toEqual([5, 1, 7])
+  for (const corner of ['bl', 'br', 'tl', 'tr']) {
+    const box = resize({ x: 20, y: 25, w: 70, h: 35 }, { x: 130, y: 125 }, corner, true)
+    expect(box.w / box.h).toBe(2)
+  }
+})
+test('notes and sheets referencing the same book page print that page only once', () => {
+  const m: Mark = {
+    kind: 'mark',
+    page: 3,
+    x: 1,
+    y: 2,
+    w: 22,
+    h: 26,
+    rotation: 0,
+    tool: 'comment',
+    text: 'Lang',
+    ...styleFor('comment'),
+  }
+  const all = [
+    { ...m, id: 'a' },
+    { ...m, id: 'b' },
+    { ...sheet, id: 'c' },
+    { ...m, id: 'd', sheet: 'c' },
+  ]
+  const o: PrintOptions = {
+    mode: 'notes',
+    pages: [3, 7],
+    withPages: true,
+    skip: [],
+    exclude: [],
+    ink: false,
+    plain: false,
+    paper: 'A4',
+    scale: 100,
+    crop: false,
+    filter: false,
+    chapterSort: false,
+  }
+  expect(plan(all, o).pageList).toEqual([3])
+  expect(plan(all, o).notes).toHaveLength(3)
+  expect(plan(all, { ...o, skip: ['Notizblatt'] }).notes).toHaveLength(2)
+})

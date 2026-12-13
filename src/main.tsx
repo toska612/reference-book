@@ -1,0 +1,582 @@
+import { createRoot } from 'react-dom/client'
+import { useEffect, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import {
+  Library,
+  Layers,
+  Bookmark,
+  NotebookPen,
+  Cloud,
+  Settings,
+  Plus,
+  ArchiveRestore,
+  Search,
+  ArrowRight,
+  BookOpen,
+  History,
+  X,
+  FileUp,
+  FolderOpen,
+  ChevronRight,
+  Monitor,
+  FileText,
+} from 'lucide-react'
+import { db, items, current, type Local } from './db'
+import {
+  type Book,
+  type Item,
+  type View,
+  type Collection,
+  type Bookmark as BookmarkData,
+  type Mark,
+  type Sheet,
+  fresh,
+  tools,
+} from './model'
+import { importPDF, loadPDF, type PDF } from './pdf'
+import { Reader, KeySettings } from './Reader'
+import { Btn, Bow, Modal, usePref, Check, Slider, failure, alertError } from './ui'
+import { tablet, APP, output } from './native'
+import { archive, restore } from './archive'
+import { DriveDialog, useSync } from './DriveDialog'
+import '@fontsource/lora/latin-500.css'
+import '@fontsource/lora/latin-400-italic.css'
+import '@fontsource/inter/latin-400.css'
+import '@fontsource/inter/latin-500.css'
+import '@fontsource/inter/latin-600.css'
+import './app.css'
+const testBuild = document.querySelector<HTMLMetaElement>('meta[name="android-test-build"]')?.content
+type Session = { id: string; pdf: PDF; initial: View }
+const navigation = {
+  Bibliothek: Library,
+  Sammlungen: Layers,
+  Lesezeichen: Bookmark,
+  Notizen: NotebookPen,
+}
+function App() {
+  const books =
+    useLiveQuery(async () =>
+      items<Book>(await db.heads.where('kind').equals('book').toArray(), 'book'),
+    ) || []
+  const views = useLiveQuery(() => db.views.toArray()) || []
+  const [tabs, changeTabs] = usePref<string[]>('open-tabs', []),
+    [closed, remember] = usePref<string[]>('closed', [])
+  const [dark, theme] = usePref('dark', false),
+    [reduced, motion] = usePref('motion', false)
+  const [noteSize, setSize] = usePref('noteSize', 16)
+  const [active, session] = useState<Session>(),
+    [nav, navigate] = useState<keyof typeof navigation>('Bibliothek')
+  const [modal, dialog] = useState(''),
+    [msg, notice] = useState(''),
+    [busy, wait] = useState(''),
+    [q, search] = useState('')
+  const sync = useSync(),
+    pick = useRef<HTMLInputElement>(null),
+    zip = useRef<HTMLInputElement>(null),
+    target = useRef('')
+  const seq = useRef(0)
+  const book = books.find((b) => b.id === active?.id)
+  const sorted = [...books].sort(
+    (a, b) =>
+      (views.find((v) => v.id === b.id)?.visited || 0) -
+      (views.find((v) => v.id === a.id)?.visited || 0),
+  )
+  const [last] = sorted
+  const close = () => dialog('')
+  const list = tabs.flatMap((id) => books.filter((b) => b.id === id))
+  function choose(title = '') {
+    target.current = title
+    pick.current?.click()
+  }
+  async function open(id: string, patch: Partial<View> = {}) {
+    close()
+    if (active?.id === id && !Object.keys(patch).length) return
+    const token = ++seq.current
+    const data = current(await db.heads.get(id))
+    const file = await db.files.get(id)
+    if (!file || data?.kind !== 'book')
+      throw Error('Das Original fehlt. Drive-Abgleich oder Wiederherstellung prüfen.')
+    const view = await db.views.get(id)
+    const pos = await db.heads.get(id + ':pos')
+    const saved = current(pos),
+      useRemote = saved?.kind === 'position' && (!view || pos!.versions[0].time > view.visited)
+    const initial = {
+      ...fresh(innerWidth - (tablet ? 0 : 260), tablet, !!data.outline.length),
+      ...view,
+      ...(useRemote ? { page: saved.page, y: saved.y, collection: '' } : {}),
+      ...patch,
+      visited: Date.now(),
+    }
+    const pdf = await loadPDF(file.blob)
+    if (token !== seq.current) {
+      await pdf.loadingTask.destroy()
+      return
+    }
+    await db.views.put({ ...initial, id })
+    session({ id, pdf, initial })
+    changeTabs((old) => (old.includes(id) ? old : [...old, id]))
+    remember((a) => a.filter((i) => i !== id))
+    if (data.scan && !view)
+      notice('Bildscan erkannt. Über „OCR“ kannst du die Seiten lokal durchsuchbar machen.')
+  }
+  function home() {
+    seq.current++
+    session(undefined)
+    navigate('Bibliothek')
+  }
+  function removeTab(id: string) {
+    const rest = tabs.filter((t) => t !== id)
+    changeTabs(rest)
+    remember((a) => [id, ...a.filter((t) => t !== id)].slice(0, 10))
+    if (active?.id === id) {
+      if (rest.length) void open(rest.at(-1)!)
+      else home()
+    }
+  }
+  useEffect(
+    () => () => {
+      if (active) void active.pdf.loadingTask.destroy().catch(() => {})
+    },
+    [active],
+  )
+  async function take(f: File, restoreZip = false) {
+    wait(restoreZip ? 'Sicherung prüfen …' : 'PDF öffnen …')
+    try {
+      const title = target.current || (/^vsv[\s._-]*vak(?:\b|_)/i.test(f.name) ? 'VSV VAk' : '')
+      const id = restoreZip ? await restore(f) : await importPDF(f, title, wait)
+      await open(id)
+      if (restoreZip) notice('Sicherung wiederhergestellt.')
+    } catch (e) {
+      dialog('Fehler')
+      notice(failure(e))
+    } finally {
+      wait('')
+    }
+  }
+  async function backup() {
+    if (!book) return
+    window.dispatchEvent(new Event('flush'))
+    wait('Sicherung erstellen …')
+    try {
+      await output(await archive(book.id), book.title + '.zip')
+    } finally {
+      wait('')
+    }
+  }
+  useEffect(() => {
+    const error = (e: Event) => {
+      const s = (e as CustomEvent).detail
+      notice(s)
+      dialog('Fehler')
+    }
+    const rejected = (e: PromiseRejectionEvent) => {
+      e.preventDefault()
+      alertError(e.reason)
+    }
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest('input,textarea,select') || modal) return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o' && !active) {
+        e.preventDefault()
+        choose()
+      }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 't' && closed.length) {
+        e.preventDefault()
+        void open(closed[0])
+      }
+    }
+    window.addEventListener('keydown', key)
+    window.addEventListener('reader-error', error)
+    window.addEventListener('unhandledrejection', rejected)
+    return () => {
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('reader-error', error)
+      window.removeEventListener('unhandledrejection', rejected)
+    }
+  }, [modal, active, closed])
+  useEffect(() => {
+    if (msg && modal !== 'Fehler') {
+      const t = setTimeout(() => notice(''), 4800)
+      return () => clearTimeout(t)
+    }
+  }, [msg, modal])
+  const [drop, dropping] = useState(false)
+  const viewOf = (b: Item<Book>) => views.find((v) => v.id === b.id)?.page || 1
+  const progress = (b: Item<Book>) => Math.round((viewOf(b) * 100) / b.count)
+  const status = sync.conflicts.length ? sync.conflicts.length + ' Konflikte' : sync.status
+  const entries =
+    useLiveQuery(
+      () => db.heads.where('kind').anyOf('bookmark', 'collection', 'mark', 'sheet').toArray(),
+      [nav],
+    ) || []
+  const links =
+    nav === 'Lesezeichen'
+      ? items<BookmarkData>(entries, 'bookmark')
+      : nav === 'Sammlungen'
+        ? items<Collection>(entries, 'collection')
+        : [...items<Sheet>(entries, 'sheet'), ...items<Mark>(entries, 'mark')]
+  const find = (s: string) => s.toLowerCase().includes(q.toLowerCase())
+  return (
+    <div
+      className={'app ' + (dark ? 'dark ' : '') + (reduced ? 'reduced ' : '') + (tablet ? 'tablet' : '')}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files') && !active) {
+          e.preventDefault()
+          dropping(true)
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) dropping(false)
+      }}
+      onDrop={(e) => {
+        if (active) return
+        e.preventDefault()
+        dropping(false)
+        const f = e.dataTransfer.files[0]
+        target.current = ''
+        if (f) void take(f, f.name.endsWith('.zip'))
+      }}
+    >
+      <input
+        hidden
+        ref={pick}
+        aria-label="PDF-Datei"
+        type="file"
+        accept=".pdf,application/pdf"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) void take(f)
+          e.target.value = ''
+        }}
+      />
+      <input
+        hidden
+        ref={zip}
+        aria-label="Sicherungsdatei"
+        type="file"
+        accept=".zip,application/zip"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) void take(f, true)
+          e.target.value = ''
+        }}
+      />
+      {active && book ? (
+        <div className="work">
+          {!tablet && list.length > 1 && (
+            <div className="tabs strip">
+              {list.map((b) => (
+                <div className="row" key={b.id}>
+                  <Btn active={b.id === active.id} onClick={() => open(b.id)}>
+                    {b.title}
+                  </Btn>
+                  <Btn label={b.title + ' schließen'} icon={X} onClick={() => removeTab(b.id)} />
+                </div>
+              ))}
+              <Btn label="Hinzufügen" icon={Plus} onClick={() => choose()} />
+            </div>
+          )}
+          <Reader
+            key={active.pdf.loadingTask.docId}
+            book={book}
+            pdf={active.pdf}
+            initial={active.initial}
+            notice={notice}
+            home={home}
+            close={() => removeTab(book.id)}
+            openFile={() => choose()}
+            status={status}
+            cloud={() => dialog('Drive')}
+            settings={() => dialog('Einstellungen')}
+            backup={backup}
+            tabs={() => dialog('Verlauf')}
+          />
+        </div>
+      ) : (
+        <div className="library">
+          <nav className="rail">
+            <div className="brand">
+              <Bow size={46} />
+              <h2>{APP}</h2>
+            </div>
+            {(Object.keys(navigation) as (keyof typeof navigation)[]).map((k) => (
+              <Btn
+                key={k}
+                label={k}
+                icon={navigation[k]}
+                active={k === nav}
+                onClick={() => {
+                  navigate(k)
+                  search('')
+                }}
+              >
+                <span>{k}</span>
+              </Btn>
+            ))}
+            <i />
+            <Btn label="Google Drive" icon={Cloud} onClick={() => dialog('Drive')}>
+              <span>Google Drive</span>
+            </Btn>
+            <Btn label="Einstellungen" icon={Settings} onClick={() => dialog('Einstellungen')}>
+              <span>Einstellungen</span>
+            </Btn>
+          </nav>
+          <main>
+            <div className="shelf">
+              {testBuild && (
+                <div className="buildBar">
+                  <span>Private Testansicht</span>
+                  <i />
+                  <a className="buildLink" download href={testBuild}>
+                    Android-APK laden
+                  </a>
+                </div>
+              )}
+              <div className="row pageTitle">
+                <h1>{nav}</h1>
+                <i />
+                <Btn label="Verlauf" icon={History} onClick={() => dialog('Verlauf')} />
+                <Btn label="PDF importieren" className="primary" icon={Plus} onClick={() => choose()}>
+                  <span>PDF importieren</span>
+                </Btn>
+              </div>
+              {nav === 'Bibliothek' && !last ? (
+                <div className="empty">
+                  <div className="hero">
+                    <div>
+                      <div className="eyebrow">
+                        <span /> DEIN ERSTES BUCH
+                      </div>
+                      <h2>VSV VAk</h2>
+                      <p>
+                        Wähle die PDF aus, um dein Buch zu lesen, Stellen zu markieren und Notizen
+                        anzulegen.
+                      </p>
+                      <Btn className="primary" icon={FolderOpen} onClick={() => choose('VSV VAk')}>
+                        VSV VAk importieren
+                      </Btn>
+                    </div>
+                    <img src="/books.svg" alt="" className="books" />
+                  </div>
+                  <div className="row section">
+                    <h2>Zuletzt gelesen</h2>
+                    <i />
+                    <Btn icon={ArchiveRestore} onClick={() => zip.current?.click()}>
+                      Sicherung öffnen
+                    </Btn>
+                  </div>
+                  <button className="emptySlot" onClick={() => choose()}>
+                    <BookOpen />
+                    <span>Nach dem Import erscheint hier deine letzte Lesestelle.</span>
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {last && nav === 'Bibliothek' && !q && (
+                    <>
+                      <h2>Zuletzt gelesen</h2>
+                      <div className="recent">
+                        <img src={last.cover} alt="" className="cover" onClick={() => open(last.id)} />
+                        <div>
+                          <h2>{last.title}</h2>
+                          <p>
+                            Seite {viewOf(last)} von {last.count} · {progress(last)} %
+                          </p>
+                          <progress value={progress(last)} max="100" />
+                          <Btn
+                            icon={ArrowRight}
+                            className="primary reverse"
+                            onClick={() => open(last.id)}
+                          >
+                            Weiterlesen
+                          </Btn>
+                        </div>
+                        <i />
+                        <Bow size={132} />
+                      </div>
+                    </>
+                  )}
+                  <div className="row section">
+                    <h2>{nav === 'Bibliothek' ? 'Alle Bücher' : links.length + ' Einträge'}</h2>
+                    <i />
+                    <label className="searchbox">
+                      <Search size={18} />
+                      <input
+                        aria-label="Bibliothek durchsuchen"
+                        type="search"
+                        value={q}
+                        placeholder="Suchen …"
+                        onChange={(e) => search(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  {nav === 'Bibliothek' ? (
+                    <div className="cards">
+                      {sorted
+                        .filter((b) => find(b.title))
+                        .map((b) => (
+                          <button key={b.id} className="book" onClick={() => open(b.id)}>
+                            <img className="cover" src={b.cover} alt="" />
+                            <strong>{b.title}</strong>
+                            <small>
+                              Seite {viewOf(b)} von {b.count}
+                            </small>
+                            <progress value={progress(b)} max="100" />
+                          </button>
+                        ))}
+                    </div>
+                  ) : (
+                    <div className="form">
+                      {links.length === 0 && (
+                        <div className="emptySlot">
+                          <Bow />
+                          Noch keine Einträge in deinen Büchern.
+                        </div>
+                      )}
+                      {links.map((a) => {
+                        const id = entries.find((x) => x.key === a.id)!.book,
+                          b = books.find((b) => b.id === id)
+                        const name = a.kind === 'mark' ? a.text || tools[a.tool] : a.name
+                        if (!b || !find(name + b.title + (a.kind === 'sheet' ? a.text : ''))) return null
+                        return (
+                          <Btn
+                            key={a.id}
+                            icon={navigation[nav]}
+                            className="entry"
+                            onClick={() =>
+                              open(id, {
+                                collection: a.kind === 'collection' ? a.id : '',
+                                page: a.kind === 'collection' ? a.pages[0] : a.page,
+                                y: a.kind === 'bookmark' || a.kind === 'mark' ? a.y : 0,
+                                sheet:
+                                  a.kind === 'sheet' ? a.id : a.kind === 'mark' ? a.sheet || '' : '',
+                              })
+                            }
+                          >
+                            {name.slice(0, 80)}
+                            <i />
+                            <small>{b.title}</small>
+                            <ChevronRight size={16} />
+                          </Btn>
+                        )
+                      })}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </main>
+        </div>
+      )}
+      {modal === 'Drive' && <DriveDialog s={sync} close={close} />}
+      {modal === 'Einstellungen' && (
+        <Modal title="Einstellungen" close={close}>
+          <div className="form">
+            <Check label="Dunkle Oberfläche" on={dark} set={theme} />
+            <Check label="Bewegung reduzieren" on={reduced} set={motion} />
+            <Slider
+              label="Neue Notizblätter · Schriftgröße"
+              value={noteSize}
+              min={10}
+              max={42}
+              set={setSize}
+            />
+            <KeySettings />
+            <Btn
+              icon={FileText}
+              onClick={async () =>
+                output(await (await fetch('/engine/Lizenzen.txt')).blob(), 'Lizenzen.txt')
+              }
+            >
+              Lizenzen
+            </Btn>
+            {testBuild && (
+              <a className="buildLink" download href={testBuild}>
+                Android-APK laden
+              </a>
+            )}
+            <Btn
+              icon={ArchiveRestore}
+              onClick={() => {
+                close()
+                zip.current?.click()
+              }}
+            >
+              ZIP-Sicherung wiederherstellen
+            </Btn>
+            <Btn icon={Cloud} onClick={() => dialog('Drive')}>
+              {status} · Google Drive
+            </Btn>
+          </div>
+        </Modal>
+      )}
+      {modal === 'Verlauf' && (
+        <Modal title="Dokumente & Verlauf" close={close}>
+          <div className="form">
+            <Btn
+              className="primary"
+              onClick={() => {
+                close()
+                choose()
+              }}
+              icon={Plus}
+            >
+              PDF öffnen
+            </Btn>
+            <h3>Geöffnet</h3>
+            {list.map((b) => (
+              <div key={b.id} className="line">
+                <Btn onClick={() => open(b.id)}>{b.title}</Btn>
+                <Btn icon={X} label="Schließen" onClick={() => removeTab(b.id)} />
+              </div>
+            ))}
+            {!!closed.length && (
+              <>
+                <h3>Kürzlich geschlossen</h3>
+                {closed.map((id) => (
+                  <Btn key={id} onClick={() => open(id)}>
+                    {books.find((b) => b.id === id)?.title}
+                  </Btn>
+                ))}
+              </>
+            )}
+            <h3>Zuletzt gelesen</h3>
+            {sorted.slice(0, 10).map((b) => (
+              <Btn key={b.id} onClick={() => open(b.id)}>
+                {b.title}
+              </Btn>
+            ))}
+          </div>
+        </Modal>
+      )}
+      {modal === 'Fehler' && (
+        <Modal
+          title="Hinweis"
+          close={() => {
+            close()
+            notice('')
+          }}
+        >
+          <p>{msg}</p>
+        </Modal>
+      )}
+      {busy && (
+        <div role="status" className="busy">
+          <Bow />
+          {busy}
+        </div>
+      )}
+      {drop && !active && (
+        <div className="drop">
+          <FileUp />
+          PDF oder Sicherung hier ablegen
+        </div>
+      )}
+      {msg && !modal && (
+        <div role="status" className="toast" onClick={() => notice('')}>
+          {msg}
+        </div>
+      )}
+    </div>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)

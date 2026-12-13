@@ -1,130 +1,339 @@
-import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {type Workspace} from './workspace'
-import {clamp,geometry,rows,type Box,type Size,type View} from './model'
-import {optional,type Page,size,raster,findCrop} from './pdf'
-import {Surface,cropFor,Filter} from './Surface'
-import {useSize,Btn,Grip,Field,Slider,alertError} from './ui'
-import {db,pageKey} from './db'
-import {tablet} from './native'
-import {A4,papers} from './art'
-import {X,Maximize2,Minimize2,Type,PenLine,Plus} from 'lucide-react'
-type Info=Size&{crop?:Box}
-function LoadedPage({r,n,z,s,change,config}:{r:Workspace;n:number;z:number;s:Info;change:(n:number,s:Info)=>void;config:ReturnType<typeof optional>}){
- const [p,set]=useState<Page>()
- useEffect(()=>{
- let active=true,used:Page|undefined
- ;(async()=>{
- const p=await r.pdf.getPage(n);if(!active)return
- used=p;set(p)
- const dims=size(p)
- let crop=s.crop
- if(r.v.crop==='auto'&&!crop){
- const key=pageKey(r.id,n),idx=await db.pages.get(key)
- crop=idx?.crop||findCrop(await raster(p,420/dims.w),dims)
- if(!idx?.crop)await db.pages.update(key,{crop})
- }
- if(active&&(dims.w!==s.w||dims.h!==s.h||crop!==s.crop))change(n,{...dims,crop})
- })().catch(alertError)
- return ()=>{active=false;used?.cleanup()}
- },[n,r.v.crop])
- return <Surface r={r} page={n} z={z} s={s} p={p} crop={cropFor(r.v,s,s.crop)} config={config}/>
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type Workspace } from './workspace'
+import { clamp, geometry, rows, type Box, type Size, type View } from './model'
+import { optional, type Page, size, raster, findCrop } from './pdf'
+import { Surface, cropFor, Filter } from './Surface'
+import { useSize, Btn, Grip, Field, Slider, alertError } from './ui'
+import { db, pageKey } from './db'
+import { tablet } from './native'
+import { A4, papers } from './art'
+import { X, Maximize2, Minimize2, Type, PenLine, Plus } from 'lucide-react'
+type Info = Size & { crop?: Box }
+function LoadedPage({
+  r,
+  n,
+  z,
+  s,
+  change,
+  config,
+}: {
+  r: Workspace
+  n: number
+  z: number
+  s: Info
+  change: (n: number, s: Info) => void
+  config: ReturnType<typeof optional>
+}) {
+  const [p, set] = useState<Page>()
+  useEffect(() => {
+    let active = true,
+      used: Page | undefined
+    ;(async () => {
+      const p = await r.pdf.getPage(n)
+      if (!active) return
+      used = p
+      set(p)
+      const dims = size(p)
+      let crop = s.crop
+      if (r.v.crop === 'auto' && !crop) {
+        const key = pageKey(r.id, n),
+          idx = await db.pages.get(key)
+        crop = idx?.crop || findCrop(await raster(p, 420 / dims.w), dims)
+        if (!idx?.crop) await db.pages.update(key, { crop })
+      }
+      if (active && (dims.w !== s.w || dims.h !== s.h || crop !== s.crop)) change(n, { ...dims, crop })
+    })().catch(alertError)
+    return () => {
+      active = false
+      used?.cleanup()
+    }
+  }, [n, r.v.crop])
+  return <Surface r={r} page={n} z={z} s={s} p={p} crop={cropFor(r.v, s, s.crop)} config={config} />
 }
-export function Document({r}:{r:Workspace}){
- const {v}=r,[ref,screen]=useSize<HTMLDivElement>(),[known,setKnown]=useState<Record<number,Info>>({})
- const [top,setTop]=useState(0),lastLayout=useRef<View['layout']>('single')
- const config=useMemo(()=>optional(r.pdf,v),[r.pdf,v.layers])
- const layout=r.presentation?'single':v.layout,continuous=!r.presentation&&v.continuous
- const cols=layout==='grid'?v.cols:layout==='single'?1:2
- const order=useMemo(()=>rows(r.pages,layout,v.cols,v.rtl),[r.pages,layout,v.cols,v.rtl])
- const singleIndex=continuous?-1:Math.max(0,order.findIndex(row=>row.includes(v.page)))
- const scene=useMemo(()=>{
- const margin=layout==='grid'?20:16,available=Math.max(50,screen.w-margin*2-12*(cols-1)),height=Math.max(50,screen.h-margin*2)
- let y=margin,w=screen.w
- const entries=(continuous?order:[order[singleIndex]||[]]).map(row=>{
- const boxes=row.map(n=>{const s=known[n]||r.book.first;return {n,s,g:geometry(s,cropFor(v,s,s.crop),v.rotate)}})
- const total=boxes.reduce((a,b)=>a+b.g.w,0),max=Math.max(...boxes.map(b=>b.g.h),1)
- const fit=available/Math.max(1,total*cols/Math.max(1,boxes.length))
- const z=layout==='grid'?fit:r.presentation||v.zoom==='page'?Math.min(fit,height/max):v.zoom==='auto'?Math.min(fit,1.35):typeof v.zoom==='number'?v.zoom:fit
- const h=max*z,width=total*z+12*(row.length-1)
- const entry={boxes,z,y,h,width}
- y+=h+v.gap;w=Math.max(w,width+margin*2)
- return entry
- })
- return {entries,height:Math.max(y+margin-v.gap,screen.h),w}
- },[order,known,screen.w,screen.h,continuous,singleIndex,v.zoom,v.rotate,v.crop,v.edges,v.gap,r.presentation])
- const current=scene.entries.find(e=>e.boxes.some(b=>b.n===v.page))||scene.entries[0]
- const z=current?.z||1
- useLayoutEffect(()=>{r.reportScale(z)},[z])
- useEffect(()=>{if(!v.manual&&screen.w>0)r.update({layout:screen.w>=1050&&(!tablet||innerWidth>innerHeight)?'cover':'single'})},[screen.w,v.manual])
- const ignoring=useRef(false)
- useLayoutEffect(()=>{
- const el=ref.current;if(!el||!current||!screen.w)return
- const target=current.boxes.find(b=>b.n===v.page)
- if(!target)return
- const explicit=r.jump.page===v.page&&r.jump.seq!==jumpSeen.current
- const y=explicit?r.jump.y:v.y
- const projected=target.g.fromDoc({x:r.jump.x,y})
- ignoring.current=true
- el.scrollTop=current.y-16+Math.max(0,v.rotate===0?projected.y*z:0)
- if(explicit&&r.jump.x>0)el.scrollLeft=Math.max(0,projected.x*z)
- else if(lastLayout.current!==layout)el.scrollLeft=0
- lastLayout.current=layout;jumpSeen.current=r.jump.seq
- setTop(el.scrollTop)
- const f=requestAnimationFrame(()=>{ignoring.current=false})
- return ()=>cancelAnimationFrame(f)
- },[scene,r.jump.seq])
- const jumpSeen=useRef(-1)
- useEffect(()=>{if(r.zoomBox&&screen.w){
- const {box,page}=r.zoomBox
- r.zoom(Math.min((screen.w-48)/box.w,(screen.h-32)/box.h))
- r.go(page,box.y,true,v.collection,box.x);r.setZoomBox(undefined)
- }},[r.zoomBox])
- useEffect(()=>{
- const el=ref.current!;let start=0,base=1,last=0
- const distance=(t:TouchList)=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)
- function begin(e:TouchEvent){if(e.touches.length===2){start=distance(e.touches);base=z;last=(e.touches[0].clientY+e.touches[1].clientY)/2}}
- function move(e:TouchEvent){if(start&&e.touches.length===2){e.preventDefault();const y=(e.touches[0].clientY+e.touches[1].clientY)/2;el.scrollTop+=last-y;last=y;r.zoom(base*distance(e.touches)/start)}}
- function wheel(e:WheelEvent){
- if(e.ctrlKey||e.metaKey){e.preventDefault();r.zoom(z*Math.exp(-e.deltaY*.008))}
- }
- el.addEventListener('touchstart',begin,{passive:true});el.addEventListener('touchmove',move,{passive:false});el.addEventListener('wheel',wheel,{passive:false})
- return ()=>{el.removeEventListener('touchstart',begin);el.removeEventListener('touchmove',move);el.removeEventListener('wheel',wheel)}
- },[v.page,screen.w,layout,!!v.zoom])
- useEffect(()=>{
- if(!r.speed)return
- const el=ref.current!;let pos=el.scrollTop,t=performance.now(),frame=0
- function tick(now:number){pos+=r.speed*(now-t)/1000;t=now;el.scrollTop=pos
- if(pos+el.clientHeight>=el.scrollHeight)r.scrollSpeed(0)
- else frame=requestAnimationFrame(tick)}
- frame=requestAnimationFrame(tick);return ()=>cancelAnimationFrame(frame)
- },[r.speed])
- return <div ref={ref} className={'document '+(v.bars?'':'noBars')} style={{background:v.bg}}
- onScroll={e=>{
- const y=e.currentTarget.scrollTop;setTop(y)
- if(ignoring.current)return
- const pos=scene.entries.find(a=>a.y+a.h>y+Math.min(screen.h*.35,170))||scene.entries.at(-1)
- if(!pos)return
- const b=pos.boxes.find(b=>b.n===v.page)||pos.boxes[v.rtl?pos.boxes.length-1:0];if(!b)return
- const dy=v.rotate?0:Math.max(0,b.g.toDoc(0,(y+16-pos.y)/pos.z).y)
- if(v.page!==b.n||Math.abs(v.y-dy)>1)r.update({page:b.n,y:dy})
- }}>
- <Filter v={v}/>
- <div className={'canvasSpace '+(r.presentation?'present':'')} style={{height:scene.height,width:scene.w}}>
- {scene.entries.filter(row=>row.y+row.h>=top-screen.h*.8&&row.y<=top+screen.h*1.9).map(row=>
- <div className="spread" key={row.boxes.map(b=>b.n).join('-')} style={{top:row.y,height:row.h,width:scene.w}}>
- {row.boxes.map(({n,s})=><LoadedPage key={n} r={r} n={n} s={s} z={row.z} change={(n,s)=>setKnown(prev=>({...prev,[n]:s}))} config={config}/>)}
- </div>)}
- </div></div>
+export function Document({ r }: { r: Workspace }) {
+  const { v } = r,
+    [ref, screen] = useSize<HTMLDivElement>(),
+    [known, setKnown] = useState<Record<number, Info>>({})
+  const [top, setTop] = useState(0),
+    lastLayout = useRef<View['layout']>('single')
+  const config = useMemo(() => optional(r.pdf, v), [r.pdf, v.layers])
+  const layout = r.presentation ? 'single' : v.layout,
+    continuous = !r.presentation && v.continuous
+  const cols = layout === 'grid' ? v.cols : layout === 'single' ? 1 : 2
+  const order = useMemo(() => rows(r.pages, layout, v.cols, v.rtl), [r.pages, layout, v.cols, v.rtl])
+  const singleIndex = continuous
+    ? -1
+    : Math.max(
+        0,
+        order.findIndex((row) => row.includes(v.page)),
+      )
+  const scene = useMemo(() => {
+    const margin = layout === 'grid' ? 20 : 16,
+      available = Math.max(50, screen.w - margin * 2 - 12 * (cols - 1)),
+      height = Math.max(50, screen.h - margin * 2)
+    let y = margin,
+      w = screen.w
+    const entries = (continuous ? order : [order[singleIndex] || []]).map((row) => {
+      const boxes = row.map((n) => {
+        const s = known[n] || r.book.first
+        return { n, s, g: geometry(s, cropFor(v, s, s.crop), v.rotate) }
+      })
+      const total = boxes.reduce((a, b) => a + b.g.w, 0),
+        max = Math.max(...boxes.map((b) => b.g.h), 1)
+      const fit = available / Math.max(1, (total * cols) / Math.max(1, boxes.length))
+      const z =
+        layout === 'grid'
+          ? fit
+          : r.presentation || v.zoom === 'page'
+            ? Math.min(fit, height / max)
+            : v.zoom === 'auto'
+              ? Math.min(fit, 1.35)
+              : typeof v.zoom === 'number'
+                ? v.zoom
+                : fit
+      const h = max * z,
+        width = total * z + 12 * (row.length - 1)
+      const entry = { boxes, z, y, h, width }
+      y += h + v.gap
+      w = Math.max(w, width + margin * 2)
+      return entry
+    })
+    return { entries, height: Math.max(y + margin - v.gap, screen.h), w }
+  }, [
+    order,
+    known,
+    screen.w,
+    screen.h,
+    continuous,
+    singleIndex,
+    v.zoom,
+    v.rotate,
+    v.crop,
+    v.edges,
+    v.gap,
+    r.presentation,
+  ])
+  const current = scene.entries.find((e) => e.boxes.some((b) => b.n === v.page)) || scene.entries[0]
+  const z = current?.z || 1
+  useLayoutEffect(() => {
+    r.reportScale(z)
+  }, [z])
+  useEffect(() => {
+    if (!v.manual && screen.w > 0)
+      r.update({
+        layout: screen.w >= 1050 && (!tablet || innerWidth > innerHeight) ? 'cover' : 'single',
+      })
+  }, [screen.w, v.manual])
+  const ignoring = useRef(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || !current || !screen.w) return
+    const target = current.boxes.find((b) => b.n === v.page)
+    if (!target) return
+    const explicit = r.jump.page === v.page && r.jump.seq !== jumpSeen.current
+    const y = explicit ? r.jump.y : v.y
+    const projected = target.g.fromDoc({ x: r.jump.x, y })
+    ignoring.current = true
+    el.scrollTop = current.y - 16 + Math.max(0, v.rotate === 0 ? projected.y * z : 0)
+    if (explicit && r.jump.x > 0) el.scrollLeft = Math.max(0, projected.x * z)
+    else if (lastLayout.current !== layout) el.scrollLeft = 0
+    lastLayout.current = layout
+    jumpSeen.current = r.jump.seq
+    setTop(el.scrollTop)
+    const f = requestAnimationFrame(() => {
+      ignoring.current = false
+    })
+    return () => cancelAnimationFrame(f)
+  }, [scene, r.jump.seq])
+  const jumpSeen = useRef(-1)
+  useEffect(() => {
+    if (r.zoomBox && screen.w) {
+      const { box, page } = r.zoomBox
+      r.zoom(Math.min((screen.w - 48) / box.w, (screen.h - 32) / box.h))
+      r.go(page, box.y, true, v.collection, box.x)
+      r.setZoomBox(undefined)
+    }
+  }, [r.zoomBox])
+  useEffect(() => {
+    const el = ref.current!
+    let start = 0,
+      base = 1,
+      last = 0
+    const distance = (t: TouchList) =>
+      Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)
+    function begin(e: TouchEvent) {
+      if (e.touches.length === 2) {
+        start = distance(e.touches)
+        base = z
+        last = (e.touches[0].clientY + e.touches[1].clientY) / 2
+      }
+    }
+    function move(e: TouchEvent) {
+      if (start && e.touches.length === 2) {
+        e.preventDefault()
+        const y = (e.touches[0].clientY + e.touches[1].clientY) / 2
+        el.scrollTop += last - y
+        last = y
+        r.zoom((base * distance(e.touches)) / start)
+      }
+    }
+    function wheel(e: WheelEvent) {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault()
+        r.zoom(z * Math.exp(-e.deltaY * 0.008))
+      }
+    }
+    el.addEventListener('touchstart', begin, { passive: true })
+    el.addEventListener('touchmove', move, { passive: false })
+    el.addEventListener('wheel', wheel, { passive: false })
+    return () => {
+      el.removeEventListener('touchstart', begin)
+      el.removeEventListener('touchmove', move)
+      el.removeEventListener('wheel', wheel)
+    }
+  }, [v.page, screen.w, layout, !!v.zoom])
+  useEffect(() => {
+    if (!r.speed) return
+    const el = ref.current!
+    let pos = el.scrollTop,
+      t = performance.now(),
+      frame = 0
+    function tick(now: number) {
+      pos += (r.speed * (now - t)) / 1000
+      t = now
+      el.scrollTop = pos
+      if (pos + el.clientHeight >= el.scrollHeight) r.scrollSpeed(0)
+      else frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [r.speed])
+  return (
+    <div
+      ref={ref}
+      className={'document ' + (v.bars ? '' : 'noBars')}
+      style={{ background: v.bg }}
+      onScroll={(e) => {
+        const y = e.currentTarget.scrollTop
+        setTop(y)
+        if (ignoring.current) return
+        const pos =
+          scene.entries.find((a) => a.y + a.h > y + Math.min(screen.h * 0.35, 170)) ||
+          scene.entries.at(-1)
+        if (!pos) return
+        const b = pos.boxes.find((b) => b.n === v.page) || pos.boxes[v.rtl ? pos.boxes.length - 1 : 0]
+        if (!b) return
+        const dy = v.rotate ? 0 : Math.max(0, b.g.toDoc(0, (y + 16 - pos.y) / pos.z).y)
+        if (v.page !== b.n || Math.abs(v.y - dy) > 1) r.update({ page: b.n, y: dy })
+      }}
+    >
+      <Filter v={v} />
+      <div
+        className={'canvasSpace ' + (r.presentation ? 'present' : '')}
+        style={{ height: scene.height, width: scene.w }}
+      >
+        {scene.entries
+          .filter((row) => row.y + row.h >= top - screen.h * 0.8 && row.y <= top + screen.h * 1.9)
+          .map((row) => (
+            <div
+              className="spread"
+              key={row.boxes.map((b) => b.n).join('-')}
+              style={{ top: row.y, height: row.h, width: scene.w }}
+            >
+              {row.boxes.map(({ n, s }) => (
+                <LoadedPage
+                  key={n}
+                  r={r}
+                  n={n}
+                  s={s}
+                  z={row.z}
+                  change={(n, s) => setKnown((prev) => ({ ...prev, [n]: s }))}
+                  config={config}
+                />
+              ))}
+            </div>
+          ))}
+      </div>
+    </div>
+  )
 }
-export function SheetPane({r}:{r:Workspace}){
- const sheet=r.sheet!,[big,enlarge]=useState(false),[ref,screen]=useSize<HTMLDivElement>()
- const [settings,show]=useState(false)
- const w=Math.min(r.v.sheetWidth,innerWidth*.7)
- return <aside className={'sheetPane '+(big?'big':'')} style={{width:w}}><Grip resize={dx=>r.update({sheetWidth:clamp(w-dx,300,innerWidth*.7)})}/>
- <div className="row"><Btn label="Papier und Schrift" icon={Type} active={settings} onClick={()=>show(!settings)}/><input aria-label="Blatttitel" className="title" value={sheet.name} onChange={e=>void r.write({...sheet,name:e.target.value})}/><Btn label={big?'Verkleinern':'Vergrößern'} icon={big?Minimize2:Maximize2} onClick={()=>enlarge(!big)}/><Btn label="Blatt schließen" icon={X} onClick={()=>r.openSheet()}/></div>
- <div className="row"><Btn active={r.tool==='read'&&r.editingSheet} onClick={()=>{r.choose('read');r.setEditingSheet(true)}} icon={Type}>Text</Btn><Btn active={r.tool==='pen'} onClick={()=>r.choose('pen')} icon={PenLine}>Stift</Btn><i/><Btn icon={Plus} label="Weiteres Blatt" onClick={()=>r.note()}/></div>
- {settings&&<><Field label="Papier" value={sheet.paper} options={papers} set={paper=>{r.setPaper(paper);void r.write({...sheet,paper})}}/><Slider label="Schriftgröße" min={10} max={42} value={sheet.size} set={size=>{r.setNoteSize(size);void r.write({...sheet,size})}}/></>}
- <div className="sheetBody" ref={ref}><Surface key={sheet.id} r={r} page={sheet.page} s={A4} sheet={sheet} z={Math.max(.4,Math.min((screen.w-24)/595,1.55))}/></div>
- <Btn onClick={()=>r.go(sheet.page)}>S. {r.printed(sheet.page)} · {sheet.paper} · Zur Buchstelle</Btn>
- </aside>
+export function SheetPane({ r }: { r: Workspace }) {
+  const sheet = r.sheet!,
+    [big, enlarge] = useState(false),
+    [ref, screen] = useSize<HTMLDivElement>()
+  const [settings, show] = useState(false)
+  const w = Math.min(r.v.sheetWidth, innerWidth * 0.7)
+  return (
+    <aside className={'sheetPane ' + (big ? 'big' : '')} style={{ width: w }}>
+      <Grip resize={(dx) => r.update({ sheetWidth: clamp(w - dx, 300, innerWidth * 0.7) })} />
+      <div className="row">
+        <Btn label="Papier und Schrift" icon={Type} active={settings} onClick={() => show(!settings)} />
+        <input
+          aria-label="Blatttitel"
+          className="title"
+          value={sheet.name}
+          onChange={(e) => void r.write({ ...sheet, name: e.target.value })}
+        />
+        <Btn
+          label={big ? 'Verkleinern' : 'Vergrößern'}
+          icon={big ? Minimize2 : Maximize2}
+          onClick={() => enlarge(!big)}
+        />
+        <Btn label="Blatt schließen" icon={X} onClick={() => r.openSheet()} />
+      </div>
+      <div className="row">
+        <Btn
+          active={r.tool === 'read' && r.editingSheet}
+          onClick={() => {
+            r.choose('read')
+            r.setEditingSheet(true)
+          }}
+          icon={Type}
+        >
+          Text
+        </Btn>
+        <Btn active={r.tool === 'pen'} onClick={() => r.choose('pen')} icon={PenLine}>
+          Stift
+        </Btn>
+        <i />
+        <Btn icon={Plus} label="Weiteres Blatt" onClick={() => r.note()} />
+      </div>
+      {settings && (
+        <>
+          <Field
+            label="Papier"
+            value={sheet.paper}
+            options={papers}
+            set={(paper) => {
+              r.setPaper(paper)
+              void r.write({ ...sheet, paper })
+            }}
+          />
+          <Slider
+            label="Schriftgröße"
+            min={10}
+            max={42}
+            value={sheet.size}
+            set={(size) => {
+              r.setNoteSize(size)
+              void r.write({ ...sheet, size })
+            }}
+          />
+        </>
+      )}
+      <div className="sheetBody" ref={ref}>
+        <Surface
+          key={sheet.id}
+          r={r}
+          page={sheet.page}
+          s={A4}
+          sheet={sheet}
+          z={Math.max(0.4, Math.min((screen.w - 24) / 595, 1.55))}
+        />
+      </div>
+      <Btn onClick={() => r.go(sheet.page)}>
+        S. {r.printed(sheet.page)} · {sheet.paper} · Zur Buchstelle
+      </Btn>
+    </aside>
+  )
 }

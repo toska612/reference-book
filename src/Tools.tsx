@@ -1,97 +1,484 @@
-import {useEffect,useRef,useState} from 'react'
-import {MousePointer2,PenLine,Highlighter,Eraser,Shapes,Type,MessageSquare,Sticker,Undo2,Redo2,Hand,SlidersHorizontal,Trash2,Copy,Clipboard,RotateCw,Plus,Star,ArrowUp,ArrowDown,X,Check,Save,Volume2,BookmarkPlus,MoreHorizontal,ScanText,ImageDown,NotebookPen,MousePointer,ChevronDown,SquareDashedMousePointer} from 'lucide-react'
-import {type Workspace} from './workspace'
-import {tools,colors,uid,type Tool,type Style,type Item,type Mark} from './model'
-import {Btn,Bow,Modal,Check as Toggle,Field,Slider,alertError} from './ui'
-import {readAloud,output,png} from './native'
-import {db,pageKey,save} from './db'
-const basics={read:MousePointer,select:MousePointer2,hand:Hand,pen:PenLine,marker:Highlighter,erase:Eraser,rect:Shapes,text:Type,comment:MessageSquare,sticker:Sticker,area:SquareDashedMousePointer}
-const others:Tool[]=['underline','wave','strike','line','arrow','rect','ellipse','polygon','free','area','table','zoom','lens','ocr']
-export function Toolbar({r}:{r:Workspace}){
- const m=r.object
- return <div className="toolbar strip">
- {(Object.keys(basics) as (keyof typeof basics)[]).map(k=><Btn key={k} label={tools[k]} icon={basics[k]} active={r.tool===k} onClick={()=>{if(k==='sticker'){r.panel('stickers');return}if(k==='rect'){r.dialog('selection');return}r.choose(k)}}/>)}
- <Btn label="Weitere Werkzeuge" icon={ChevronDown} active={others.includes(r.tool)} onClick={()=>r.dialog('selection')}>{others.includes(r.tool)?tools[r.tool]:null}</Btn>
- <b className="split"/>
- {colors.map(c=><button key={c} className={'swatch '+((m||r.style).color===c?'chosen':'')} aria-label={'Farbe '+c} onClick={()=>m?void r.commit([{...m,color:c}]):r.changeStyle({color:c})}><span style={{background:c}}/></button>)}
- <Btn label="Werkzeug einstellen" icon={SlidersHorizontal} onClick={()=>r.dialog('styles')}>{(m||r.style).width} pt</Btn>
- <Btn label="Rückgängig" icon={Undo2} kbd="⌘Z" onClick={()=>r.revert()}/><Btn label="Wiederholen" icon={Redo2} kbd="⇧⌘Z" onClick={()=>r.revert(false)}/>
- {r.presets.filter(p=>p.favorite).map((p,i)=><Btn key={p.id} icon={Star} kbd={'⌥'+(i+1)} onClick={()=>r.takePreset(p)}>{p.name}</Btn>)}
- </div>
+import { useEffect, useRef, useState } from 'react'
+import {
+  MousePointer2,
+  PenLine,
+  Highlighter,
+  Eraser,
+  Shapes,
+  Type,
+  MessageSquare,
+  Sticker,
+  Undo2,
+  Redo2,
+  Hand,
+  SlidersHorizontal,
+  Trash2,
+  Copy,
+  Clipboard,
+  RotateCw,
+  Plus,
+  Star,
+  ArrowUp,
+  ArrowDown,
+  X,
+  Check,
+  Save,
+  Volume2,
+  BookmarkPlus,
+  MoreHorizontal,
+  ScanText,
+  ImageDown,
+  NotebookPen,
+  MousePointer,
+  ChevronDown,
+  SquareDashedMousePointer,
+} from 'lucide-react'
+import { type Workspace } from './workspace'
+import { tools, colors, uid, type Tool, type Style, type Item, type Mark } from './model'
+import { Btn, Bow, Modal, Check as Toggle, Field, Slider, alertError } from './ui'
+import { readAloud, output, png } from './native'
+import { db, pageKey, save } from './db'
+const basics = {
+  read: MousePointer,
+  select: MousePointer2,
+  hand: Hand,
+  pen: PenLine,
+  marker: Highlighter,
+  erase: Eraser,
+  rect: Shapes,
+  text: Type,
+  comment: MessageSquare,
+  sticker: Sticker,
+  area: SquareDashedMousePointer,
 }
-export function ToolsMenu({r}:{r:Workspace}){
- return <Modal title="Werkzeuge" close={()=>r.dialog('')}><div className="toolGrid">{(Object.keys(tools) as Tool[]).map(k=><Btn key={k} active={k===r.tool} onClick={()=>{r.dialog('');if(k==='sticker')r.panel('stickers');else r.choose(k)}}>{tools[k]}</Btn>)}</div>
- <div className="row wrap"><Btn onClick={async()=>{const p=await db.pages.get(pageKey(r.id,r.v.page));if(p?.words.length)r.picked(r.v.page,p.words);else r.notice('Noch kein Text verfügbar.');r.dialog('')}}>Seitentext auswählen</Btn>
- <Btn onClick={async()=>{r.picked(r.v.page,[],await r.allText(r.pages));r.dialog('')}}>Gesamten Text auswählen</Btn></div></Modal>
+const others: Tool[] = [
+  'underline',
+  'wave',
+  'strike',
+  'line',
+  'arrow',
+  'rect',
+  'ellipse',
+  'polygon',
+  'free',
+  'area',
+  'table',
+  'zoom',
+  'lens',
+  'ocr',
+]
+export function Toolbar({ r }: { r: Workspace }) {
+  const m = r.object
+  return (
+    <div className="toolbar strip">
+      {(Object.keys(basics) as (keyof typeof basics)[]).map((k) => (
+        <Btn
+          key={k}
+          label={tools[k]}
+          icon={basics[k]}
+          active={r.tool === k}
+          onClick={() => {
+            if (k === 'sticker') {
+              r.panel('stickers')
+              return
+            }
+            if (k === 'rect') {
+              r.dialog('selection')
+              return
+            }
+            r.choose(k)
+          }}
+        />
+      ))}
+      <Btn
+        label="Weitere Werkzeuge"
+        icon={ChevronDown}
+        active={others.includes(r.tool)}
+        onClick={() => r.dialog('selection')}
+      >
+        {others.includes(r.tool) ? tools[r.tool] : null}
+      </Btn>
+      <b className="split" />
+      {colors.map((c) => (
+        <button
+          key={c}
+          className={'swatch ' + ((m || r.style).color === c ? 'chosen' : '')}
+          aria-label={'Farbe ' + c}
+          onClick={() => (m ? void r.commit([{ ...m, color: c }]) : r.changeStyle({ color: c }))}
+        >
+          <span style={{ background: c }} />
+        </button>
+      ))}
+      <Btn label="Werkzeug einstellen" icon={SlidersHorizontal} onClick={() => r.dialog('styles')}>
+        {(m || r.style).width} pt
+      </Btn>
+      <Btn label="Rückgängig" icon={Undo2} kbd="⌘Z" onClick={() => r.revert()} />
+      <Btn label="Wiederholen" icon={Redo2} kbd="⇧⌘Z" onClick={() => r.revert(false)} />
+      {r.presets
+        .filter((p) => p.favorite)
+        .map((p, i) => (
+          <Btn key={p.id} icon={Star} kbd={'⌥' + (i + 1)} onClick={() => r.takePreset(p)}>
+            {p.name}
+          </Btn>
+        ))}
+    </div>
+  )
 }
-export function Styles({r}:{r:Workspace}){
- const m=r.object,[s,set]=useState<Style>(()=>{const {color,fill,width,alpha,font,size,align,start,end,lock,usePressure}=m||r.style;return {color,fill,width,alpha,font,size,align,start,end,lock,usePressure}})
- const [name,label]=useState(''),[group,groupName]=useState('Meine Stifte')
- const change=(v:Partial<Style>)=>set({...s,...v})
- const ends={none:'Ohne',dot:'Punkt',arrow:'Spitze'}
- const tool=m?.tool||r.tool
- function sort(i:number,j:number){
- const a=[...r.presets];a.splice(j,0,...a.splice(i,1));a.forEach((v,order)=>void r.write({...v,order}))
- }
- return <Modal title={tools[tool]+' · Einstellungen'} close={()=>r.dialog('')}><div className="form">
- <div className="row wrap"><label>Farbe <input type="color" value={s.color} onChange={e=>change({color:e.target.value})}/></label>
- <label>Füllung <input type="color" value={s.fill==='transparent'?'#ffffff':s.fill} onChange={e=>change({fill:e.target.value})}/></label>
- <Toggle label="Transparent" on={s.fill==='transparent'} set={b=>change({fill:b?'transparent':'#f6dce5'})}/></div>
- <Slider label="Strichstärke" min={.5} max={20} step={.5} value={s.width} set={width=>change({width})}/>
- <Slider label="Deckkraft" min={.05} max={1} step={.05} value={s.alpha} set={alpha=>change({alpha})}/>
- <Field label="Schrift" options={['Inter','Lora','serif','monospace']} value={s.font} set={font=>change({font})}/>
- <Slider label="Schriftgröße" min={8} max={56} value={s.size} set={size=>change({size})}/>
- <Field label="Ausrichtung" options={{left:'Links',center:'Mittig',right:'Rechts'}} value={s.align} set={a=>change({align:a as Style['align']})}/>
- <Field label="Anfang" value={s.start} set={start=>change({start})} options={ends}/><Field label="Ende" value={s.end} set={end=>change({end})} options={ends}/>
- <Toggle label="Gleiche Seiten oder 45°-Schritte" on={s.lock} set={lock=>change({lock})}/>
- <Toggle label="Stiftdruck verwenden (gerätabhängig)" on={s.usePressure} set={usePressure=>change({usePressure})}/>
- <Toggle label="Werkzeug aktiv lassen" on={r.repeat} set={r.setRepeat}/>
- <Toggle label="Sticker verzerren erlauben" on={r.distort} set={r.setDistort}/>
- <Btn icon={Check} className="primary" onClick={()=>{if(m)void r.commit([{...m,...s}]);r.changeStyle(s,tool);r.dialog('')}}>Übernehmen</Btn>
- <h3>Werkzeugsets</h3><div className="row"><input aria-label="Set" value={group} onChange={e=>groupName(e.target.value)}/><input placeholder="Name" value={name} onChange={e=>label(e.target.value)}/><Btn icon={Plus} label="Werkzeug speichern" disabled={!name} onClick={()=>{void r.write({kind:'preset',id:uid(),name,style:s,set:group,order:r.presets.length,tool,favorite:true});label('')}}/></div>
- {r.presets.map((p,i)=><div className="row wrap" key={p.id}><Btn onClick={()=>r.takePreset(p)}>{p.set} · {p.name}</Btn><Btn label="Umbenennen" icon={PenLine} onClick={()=>r.write({...p,name:prompt('Name',p.name)||p.name})}/><Btn label="Favorit" icon={Star} active={p.favorite} onClick={()=>r.write({...p,favorite:!p.favorite})}/><Btn label="Hoch" icon={ArrowUp} disabled={!i} onClick={()=>sort(i,i-1)}/><Btn label="Runter" icon={ArrowDown} disabled={i===r.presets.length-1} onClick={()=>sort(i,i+1)}/><Btn label="Löschen" icon={Trash2} onClick={()=>save('*',p.id,null)}/></div>)}
- </div></Modal>
+export function ToolsMenu({ r }: { r: Workspace }) {
+  return (
+    <Modal title="Werkzeuge" close={() => r.dialog('')}>
+      <div className="toolGrid">
+        {(Object.keys(tools) as Tool[]).map((k) => (
+          <Btn
+            key={k}
+            active={k === r.tool}
+            onClick={() => {
+              r.dialog('')
+              if (k === 'sticker') r.panel('stickers')
+              else r.choose(k)
+            }}
+          >
+            {tools[k]}
+          </Btn>
+        ))}
+      </div>
+      <div className="row wrap">
+        <Btn
+          onClick={async () => {
+            const p = await db.pages.get(pageKey(r.id, r.v.page))
+            if (p?.words.length) r.picked(r.v.page, p.words)
+            else r.notice('Noch kein Text verfügbar.')
+            r.dialog('')
+          }}
+        >
+          Seitentext auswählen
+        </Btn>
+        <Btn
+          onClick={async () => {
+            r.picked(r.v.page, [], await r.allText(r.pages))
+            r.dialog('')
+          }}
+        >
+          Gesamten Text auswählen
+        </Btn>
+      </div>
+    </Modal>
+  )
 }
-function Card({r,m}:{r:Workspace;m:Item<Mark>}){
- const [value,set]=useState(m.text||''),current=useRef(m),dirty=useRef(false)
- const base=useRef(r.live.find(h=>h.key===m.id)?.versions[0].clock)
- current.current={...m,text:value}
- function flush(){if(dirty.current){
- dirty.current=false
- r.write(current.current,base.current).then(v=>base.current=v.clock).catch(e=>{dirty.current=true;alertError(e)})
- }}
- useEffect(()=>{const t=setTimeout(flush,260);return ()=>clearTimeout(t)},[value])
- useEffect(()=>{window.addEventListener('flush',flush);document.addEventListener('visibilitychange',flush);return ()=>{flush();window.removeEventListener('flush',flush);document.removeEventListener('visibilitychange',flush)}},[])
- return <div className="card floating" style={{background:m.fill==='transparent'?'var(--soft)':m.fill,borderColor:m.color,color:m.color}}>
- <div className="row"><Bow/><h3>{tools[m.tool]} · {r.printed(m.page)}</h3><i/><Btn icon={SlidersHorizontal} label="Kartengestaltung" onClick={()=>r.dialog('styles')}/><Btn icon={X} label="Kommentar schließen" onClick={()=>{flush();r.edit('');r.select('')}}/></div>
- <textarea autoFocus value={value} aria-label="Notiztext" placeholder="Deine Gedanken …" onChange={e=>{dirty.current=true;set(e.target.value)}} onBlur={flush} style={{fontSize:m.size,fontFamily:m.font,textAlign:m.align,color:m.color}}/>
- <small>Wird automatisch lokal gespeichert</small></div>
+export function Styles({ r }: { r: Workspace }) {
+  const m = r.object,
+    [s, set] = useState<Style>(() => {
+      const { color, fill, width, alpha, font, size, align, start, end, lock, usePressure } =
+        m || r.style
+      return { color, fill, width, alpha, font, size, align, start, end, lock, usePressure }
+    })
+  const [name, label] = useState(''),
+    [group, groupName] = useState('Meine Stifte')
+  const change = (v: Partial<Style>) => set({ ...s, ...v })
+  const ends = { none: 'Ohne', dot: 'Punkt', arrow: 'Spitze' }
+  const tool = m?.tool || r.tool
+  function sort(i: number, j: number) {
+    const a = [...r.presets]
+    a.splice(j, 0, ...a.splice(i, 1))
+    a.forEach((v, order) => void r.write({ ...v, order }))
+  }
+  return (
+    <Modal title={tools[tool] + ' · Einstellungen'} close={() => r.dialog('')}>
+      <div className="form">
+        <div className="row wrap">
+          <label>
+            Farbe{' '}
+            <input type="color" value={s.color} onChange={(e) => change({ color: e.target.value })} />
+          </label>
+          <label>
+            Füllung{' '}
+            <input
+              type="color"
+              value={s.fill === 'transparent' ? '#ffffff' : s.fill}
+              onChange={(e) => change({ fill: e.target.value })}
+            />
+          </label>
+          <Toggle
+            label="Transparent"
+            on={s.fill === 'transparent'}
+            set={(b) => change({ fill: b ? 'transparent' : '#f6dce5' })}
+          />
+        </div>
+        <Slider
+          label="Strichstärke"
+          min={0.5}
+          max={20}
+          step={0.5}
+          value={s.width}
+          set={(width) => change({ width })}
+        />
+        <Slider
+          label="Deckkraft"
+          min={0.05}
+          max={1}
+          step={0.05}
+          value={s.alpha}
+          set={(alpha) => change({ alpha })}
+        />
+        <Field
+          label="Schrift"
+          options={['Inter', 'Lora', 'serif', 'monospace']}
+          value={s.font}
+          set={(font) => change({ font })}
+        />
+        <Slider label="Schriftgröße" min={8} max={56} value={s.size} set={(size) => change({ size })} />
+        <Field
+          label="Ausrichtung"
+          options={{ left: 'Links', center: 'Mittig', right: 'Rechts' }}
+          value={s.align}
+          set={(a) => change({ align: a as Style['align'] })}
+        />
+        <Field label="Anfang" value={s.start} set={(start) => change({ start })} options={ends} />
+        <Field label="Ende" value={s.end} set={(end) => change({ end })} options={ends} />
+        <Toggle label="Gleiche Seiten oder 45°-Schritte" on={s.lock} set={(lock) => change({ lock })} />
+        <Toggle
+          label="Stiftdruck verwenden (gerätabhängig)"
+          on={s.usePressure}
+          set={(usePressure) => change({ usePressure })}
+        />
+        <Toggle label="Werkzeug aktiv lassen" on={r.repeat} set={r.setRepeat} />
+        <Toggle label="Sticker verzerren erlauben" on={r.distort} set={r.setDistort} />
+        <Btn
+          icon={Check}
+          className="primary"
+          onClick={() => {
+            if (m) void r.commit([{ ...m, ...s }])
+            r.changeStyle(s, tool)
+            r.dialog('')
+          }}
+        >
+          Übernehmen
+        </Btn>
+        <h3>Werkzeugsets</h3>
+        <div className="row">
+          <input aria-label="Set" value={group} onChange={(e) => groupName(e.target.value)} />
+          <input placeholder="Name" value={name} onChange={(e) => label(e.target.value)} />
+          <Btn
+            icon={Plus}
+            label="Werkzeug speichern"
+            disabled={!name}
+            onClick={() => {
+              void r.write({
+                kind: 'preset',
+                id: uid(),
+                name,
+                style: s,
+                set: group,
+                order: r.presets.length,
+                tool,
+                favorite: true,
+              })
+              label('')
+            }}
+          />
+        </div>
+        {r.presets.map((p, i) => (
+          <div className="row wrap" key={p.id}>
+            <Btn onClick={() => r.takePreset(p)}>
+              {p.set} · {p.name}
+            </Btn>
+            <Btn
+              label="Umbenennen"
+              icon={PenLine}
+              onClick={() => r.write({ ...p, name: prompt('Name', p.name) || p.name })}
+            />
+            <Btn
+              label="Favorit"
+              icon={Star}
+              active={p.favorite}
+              onClick={() => r.write({ ...p, favorite: !p.favorite })}
+            />
+            <Btn label="Hoch" icon={ArrowUp} disabled={!i} onClick={() => sort(i, i - 1)} />
+            <Btn
+              label="Runter"
+              icon={ArrowDown}
+              disabled={i === r.presets.length - 1}
+              onClick={() => sort(i, i + 1)}
+            />
+            <Btn label="Löschen" icon={Trash2} onClick={() => save('*', p.id, null)} />
+          </div>
+        ))}
+      </div>
+    </Modal>
+  )
 }
-export function Context({r}:{r:Workspace}){
- const m=r.object,card=r.marks.find(n=>n.id===r.editing),sel=r.selectedText,c=r.clip
- const [more,set]=useState(false)
- if(card)return <Card r={r} m={card} key={card.id}/>
- if(sel)return <div className="context floating wrap row">
- <Btn label="Kopieren" icon={Copy} onClick={async()=>{await navigator.clipboard.writeText(sel.text);r.notice('Text kopiert.')}}>Kopieren</Btn>
- {sel.words.length>0&&<Btn icon={Highlighter} onClick={()=>r.markup('marker')}>Markieren</Btn>}
- <Btn icon={MessageSquare} onClick={()=>r.markup('comment')}>Kommentieren</Btn>
- <Btn label="Vorlesen" icon={Volume2} onClick={()=>readAloud(sel.text)}/>
- <Btn icon={BookmarkPlus} onClick={()=>r.addHeading(0)}>Als Kapitel hinzufügen</Btn>
- <Btn label="Mehr" icon={MoreHorizontal} onClick={()=>set(!more)}/>
- {more&&<><Btn onClick={()=>r.addHeading(1)}>Unterkapitel</Btn><Btn onClick={()=>r.bookmark()}>Lesezeichen</Btn>{(['underline','wave','strike'] as Tool[]).map(t=><Btn key={t} onClick={()=>r.markup(t)}>{tools[t]}</Btn>)}</>}
- <Btn icon={X} label="Auswahl aufheben" onClick={()=>{r.setText(null);getSelection()?.removeAllRanges()}}/></div>
- if(c)return <div className="context floating row wrap">
- <Btn icon={NotebookPen} onClick={()=>r.note(c.page,false,c.data.toDataURL(),c.data.width/c.data.height)}>In Notizblatt</Btn>
- <Btn icon={Copy} onClick={async()=>{await navigator.clipboard.write([new ClipboardItem({'image/png':await png(c.data)})]);r.notice('Bild kopiert.')}}>Bild kopieren</Btn>
- <Btn icon={ImageDown} onClick={async()=>output(await png(c.data),'Ausschnitt.png')}>Speichern</Btn>
- {c.text&&<Btn onClick={()=>navigator.clipboard.writeText(c.text)}>Text / Tabelle kopieren</Btn>}
- <Btn icon={X} label="Schließen" onClick={()=>r.setClip(null)}/></div>
- if(!m)return null
- return <div className="context floating row wrap">
- <strong>{tools[m.tool]}</strong>
- {['text','free','comment'].includes(m.tool)&&<Btn icon={Type} label="Text bearbeiten" onClick={()=>r.edit(m.id)}/>}
- <Btn label="Drehen" icon={RotateCw} onClick={()=>r.commit([{...m,rotation:(m.rotation+15)%360}])}>15°</Btn>
- <Btn icon={SlidersHorizontal} label="Objekt einstellen" onClick={()=>r.dialog('styles')}/>
- <Btn icon={Copy} label="Kopieren" onClick={r.copyObject}/><Btn icon={Clipboard} label="Einfügen" onClick={r.pasteObject}/>
- <Btn icon={Trash2} label="Löschen" onClick={()=>r.remove(m)}/><Btn icon={X} label="Auswahl aufheben" onClick={()=>r.select('')}/></div>
+function Card({ r, m }: { r: Workspace; m: Item<Mark> }) {
+  const [value, set] = useState(m.text || ''),
+    current = useRef(m),
+    dirty = useRef(false)
+  const base = useRef(r.live.find((h) => h.key === m.id)?.versions[0].clock)
+  current.current = { ...m, text: value }
+  function flush() {
+    if (dirty.current) {
+      dirty.current = false
+      r.write(current.current, base.current)
+        .then((v) => (base.current = v.clock))
+        .catch((e) => {
+          dirty.current = true
+          alertError(e)
+        })
+    }
+  }
+  useEffect(() => {
+    const t = setTimeout(flush, 260)
+    return () => clearTimeout(t)
+  }, [value])
+  useEffect(() => {
+    window.addEventListener('flush', flush)
+    document.addEventListener('visibilitychange', flush)
+    return () => {
+      flush()
+      window.removeEventListener('flush', flush)
+      document.removeEventListener('visibilitychange', flush)
+    }
+  }, [])
+  return (
+    <div
+      className="card floating"
+      style={{
+        background: m.fill === 'transparent' ? 'var(--soft)' : m.fill,
+        borderColor: m.color,
+        color: m.color,
+      }}
+    >
+      <div className="row">
+        <Bow />
+        <h3>
+          {tools[m.tool]} · {r.printed(m.page)}
+        </h3>
+        <i />
+        <Btn icon={SlidersHorizontal} label="Kartengestaltung" onClick={() => r.dialog('styles')} />
+        <Btn
+          icon={X}
+          label="Kommentar schließen"
+          onClick={() => {
+            flush()
+            r.edit('')
+            r.select('')
+          }}
+        />
+      </div>
+      <textarea
+        autoFocus
+        value={value}
+        aria-label="Notiztext"
+        placeholder="Deine Gedanken …"
+        onChange={(e) => {
+          dirty.current = true
+          set(e.target.value)
+        }}
+        onBlur={flush}
+        style={{ fontSize: m.size, fontFamily: m.font, textAlign: m.align, color: m.color }}
+      />
+      <small>Wird automatisch lokal gespeichert</small>
+    </div>
+  )
+}
+export function Context({ r }: { r: Workspace }) {
+  const m = r.object,
+    card = r.marks.find((n) => n.id === r.editing),
+    sel = r.selectedText,
+    c = r.clip
+  const [more, set] = useState(false)
+  if (card) return <Card r={r} m={card} key={card.id} />
+  if (sel)
+    return (
+      <div className="context floating wrap row">
+        <Btn
+          label="Kopieren"
+          icon={Copy}
+          onClick={async () => {
+            await navigator.clipboard.writeText(sel.text)
+            r.notice('Text kopiert.')
+          }}
+        >
+          Kopieren
+        </Btn>
+        {sel.words.length > 0 && (
+          <Btn icon={Highlighter} onClick={() => r.markup('marker')}>
+            Markieren
+          </Btn>
+        )}
+        <Btn icon={MessageSquare} onClick={() => r.markup('comment')}>
+          Kommentieren
+        </Btn>
+        <Btn label="Vorlesen" icon={Volume2} onClick={() => readAloud(sel.text)} />
+        <Btn icon={BookmarkPlus} onClick={() => r.addHeading(0)}>
+          Als Kapitel hinzufügen
+        </Btn>
+        <Btn label="Mehr" icon={MoreHorizontal} onClick={() => set(!more)} />
+        {more && (
+          <>
+            <Btn onClick={() => r.addHeading(1)}>Unterkapitel</Btn>
+            <Btn onClick={() => r.bookmark()}>Lesezeichen</Btn>
+            {(['underline', 'wave', 'strike'] as Tool[]).map((t) => (
+              <Btn key={t} onClick={() => r.markup(t)}>
+                {tools[t]}
+              </Btn>
+            ))}
+          </>
+        )}
+        <Btn
+          icon={X}
+          label="Auswahl aufheben"
+          onClick={() => {
+            r.setText(null)
+            getSelection()?.removeAllRanges()
+          }}
+        />
+      </div>
+    )
+  if (c)
+    return (
+      <div className="context floating row wrap">
+        <Btn
+          icon={NotebookPen}
+          onClick={() => r.note(c.page, false, c.data.toDataURL(), c.data.width / c.data.height)}
+        >
+          In Notizblatt
+        </Btn>
+        <Btn
+          icon={Copy}
+          onClick={async () => {
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': await png(c.data) })])
+            r.notice('Bild kopiert.')
+          }}
+        >
+          Bild kopieren
+        </Btn>
+        <Btn icon={ImageDown} onClick={async () => output(await png(c.data), 'Ausschnitt.png')}>
+          Speichern
+        </Btn>
+        {c.text && (
+          <Btn onClick={() => navigator.clipboard.writeText(c.text)}>Text / Tabelle kopieren</Btn>
+        )}
+        <Btn icon={X} label="Schließen" onClick={() => r.setClip(null)} />
+      </div>
+    )
+  if (!m) return null
+  return (
+    <div className="context floating row wrap">
+      <strong>{tools[m.tool]}</strong>
+      {['text', 'free', 'comment'].includes(m.tool) && (
+        <Btn icon={Type} label="Text bearbeiten" onClick={() => r.edit(m.id)} />
+      )}
+      <Btn
+        label="Drehen"
+        icon={RotateCw}
+        onClick={() => r.commit([{ ...m, rotation: (m.rotation + 15) % 360 }])}
+      >
+        15°
+      </Btn>
+      <Btn icon={SlidersHorizontal} label="Objekt einstellen" onClick={() => r.dialog('styles')} />
+      <Btn icon={Copy} label="Kopieren" onClick={r.copyObject} />
+      <Btn icon={Clipboard} label="Einfügen" onClick={r.pasteObject} />
+      <Btn icon={Trash2} label="Löschen" onClick={() => r.remove(m)} />
+      <Btn icon={X} label="Auswahl aufheben" onClick={() => r.select('')} />
+    </div>
+  )
 }

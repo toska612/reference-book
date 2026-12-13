@@ -1,141 +1,206 @@
-import {PDFDocument,rgb,type PDFPage} from 'pdf-lib'
+import { PDFDocument, rgb, type PDFPage } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
-import {type Mark,type Sheet,type Item,type View,type Chapter,tools,manualCrop} from './model'
-import {type PDF,raster,size,findCrop,slice,optional} from './pdf'
-import {db,items} from './db'
-import {chapterAt} from './text'
-import {A4,wrap,prepare,paint,paper} from './art'
-import {png} from './native'
+import { type Mark, type Sheet, type Item, type View, type Chapter, tools, manualCrop } from './model'
+import { type PDF, raster, size, findCrop, slice, optional } from './pdf'
+import { db, items } from './db'
+import { chapterAt } from './text'
+import { A4, wrap, prepare, paint, paper } from './art'
+import { png } from './native'
 
-export type Note=Item<Mark>|Item<Sheet>
-export const noteKind=(m:Note)=>m.kind==='sheet'?'Notizblatt':tools[m.tool]
-export const titleOf=(m:Note)=>m.kind==='sheet'?m.name:m.text||tools[m.tool]
-export type PrintOptions={mode:string;pages:number[];withPages:boolean;skip:string[];exclude:string[];ink:boolean;plain:boolean;paper:string;scale:number;crop:boolean;filter:boolean;chapterSort:boolean}
-export function plan(all:Note[],o:PrintOptions){
- const relevant=all.filter(m=>o.pages.includes(m.page)&&!o.skip.includes(noteKind(m))&&!o.exclude.includes(m.id))
- const notes=relevant.filter(m=>m.kind==='sheet'||!m.sheet)
- const pageList=[...new Set(o.mode==='book'?o.pages:notes.map(m=>m.page))] 
- if(o.mode!=='book')pageList.sort((a,b)=>a-b)
- return {relevant,notes,pageList}
+import { context, plan, type PrintOptions } from './reportPlan'
+function tint(c: HTMLCanvasElement, v: View, o: PrintOptions) {
+  if (!o.ink && (!o.filter || v.filter === 'Original')) return
+  const ctx = c.getContext('2d')!,
+    data = ctx.getImageData(0, 0, c.width, c.height)
+  const colors = (s: string) => [1, 3, 5].map((i) => parseInt(s.substring(i, i + 2), 16))
+  const light = colors(v.light),
+    dark = colors(v.dark)
+  for (let i = 0; i < data.data.length; i += 4) {
+    const a = data.data,
+      l = (0.21 * a[i] + 0.72 * a[i + 1] + 0.07 * a[i + 2]) / 255
+    for (let k = 0; k < 3; k++) {
+      const val = a[i + k]
+      a[i + k] = o.ink
+        ? 255 * l * 0.8 + 51
+        : v.filter === 'Schwarzweiß'
+          ? l * 255
+          : v.filter === 'Umkehr'
+            ? 255 - val
+            : v.filter === 'Dunkel'
+              ? 230 - val * 0.8
+              : v.filter === 'Kontrast'
+                ? (val - 128) * 1.6 + 128
+                : v.filter === 'Eigene'
+                  ? dark[k] + (light[k] - dark[k]) * l
+                  : val * (v.filter === 'Blush' ? [1, 0.9, 0.94] : [1, 0.965, 0.91])[k]
+    }
+  }
+  ctx.putImageData(data, 0, 0)
 }
-export const context=(page:number,toc:Chapter[],label:(p:number)=>string)=>[chapterAt(toc,page)?.name,'S. '+label(page)+' (PDF '+page+')'].filter(Boolean).join(' · ')
-export function markdown(title:string,list:Note[],toc:Chapter[],label:(p:number)=>string){
- return ['# '+title,...list.filter(m=>m.text).sort((a,b)=>a.page-b.page).map(m=>'## '+context(m.page,toc,label)+' · '+(m.kind==='sheet'?m.name:noteKind(m))+'\n\n'+m.text)].join('\n\n')
-}
-function tint(c:HTMLCanvasElement,v:View,o:PrintOptions){
- if(!o.ink&&(!o.filter||v.filter==='Original'))return
- const ctx=c.getContext('2d')!,data=ctx.getImageData(0,0,c.width,c.height)
- const colors=(s:string)=>[1,3,5].map(i=>parseInt(s.substring(i,i+2),16))
- const light=colors(v.light),dark=colors(v.dark)
- for(let i=0;i<data.data.length;i+=4){
- const a=data.data,l=(.21*a[i]+.72*a[i+1]+.07*a[i+2])/255
- for(let k=0;k<3;k++){
- const val=a[i+k]
- a[i+k]=o.ink?255*l*.8+51:v.filter==='Schwarzweiß'?l*255:v.filter==='Umkehr'?255-val:v.filter==='Dunkel'?230-val*.8:v.filter==='Kontrast'?(val-128)*1.6+128:v.filter==='Eigene'?dark[k]+(light[k]-dark[k])*l:val*(v.filter==='Blush'?[1,.9,.94]:[1,.965,.91])[k]
- }
- }
- ctx.putImageData(data,0,0)
-}
-export async function makeReport(id:string,pdf:PDF,title:string,v:View,toc:Chapter[],label:(p:number)=>string,o:PrintOptions,progress:(t:string)=>void,signal:AbortSignal){
- const records=await db.heads.where('[book+kind]').anyOf([[id,'mark'],[id,'sheet']]).toArray()
- const all=[...items<Mark>(records,'mark'),...items<Sheet>(records,'sheet')]
- const {pageList,notes,relevant}=plan(all,o)
- if(!pageList.length)throw Error('Keine Inhalte für diese Auswahl.')
- const doc=await PDFDocument.create()
- doc.setTitle(title);doc.registerFontkit(fontkit)
- const font=await doc.embedFont(await (await fetch('/engine/inter.woff')).arrayBuffer(),{subset:true})
- const ink=rgb(.2,.15,.17),accent=o.ink||o.plain?ink:rgb(.62,.28,.41)
- const [w,h]=o.paper==='Letter'?[612,792]:o.paper==='A5'?[420,595]:[595,842]
- const factor=o.scale/100
- const bow=o.plain||o.ink?null:await doc.embedPng(await (await fetch('/bow.png')).arrayBuffer())
- const oc=optional(pdf,v)
- async function place(out:PDFPage,c:HTMLCanvasElement,box:number[],jpg=false){
- const image=jpg?await doc.embedJpg(c.toDataURL('image/jpeg',.92)):await doc.embedPng(await (await png(c)).arrayBuffer())
- const [x,y,bw,bh]=box,k=Math.min(bw/c.width,bh/c.height)*factor
- const width=c.width*k,height=c.height*k
- out.drawImage(image,{x:x+(bw-width)/2,y:y+(bh-height)/2,width,height});c.width=0
- }
- const measure=(s:string,n:number)=>font.widthOfTextAtSize(s,n)
- function draw(out:PDFPage,t:string,x:number,y:number,n:number,color=ink){
- out.drawText(t.replace(/\t/g,'    '),{x,y,size:n,font,color})
- }
- function header(page:number,name:string){
- const out=doc.addPage([w,h])
- if(bow)out.drawImage(bow,{x:34,y:h-58,width:32,height:24})
- const a=context(page,toc,label)
- draw(out,a,72,h-48,Math.min(11,(w-110)/Math.max(1,measure(a,1))),accent)
- out.drawLine({start:{x:36,y:h-66},end:{x:w-36,y:h-66},thickness:.6,color:accent})
- draw(out,name,36,h-90,Math.min(14,(w-72)/Math.max(measure(name,1),1)),accent)
- draw(out,title.slice(0,56),36,23,9)
- draw(out,String(doc.getPageCount()),w-52,23,9)
- return out
- }
- function paragraph(page:number,name:string,text:string,existing?:PDFPage){
- let out=existing||header(page,name),y=h-117
- const size=12*factor
- for(const line of wrap(text.replace(/\r\n?/g,'\n').replace(/\t/g,'    '),w-80,s=>measure(s,size))){
- if(y<46){out=header(page,name+' · Fortsetzung');y=h-117}
- draw(out,line,40,y,size);y-=size*1.52
- }
- }
- async function artwork(page:number,list:Mark[],sheet?:Sheet){
- const dims=sheet?A4:size(await pdf.getPage(page))
- const c=document.createElement('canvas'),z=Math.min(2,Math.sqrt(6000000/(dims.w*dims.h)))
- c.width=dims.w*z;c.height=dims.h*z
- const g=c.getContext('2d')!;g.scale(z,z)
- if(sheet)paper(g,sheet,false,o.plain||o.ink)
- await prepare(list)
- for(const m of list)paint(g,m)
- if(o.ink)tint(c,v,o)
- return c
- }
- if(o.chapterSort&&o.mode!=='book'){
- const pos=(n:number)=>toc.findIndex(t=>t===chapterAt(toc,n))
- pageList.sort((a,b)=>pos(a)-pos(b)||a-b)
- }
- for(const [i,page] of pageList.entries()){
- signal.throwIfAborted()
- progress('Seite '+(i+1)+' von '+pageList.length)
- const original=notes.filter((m):m is Item<Mark>=>m.kind==='mark'&&m.page===page)
- if(o.mode!=='book'){
- const text=original.filter(m=>!!m.text).sort((a,b)=>a.y-b.y)
- if(text.length)paragraph(page,'Notizen',text.map(m=>tools[m.tool]+'   ·   '+m.text).join('\n\n'))
- const drawings=original.filter(m=>!m.text)
- if(drawings.length){
- const out=header(page,'Zeichnungen und Markierungen')
- await place(out,await artwork(page,drawings),[36,46,w-72,h-150])
- }
- for(const s of notes){
- if(s.kind!=='sheet'||s.page!==page)continue
- const attached=relevant.filter((m):m is Item<Mark>=>m.kind==='mark'&&m.sheet===s.id)
- const out=header(page,s.name)
- const canvas=await artwork(page,attached,s)
- const k=Math.min((w-72)/595,(h-152)/842)*factor
- await place(out,canvas,[36,46,w-72,h-152])
- const lines=wrap(s.text,540,t=>measure(t,s.size)),rows=Math.floor(780/(s.size*1.5))
- lines.slice(0,rows).forEach((l,i)=>draw(out,l,(w-595*k)/2+28*k,(h-60+842*k)/2-(32+s.size+i*s.size*1.5)*k,s.size*k))
- if(lines.length>rows)paragraph(page,s.name+' · Fortsetzung',lines.slice(rows).join('\n'))
- const text=attached.filter(m=>m.text)
- if(text.length)paragraph(page,s.name+' · Anmerkungen',text.map(m=>tools[m.tool]+' · '+m.text).join('\n\n'))
- }
- }
- if(o.mode==='book'||o.withPages){
- const p=await pdf.getPage(page),s=size(p)
- let c=await raster(p,2,oc)
- const crop=o.crop&&v.crop!=='off'?v.crop==='manual'?manualCrop(s,v.edges):findCrop(c,s):undefined
- tint(c,v,{...o,ink:false})
- await prepare(original)
- const g=c.getContext('2d')!;g.scale(c.width/s.w,c.height/s.h)
- for(const m of original)paint(g,m)
- if(o.ink)tint(c,v,o)
- if(crop)c=slice(c,crop,s)
- const [width,height]=c.width>c.height?[h,w]:[w,h]
- const out=doc.addPage([width,height])
- await place(out,c,[0,0,width,height],true)
- if(o.mode!=='book')draw(out,'Buchseite '+label(page)+' · PDF '+page,12,8,8,accent)
- p.cleanup()
- }
- }
- signal.throwIfAborted()
- return new Blob([new Uint8Array(await doc.save())],{type:'application/pdf'})
+export async function makeReport(
+  id: string,
+  pdf: PDF,
+  title: string,
+  v: View,
+  toc: Chapter[],
+  label: (p: number) => string,
+  o: PrintOptions,
+  progress: (t: string) => void,
+  signal: AbortSignal,
+) {
+  const records = await db.heads
+    .where('[book+kind]')
+    .anyOf([
+      [id, 'mark'],
+      [id, 'sheet'],
+    ])
+    .toArray()
+  const all = [...items<Mark>(records, 'mark'), ...items<Sheet>(records, 'sheet')]
+  const { pageList, notes, relevant } = plan(all, o)
+  if (!pageList.length) throw Error('Keine Inhalte für diese Auswahl.')
+  const doc = await PDFDocument.create()
+  doc.setTitle(title)
+  doc.registerFontkit(fontkit)
+  const font = await doc.embedFont(await (await fetch('/engine/inter.woff')).arrayBuffer(), {
+    subset: true,
+  })
+  const ink = rgb(0.2, 0.15, 0.17),
+    accent = o.ink || o.plain ? ink : rgb(0.62, 0.28, 0.41)
+  const [w, h] = o.paper === 'Letter' ? [612, 792] : o.paper === 'A5' ? [420, 595] : [595, 842]
+  const factor = o.scale / 100
+  const bow = o.plain || o.ink ? null : await doc.embedPng(await (await fetch('/bow.png')).arrayBuffer())
+  const oc = optional(pdf, v)
+  async function place(out: PDFPage, c: HTMLCanvasElement, box: number[], jpg = false) {
+    const image = jpg
+      ? await doc.embedJpg(c.toDataURL('image/jpeg', 0.92))
+      : await doc.embedPng(await (await png(c)).arrayBuffer())
+    const [x, y, bw, bh] = box,
+      k = Math.min(bw / c.width, bh / c.height) * factor
+    const width = c.width * k,
+      height = c.height * k
+    out.drawImage(image, { x: x + (bw - width) / 2, y: y + (bh - height) / 2, width, height })
+    c.width = 0
+  }
+  const measure = (s: string, n: number) => font.widthOfTextAtSize(s, n)
+  function draw(out: PDFPage, t: string, x: number, y: number, n: number, color = ink) {
+    out.drawText(t.replace(/\t/g, '    '), { x, y, size: n, font, color })
+  }
+  function header(page: number, name: string) {
+    const out = doc.addPage([w, h])
+    if (bow) out.drawImage(bow, { x: 34, y: h - 58, width: 32, height: 24 })
+    const a = context(page, toc, label)
+    draw(out, a, 72, h - 48, Math.min(11, (w - 110) / Math.max(1, measure(a, 1))), accent)
+    out.drawLine({
+      start: { x: 36, y: h - 66 },
+      end: { x: w - 36, y: h - 66 },
+      thickness: 0.6,
+      color: accent,
+    })
+    draw(out, name, 36, h - 90, Math.min(14, (w - 72) / Math.max(measure(name, 1), 1)), accent)
+    draw(out, title.slice(0, 56), 36, 23, 9)
+    draw(out, String(doc.getPageCount()), w - 52, 23, 9)
+    return out
+  }
+  function paragraph(page: number, name: string, text: string, existing?: PDFPage) {
+    let out = existing || header(page, name),
+      y = h - 117
+    const size = 12 * factor
+    for (const line of wrap(text.replace(/\r\n?/g, '\n').replace(/\t/g, '    '), w - 80, (s) =>
+      measure(s, size),
+    )) {
+      if (y < 46) {
+        out = header(page, name + ' · Fortsetzung')
+        y = h - 117
+      }
+      draw(out, line, 40, y, size)
+      y -= size * 1.52
+    }
+  }
+  async function artwork(page: number, list: Mark[], sheet?: Sheet) {
+    const dims = sheet ? A4 : size(await pdf.getPage(page))
+    const c = document.createElement('canvas'),
+      z = Math.min(2, Math.sqrt(6000000 / (dims.w * dims.h)))
+    c.width = dims.w * z
+    c.height = dims.h * z
+    const g = c.getContext('2d')!
+    g.scale(z, z)
+    if (sheet) paper(g, sheet, false, o.plain || o.ink)
+    await prepare(list)
+    for (const m of list) paint(g, m)
+    if (o.ink) tint(c, v, o)
+    return c
+  }
+  if (o.chapterSort && o.mode !== 'book') {
+    const pos = (n: number) => toc.findIndex((t) => t === chapterAt(toc, n))
+    pageList.sort((a, b) => pos(a) - pos(b) || a - b)
+  }
+  for (const [i, page] of pageList.entries()) {
+    signal.throwIfAborted()
+    progress('Seite ' + (i + 1) + ' von ' + pageList.length)
+    const original = notes.filter((m): m is Item<Mark> => m.kind === 'mark' && m.page === page)
+    if (o.mode !== 'book') {
+      const text = original.filter((m) => !!m.text).sort((a, b) => a.y - b.y)
+      if (text.length)
+        paragraph(page, 'Notizen', text.map((m) => tools[m.tool] + '   ·   ' + m.text).join('\n\n'))
+      const drawings = original.filter((m) => !m.text)
+      if (drawings.length) {
+        const out = header(page, 'Zeichnungen und Markierungen')
+        await place(out, await artwork(page, drawings), [36, 46, w - 72, h - 150])
+      }
+      for (const s of notes) {
+        if (s.kind !== 'sheet' || s.page !== page) continue
+        const attached = relevant.filter((m): m is Item<Mark> => m.kind === 'mark' && m.sheet === s.id)
+        const out = header(page, s.name)
+        const canvas = await artwork(page, attached, s)
+        const k = Math.min((w - 72) / 595, (h - 152) / 842) * factor
+        await place(out, canvas, [36, 46, w - 72, h - 152])
+        const lines = wrap(s.text, 540, (t) => measure(t, s.size)),
+          rows = Math.floor(780 / (s.size * 1.5))
+        lines
+          .slice(0, rows)
+          .forEach((l, i) =>
+            draw(
+              out,
+              l,
+              (w - 595 * k) / 2 + 28 * k,
+              (h - 60 + 842 * k) / 2 - (32 + s.size + i * s.size * 1.5) * k,
+              s.size * k,
+            ),
+          )
+        if (lines.length > rows) paragraph(page, s.name + ' · Fortsetzung', lines.slice(rows).join('\n'))
+        const text = attached.filter((m) => m.text)
+        if (text.length)
+          paragraph(
+            page,
+            s.name + ' · Anmerkungen',
+            text.map((m) => tools[m.tool] + ' · ' + m.text).join('\n\n'),
+          )
+      }
+    }
+    if (o.mode === 'book' || o.withPages) {
+      const p = await pdf.getPage(page),
+        s = size(p)
+      let c = await raster(p, 2, oc)
+      const crop =
+        o.crop && v.crop !== 'off'
+          ? v.crop === 'manual'
+            ? manualCrop(s, v.edges)
+            : findCrop(c, s)
+          : undefined
+      tint(c, v, { ...o, ink: false })
+      await prepare(original)
+      const g = c.getContext('2d')!
+      g.scale(c.width / s.w, c.height / s.h)
+      for (const m of original) paint(g, m)
+      if (o.ink) tint(c, v, o)
+      if (crop) c = slice(c, crop, s)
+      const [width, height] = c.width > c.height ? [h, w] : [w, h]
+      const out = doc.addPage([width, height])
+      await place(out, c, [0, 0, width, height], true)
+      if (o.mode !== 'book') draw(out, 'Buchseite ' + label(page) + ' · PDF ' + page, 12, 8, 8, accent)
+      p.cleanup()
+    }
+  }
+  signal.throwIfAborted()
+  return new Blob([new Uint8Array(await doc.save())], { type: 'application/pdf' })
 }

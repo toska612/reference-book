@@ -21,3 +21,5 @@ public/engine/
 playwright-report/
 test-results/
 .DS_Store
+
+oauth.local.json

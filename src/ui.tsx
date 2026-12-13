@@ -1,41 +1,195 @@
-import {type ButtonHTMLAttributes,type ReactNode,useEffect,useRef,useState} from 'react'
-import {X,type LucideIcon,GripVertical} from 'lucide-react'
-export function Bow({size=38}:{size?:number}){return <img alt="" className="bow" width={size} src="/bow.png"/>}
-export function Btn({icon:Icon,label,active,kbd,children,...rest}:ButtonHTMLAttributes<HTMLButtonElement>&{icon?:LucideIcon;label?:string;active?:boolean;kbd?:string}){
- const title=label||(typeof children==='string'?children:undefined)
- return <button type="button" {...rest} className={[rest.className,active?'active':'',!children?'icon':''].filter(Boolean).join(' ')} aria-label={title} aria-pressed={active} title={title+(kbd?' · '+kbd:'')} >{Icon&&<Icon size={19} strokeWidth={1.75}/>}{children}{kbd&&children&&<kbd>{kbd}</kbd>}</button>
+import { type ButtonHTMLAttributes, type ReactNode, useEffect, useRef, useState } from 'react'
+import { X, type LucideIcon, GripVertical } from 'lucide-react'
+export function Bow({ size = 38 }: { size?: number }) {
+  return <img alt="" className="bow" width={size} src="/bow.png" />
 }
-export function Modal({title,close,children,wide=false}:{title:string;close:()=>void;children:ReactNode;wide?:boolean}){
- const ref=useRef<HTMLDialogElement>(null)
- useEffect(()=>{const d=ref.current!;d.showModal();return ()=>d.close()},[])
- return <dialog aria-label={title} ref={ref} className={wide?'wide':''} onCancel={e=>{e.preventDefault();close()}}><div className="row heading"><Bow/><h2>{title}</h2><i/><Btn label="Schließen" icon={X} onClick={close}/></div>{children}</dialog>
+export function Btn({
+  icon: Icon,
+  label,
+  active,
+  kbd,
+  children,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  icon?: LucideIcon
+  label?: string
+  active?: boolean
+  kbd?: string
+}) {
+  const title = label || (typeof children === 'string' ? children : undefined)
+  return (
+    <button
+      type="button"
+      {...rest}
+      className={[rest.className, active ? 'active' : '', !children ? 'icon' : '']
+        .filter(Boolean)
+        .join(' ')}
+      aria-label={title}
+      aria-pressed={active}
+      title={title ? title + (kbd ? ' · ' + kbd : '') : undefined}
+    >
+      {Icon && <Icon size={19} strokeWidth={1.75} />}
+      {children}
+      {kbd && children && <kbd>{kbd}</kbd>}
+    </button>
+  )
 }
-export function Check({label,on,set}:{label:string;on:boolean;set:(b:boolean)=>void}){return <label className="check"><input type="checkbox" checked={on} onChange={e=>set(e.target.checked)}/>{label}</label>}
-export function Field({label,value,set,options}:{label:string;value:string;set:(s:string)=>void;options:Record<string,string>|string[]}){return <label className="field">{label}<select aria-label={label} value={value} onChange={e=>set(e.target.value)}>{(Array.isArray(options)?options.map(s=>[s,s]):Object.entries(options)).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>}
-export function Slider({label,value,set,min=0,max=100,step=1}:{label:string;value:number;set:(n:number)=>void;min?:number;max?:number;step?:number}){return <label className="field">{label} · {value}<input aria-label={label} type="range" min={min} max={max} step={step} value={value} onChange={e=>set(+e.target.value)}/></label>}
-export function Grip({resize}:{resize:(dx:number)=>void}){
- const start=useRef(0)
- return <div className="grip" role="separator" aria-label="Breite ändern" onPointerDown={e=>{start.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)){resize(e.clientX-start.current);start.current=e.clientX}}}><GripVertical size={12}/></div>
+export function Modal({
+  title,
+  close,
+  children,
+  wide = false,
+}: {
+  title: string
+  close: () => void
+  children: ReactNode
+  wide?: boolean
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current!
+    d.showModal()
+    return () => d.close()
+  }, [])
+  return (
+    <dialog
+      aria-label={title}
+      ref={ref}
+      className={wide ? 'wide' : ''}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+    >
+      <div className="row heading">
+        <Bow />
+        <h2>{title}</h2>
+        <i />
+        <Btn label="Schließen" icon={X} onClick={close} />
+      </div>
+      {children}
+    </dialog>
+  )
 }
-export function useSize<T extends HTMLElement>(){
- const ref=useRef<T>(null)
- const [size,set]=useState({w:0,h:0})
- useEffect(()=>{const n=ref.current;if(!n)return;const obs=new ResizeObserver(()=>set({w:n.clientWidth,h:n.clientHeight}));obs.observe(n);return ()=>obs.disconnect()},[])
- return [ref,size] as const
+export function Check({ label, on, set }: { label: string; on: boolean; set: (b: boolean) => void }) {
+  return (
+    <label className="check">
+      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
+      {label}
+    </label>
+  )
 }
-export function usePref<T>(key:string,initial:T){
- const [value,setValue]=useState<T>(()=>{try{return JSON.parse(localStorage.getItem(key)??'null')??initial}catch{return initial}})
- useEffect(()=>localStorage.setItem(key,JSON.stringify(value)),[key,value])
- return [value,setValue] as const
+export function Field({
+  label,
+  value,
+  set,
+  options,
+}: {
+  label: string
+  value: string
+  set: (s: string) => void
+  options: Record<string, string> | string[]
+}) {
+  return (
+    <label className="field">
+      {label}
+      <select aria-label={label} value={value} onChange={(e) => set(e.target.value)}>
+        {(Array.isArray(options) ? options.map((s) => [s, s]) : Object.entries(options)).map(
+          ([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ),
+        )}
+      </select>
+    </label>
+  )
 }
-export function failure(e:unknown){
- const s=e instanceof Error?e.message:String(e)
- if(/password/i.test(s))return 'Diese Datei benötigt ein Passwort. Bitte eine entsperrte Kopie importieren.'
- if(/quota/i.test(s))return 'Nicht genug lokaler Speicher. Bitte Platz schaffen und erneut speichern.'
- if(/invalid pdf|malformed|missing pdf|formaterror/i.test(s))return 'Die PDF ist beschädigt oder nicht lesbar.'
- return s
+export function Slider({
+  label,
+  value,
+  set,
+  min = 0,
+  max = 100,
+  step = 1,
+}: {
+  label: string
+  value: number
+  set: (n: number) => void
+  min?: number
+  max?: number
+  step?: number
+}) {
+  return (
+    <label className="field">
+      {label} · {value}
+      <input
+        aria-label={label}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => set(+e.target.value)}
+      />
+    </label>
+  )
 }
-export type Notice=(s:string)=>void
-export const alertError=(e:unknown)=>window.dispatchEvent(new CustomEvent('reader-error',{detail:failure(e)}))
-export const pause=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms))
-
+export function Grip({ resize }: { resize: (dx: number) => void }) {
+  const start = useRef(0)
+  return (
+    <div
+      className="grip"
+      role="separator"
+      aria-label="Breite ändern"
+      onPointerDown={(e) => {
+        start.current = e.clientX
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          resize(e.clientX - start.current)
+          start.current = e.clientX
+        }
+      }}
+    >
+      <GripVertical size={12} />
+    </div>
+  )
+}
+export function useSize<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  const [size, set] = useState({ w: 0, h: 0 })
+  useEffect(() => {
+    const n = ref.current
+    if (!n) return
+    const obs = new ResizeObserver(() => set({ w: n.clientWidth, h: n.clientHeight }))
+    obs.observe(n)
+    return () => obs.disconnect()
+  }, [])
+  return [ref, size] as const
+}
+export function usePref<T>(key: string, initial: T) {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key) ?? 'null') ?? initial
+    } catch {
+      return initial
+    }
+  })
+  useEffect(() => localStorage.setItem(key, JSON.stringify(value)), [key, value])
+  return [value, setValue] as const
+}
+export function failure(e: unknown) {
+  const s = e instanceof Error ? e.message : String(e)
+  if (/password/i.test(s))
+    return 'Diese Datei benötigt ein Passwort. Bitte eine entsperrte Kopie importieren.'
+  if (/quota/i.test(s)) return 'Nicht genug lokaler Speicher. Bitte Platz schaffen und erneut speichern.'
+  if (/invalid pdf|malformed|missing pdf|formaterror/i.test(s))
+    return 'Die PDF ist beschädigt oder nicht lesbar.'
+  return s
+}
+export type Notice = (s: string) => void
+export const alertError = (e: unknown) =>
+  window.dispatchEvent(new CustomEvent('reader-error', { detail: failure(e) }))
+export const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))

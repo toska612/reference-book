@@ -1,197 +1,799 @@
-import {useEffect,useRef,useState} from 'react'
-import {FileText,List,Bookmark,NotebookPen,Layers,Search,Sticker as StickerIcon,ChevronDown,ChevronRight,ChevronLeft,Plus,X,Trash2,Pencil,Star,ArrowUp,ArrowDown,ScanText,ImagePlus,CornerUpLeft,Check} from 'lucide-react'
-import type {Workspace} from './workspace'
-import {Btn,Check as Toggle,Field,Grip,Modal,alertError} from './ui'
-import {Thumbnail} from './Surface'
-import {save} from './db'
-import {chapterAt,readPages,suggestions} from './text'
-import {clamp,uid,tools,range,pagesOf,type Panel,type Chapter,type Item,type Bookmark as BookmarkData,type Mapping,type Sticker} from './model'
-import {picture,tablet} from './native'
+import { useEffect, useRef, useState } from 'react'
+import {
+  FileText,
+  List,
+  Bookmark,
+  NotebookPen,
+  Layers,
+  Search,
+  Sticker as StickerIcon,
+  ChevronDown,
+  ChevronRight,
+  ChevronLeft,
+  Plus,
+  X,
+  Trash2,
+  Pencil,
+  Star,
+  ArrowUp,
+  ArrowDown,
+  ScanText,
+  ImagePlus,
+  CornerUpLeft,
+  Check,
+} from 'lucide-react'
+import type { Workspace } from './workspace'
+import { Btn, Check as Toggle, Field, Grip, Modal, alertError } from './ui'
+import { Thumbnail } from './Surface'
+import { save } from './db'
+import { chapterAt, readPages, suggestions } from './text'
+import {
+  clamp,
+  uid,
+  tools,
+  range,
+  pagesOf,
+  type Panel,
+  type Chapter,
+  type Item,
+  type Bookmark as BookmarkData,
+  type Mapping,
+  type Sticker,
+} from './model'
+import { picture, tablet } from './native'
 
-const panels={toc:['Inhalt',List],pages:['Seiten',FileText],bookmarks:['Lesezeichen',Bookmark],notes:['Notizen',NotebookPen],collections:['Sammlungen',Layers],search:['Suche',Search],stickers:['Sticker',StickerIcon]} as const
-const contains=(s:string,q:string)=>s.toLowerCase().includes(q.toLowerCase())
-export function Sidebar({r}:{r:Workspace}){
- const {v}=r,panel=v.panel
- const [filter,set]=useState(''),[only,limit]=useState('Alle')
- const list=useRef<HTMLDivElement>(null),last=useRef(0)
- useEffect(()=>{set('');limit('Alle')},[panel])
- useEffect(()=>{
- if(panel==='pages'&&Date.now()-last.current>1600)list.current?.querySelector('.current')?.scrollIntoView({block:'nearest'})
- },[v.page,panel])
- return <aside className="sidebar" style={{width:Math.min(v.sideWidth,innerWidth*.91)}}>
- <div className="strip">{(Object.keys(panels) as Panel[]).slice(0,5).map(k=><Btn key={k} label={panels[k][0]} active={k===panel} icon={panels[k][1]} onClick={()=>r.panel(k)}/>)}</div>
- <div className="row"><h2>{panels[panel][0]}</h2><i/><Btn label="Seitenleiste schließen" icon={X} onClick={()=>r.update({side:false})}/></div>
- {['notes','bookmarks','toc','stickers','collections'].includes(panel)&&<input type="search" placeholder={panels[panel][0]+' durchsuchen …'} value={filter} onChange={e=>set(e.target.value)}/>}
- {panel==='pages'&&<Field label="Filter" value={only} options={['Alle','Suchtreffer','Lesezeichen']} set={limit}/>}
- <div className="sideList" ref={list} onWheel={()=>last.current=Date.now()} onTouchStart={()=>last.current=Date.now()}>
- {panel==='pages'&&r.pages.filter(p=>only==='Alle'||(only==='Suchtreffer'?r.results:r.bookmarks).some(h=>h.page===p)).map(p=><button type="button" className={'mini '+(v.page===p?'current':'')} key={p} onClick={()=>r.go(p)}><Thumbnail pdf={r.pdf} page={p}/><small>{r.printed(p)} · PDF {p}</small></button>)}
- {panel==='toc'&&<Toc r={r} filter={filter}/>}
- {panel==='bookmarks'&&<Bookmarks r={r} filter={filter}/>}
- {panel==='notes'&&<Notes r={r} filter={filter}/>}
- {panel==='collections'&&<>
- <Btn className="primary" icon={Plus} onClick={()=>r.newCollection()}>Neue Sammlung</Btn>
- <Btn active={!r.collection} icon={CornerUpLeft} onClick={()=>r.useCollection()}>Ganzes Buch</Btn>
- {r.collections.filter(c=>contains(c.name,filter)).map(c=><div key={c.id} className="line"><Btn active={r.collection?.id===c.id} onClick={()=>r.useCollection(c)}>{c.name} · {c.pages.length}</Btn><Btn label="Bearbeiten" icon={Pencil} onClick={()=>r.newCollection(c)}/></div>)}
- {!r.collections.length&&<p>Im Überblick einzelne Seiten auswählen oder hier PDF-Seiten und Bereiche eingeben.</p>}
- </>}
- {panel==='stickers'&&<Stickers r={r} filter={filter}/>}
- {panel==='search'&&<SearchPanel r={r}/>}
- </div>
- <Grip resize={dx=>r.update({sideWidth:clamp(r.view.current.sideWidth+dx,242,Math.min(520,innerWidth*.82))})}/>
- </aside>
+const panels = {
+  toc: ['Inhalt', List],
+  pages: ['Seiten', FileText],
+  bookmarks: ['Lesezeichen', Bookmark],
+  notes: ['Notizen', NotebookPen],
+  collections: ['Sammlungen', Layers],
+  search: ['Suche', Search],
+  stickers: ['Sticker', StickerIcon],
+} as const
+const contains = (s: string, q: string) => s.toLowerCase().includes(q.toLowerCase())
+export function Sidebar({ r }: { r: Workspace }) {
+  const { v } = r,
+    panel = v.panel
+  const [filter, set] = useState(''),
+    [only, limit] = useState('Alle')
+  const list = useRef<HTMLDivElement>(null),
+    last = useRef(0)
+  useEffect(() => {
+    set('')
+    limit('Alle')
+  }, [panel])
+  useEffect(() => {
+    if (panel === 'pages' && Date.now() - last.current > 1600)
+      list.current?.querySelector('.current')?.scrollIntoView({ block: 'nearest' })
+  }, [v.page, panel])
+  return (
+    <aside className="sidebar" style={{ width: Math.min(v.sideWidth, innerWidth * 0.91) }}>
+      <div className="strip">
+        {(Object.keys(panels) as Panel[]).slice(0, 5).map((k) => (
+          <Btn
+            key={k}
+            label={panels[k][0]}
+            active={k === panel}
+            icon={panels[k][1]}
+            onClick={() => r.panel(k)}
+          />
+        ))}
+      </div>
+      <div className="row">
+        <h2>{panels[panel][0]}</h2>
+        <i />
+        <Btn label="Seitenleiste schließen" icon={X} onClick={() => r.update({ side: false })} />
+      </div>
+      {['notes', 'bookmarks', 'toc', 'stickers', 'collections'].includes(panel) && (
+        <input
+          type="search"
+          placeholder={panels[panel][0] + ' durchsuchen …'}
+          value={filter}
+          onChange={(e) => set(e.target.value)}
+        />
+      )}
+      {panel === 'pages' && (
+        <Field
+          label="Filter"
+          value={only}
+          options={['Alle', 'Suchtreffer', 'Lesezeichen']}
+          set={limit}
+        />
+      )}
+      <div
+        className="sideList"
+        ref={list}
+        onWheel={() => (last.current = Date.now())}
+        onTouchStart={() => (last.current = Date.now())}
+      >
+        {panel === 'pages' &&
+          r.pages
+            .filter(
+              (p) =>
+                only === 'Alle' ||
+                (only === 'Suchtreffer' ? r.results : r.bookmarks).some((h) => h.page === p),
+            )
+            .map((p) => (
+              <button
+                type="button"
+                className={'mini ' + (v.page === p ? 'current' : '')}
+                key={p}
+                onClick={() => r.go(p)}
+              >
+                <Thumbnail pdf={r.pdf} page={p} />
+                <small>
+                  {r.printed(p)} · PDF {p}
+                </small>
+              </button>
+            ))}
+        {panel === 'toc' && <Toc r={r} filter={filter} />}
+        {panel === 'bookmarks' && <Bookmarks r={r} filter={filter} />}
+        {panel === 'notes' && <Notes r={r} filter={filter} />}
+        {panel === 'collections' && (
+          <>
+            <Btn className="primary" icon={Plus} onClick={() => r.newCollection()}>
+              Neue Sammlung
+            </Btn>
+            <Btn active={!r.collection} icon={CornerUpLeft} onClick={() => r.useCollection()}>
+              Ganzes Buch
+            </Btn>
+            {r.collections
+              .filter((c) => contains(c.name, filter))
+              .map((c) => (
+                <div key={c.id} className="line">
+                  <Btn active={r.collection?.id === c.id} onClick={() => r.useCollection(c)}>
+                    {c.name} · {c.pages.length}
+                  </Btn>
+                  <Btn label="Bearbeiten" icon={Pencil} onClick={() => r.newCollection(c)} />
+                </div>
+              ))}
+            {!r.collections.length && (
+              <p>Im Überblick einzelne Seiten auswählen oder hier PDF-Seiten und Bereiche eingeben.</p>
+            )}
+          </>
+        )}
+        {panel === 'stickers' && <Stickers r={r} filter={filter} />}
+        {panel === 'search' && <SearchPanel r={r} />}
+      </div>
+      <Grip
+        resize={(dx) =>
+          r.update({
+            sideWidth: clamp(r.view.current.sideWidth + dx, 242, Math.min(520, innerWidth * 0.82)),
+          })
+        }
+      />
+    </aside>
+  )
 }
-function SearchPanel({r}:{r:Workspace}){
- const q=r.query,patch=(delta:Partial<typeof q>)=>{r.search({...q,...delta});r.setHit(-1)}
- return <>
- <input autoFocus type="search" placeholder="Buchtext suchen …" value={q.q} onChange={e=>patch({q:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();r.gotoHit(r.hit<0?(e.shiftKey?-1:0):r.hit+(e.shiftKey?-1:1))}}}/>
- <div className="row"><Btn label="Vorheriger Treffer" icon={ChevronLeft} onClick={()=>r.gotoHit(r.hit<0?-1:r.hit-1)}/><small>{r.hit>=0?r.hit+1+' / ':''}{r.results.length} Treffer</small><Btn label="Nächster Treffer" icon={ChevronRight} onClick={()=>r.gotoHit(r.hit+1)}/></div>
- <Field label="Suchbereich" value={q.scope} options={{book:'Buch',...(r.collection?{collection:'Sammlung'}:{}),...(r.chapter?{chapter:'Kapitel'}:{})}} set={scope=>patch({scope})}/>
- <Field label="Seitenfilter" value={q.mode} options={{phrase:'Wortgruppe',all:'Alle Wörter',any:'Mindestens ein Wort'}} set={mode=>patch({mode})}/>
- <Toggle label="Groß-/Kleinschreibung" on={q.sensitive} set={sensitive=>patch({sensitive})}/>
- <Toggle label="Ab aktueller Seite" on={q.from} set={from=>patch({from})}/>
- <Btn icon={ScanText} onClick={()=>r.dialog('ocr')}>{r.progress.active?'Index · '+r.progress.done+' / '+r.book.count:'Text und OCR'}</Btn>
- {r.results.map((h,i)=><Btn key={i} className="result" active={i===r.hit} onClick={()=>r.gotoHit(i)}><b>S. {r.printed(h.page)}</b> {h.snippet}</Btn>)}
- </>
+function SearchPanel({ r }: { r: Workspace }) {
+  const q = r.query,
+    patch = (delta: Partial<typeof q>) => {
+      r.search({ ...q, ...delta })
+      r.setHit(-1)
+    }
+  return (
+    <>
+      <input
+        autoFocus
+        type="search"
+        placeholder="Buchtext suchen …"
+        value={q.q}
+        onChange={(e) => patch({ q: e.target.value })}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            r.gotoHit(r.hit < 0 ? (e.shiftKey ? -1 : 0) : r.hit + (e.shiftKey ? -1 : 1))
+          }
+        }}
+      />
+      <div className="row">
+        <Btn
+          label="Vorheriger Treffer"
+          icon={ChevronLeft}
+          onClick={() => r.gotoHit(r.hit < 0 ? -1 : r.hit - 1)}
+        />
+        <small>
+          {r.hit >= 0 ? r.hit + 1 + ' / ' : ''}
+          {r.results.length} Treffer
+        </small>
+        <Btn label="Nächster Treffer" icon={ChevronRight} onClick={() => r.gotoHit(r.hit + 1)} />
+      </div>
+      <Field
+        label="Suchbereich"
+        value={q.scope}
+        options={{
+          book: 'Buch',
+          ...(r.collection ? { collection: 'Sammlung' } : {}),
+          ...(r.chapter ? { chapter: 'Kapitel' } : {}),
+        }}
+        set={(scope) => patch({ scope })}
+      />
+      <Field
+        label="Seitenfilter"
+        value={q.mode}
+        options={{ phrase: 'Wortgruppe', all: 'Alle Wörter', any: 'Mindestens ein Wort' }}
+        set={(mode) => patch({ mode })}
+      />
+      <Toggle label="Groß-/Kleinschreibung" on={q.sensitive} set={(sensitive) => patch({ sensitive })} />
+      <Toggle label="Ab aktueller Seite" on={q.from} set={(from) => patch({ from })} />
+      <Btn icon={ScanText} onClick={() => r.dialog('ocr')}>
+        {r.progress.active ? 'Index · ' + r.progress.done + ' / ' + r.book.count : 'Text und OCR'}
+      </Btn>
+      {r.results.map((h, i) => (
+        <Btn key={i} className="result" active={i === r.hit} onClick={() => r.gotoHit(i)}>
+          <b>S. {r.printed(h.page)}</b> {h.snippet}
+        </Btn>
+      ))}
+    </>
+  )
 }
-type Props={r:Workspace;filter:string}
-function Toc({r,filter}:Props){
- const [closed,set]=useState<number[]>([])
- const list=r.source==='own'?r.own:r.book.outline
- const active=chapterAt(list,r.v.page)
- let hide=Infinity
- return <>
- <div className="row"><Btn active={r.source==='pdf'} onClick={()=>r.setSource('pdf')}>PDF</Btn><Btn active={r.source==='own'} onClick={()=>r.setSource('own')}>Eigenes</Btn></div>
- <Btn icon={Pencil} onClick={()=>{r.addCandidate(undefined);r.dialog('toc')}}>Erstellen & bearbeiten</Btn>
- <Btn icon={FileText} onClick={()=>r.dialog('labels')}>Seiten zuordnen</Btn>
- {list.length===0&&<p>Kein Eintrag. Übernimm eine Textauswahl als Kapitel oder prüfe Vorschläge aus dem Buch.</p>}
- {list.map((c,i)=>{
- if(c.depth<=hide)hide=Infinity
- if(hide!==Infinity&&!filter)return
- if(closed.includes(i))hide=c.depth
- const relevant=r.collection?r.pages.find(p=>p>=c.page&&p<(list.slice(i+1).find(n=>n.depth<=c.depth)?.page??Infinity)):c.page
- if(!relevant||!contains(c.name,filter))return
- return <div key={i} className="line" style={{paddingLeft:c.depth*10}}>
- {list[i+1]?.depth>c.depth&&<Btn label="Unterkapitel" icon={closed.includes(i)?ChevronRight:ChevronDown} onClick={()=>set(closed.includes(i)?closed.filter(x=>x!==i):[...closed,i])}/>}
- <Btn active={active===c} onClick={()=>r.go(relevant,relevant===c.page?c.y:0)}>{c.name}<i/><small>{r.printed(relevant)}</small></Btn></div>
- })}
- </>
+type Props = { r: Workspace; filter: string }
+function Toc({ r, filter }: Props) {
+  const [closed, set] = useState<number[]>([])
+  const list = r.source === 'own' ? r.own : r.book.outline
+  const active = chapterAt(list, r.v.page)
+  let hide = Infinity
+  return (
+    <>
+      <div className="row">
+        <Btn active={r.source === 'pdf'} onClick={() => r.setSource('pdf')}>
+          PDF
+        </Btn>
+        <Btn active={r.source === 'own'} onClick={() => r.setSource('own')}>
+          Eigenes
+        </Btn>
+      </div>
+      <Btn
+        icon={Pencil}
+        onClick={() => {
+          r.addCandidate(undefined)
+          r.dialog('toc')
+        }}
+      >
+        Erstellen & bearbeiten
+      </Btn>
+      <Btn icon={FileText} onClick={() => r.dialog('labels')}>
+        Seiten zuordnen
+      </Btn>
+      {list.length === 0 && (
+        <p>Kein Eintrag. Übernimm eine Textauswahl als Kapitel oder prüfe Vorschläge aus dem Buch.</p>
+      )}
+      {list.map((c, i) => {
+        if (c.depth <= hide) hide = Infinity
+        if (hide !== Infinity && !filter) return
+        if (closed.includes(i)) hide = c.depth
+        const relevant = r.collection
+          ? r.pages.find(
+              (p) =>
+                p >= c.page && p < (list.slice(i + 1).find((n) => n.depth <= c.depth)?.page ?? Infinity),
+            )
+          : c.page
+        if (!relevant || !contains(c.name, filter)) return
+        return (
+          <div key={i} className="line" style={{ paddingLeft: c.depth * 10 }}>
+            {list[i + 1]?.depth > c.depth && (
+              <Btn
+                label="Unterkapitel"
+                icon={closed.includes(i) ? ChevronRight : ChevronDown}
+                onClick={() => set(closed.includes(i) ? closed.filter((x) => x !== i) : [...closed, i])}
+              />
+            )}
+            <Btn active={active === c} onClick={() => r.go(relevant, relevant === c.page ? c.y : 0)}>
+              {c.name}
+              <i />
+              <small>{r.printed(relevant)}</small>
+            </Btn>
+          </div>
+        )
+      })}
+    </>
+  )
 }
-function Bookmarks({r,filter}:Props){
- const [scoped,scope]=useState(!!r.collection)
- const list=r.bookmarks.filter(b=>contains(b.name,filter)&&(!scoped||r.pages.includes(b.page)))
- function go(dir:number){
- const pos=(b:BookmarkData)=>(b.page-r.v.page)*1e6+b.y-r.v.y
- const sorted=dir===1?list:[...list].reverse(),b=sorted.find(b=>pos(b)*dir>8)||sorted[0]
- if(b)r.go(b.page,b.y)
- }
- return <>
- <Btn icon={Plus} onClick={()=>r.bookmark()}>Position merken</Btn>
- {r.collection&&<Toggle label="Nur Sammlung" on={scoped} set={scope}/>}
- <div className="row"><Btn icon={ChevronLeft} label="Vorheriges Lesezeichen" onClick={()=>go(-1)}/><small>{list.length} Einträge</small><Btn icon={ChevronRight} label="Nächstes Lesezeichen" onClick={()=>go(1)}/></div>
- {list.map(b=><div className="entry" key={b.id}><Btn onClick={()=>r.go(b.page,b.y)}><Bookmark size={18} fill={b.color} color={b.color}/>{b.name}<i/>{r.printed(b.page)}</Btn>
- <div className="row"><input type="color" aria-label="Lesezeichenfarbe" value={b.color} onChange={e=>void r.write({...b,color:e.target.value})}/><input aria-label="Umbenennen" defaultValue={b.name} onBlur={e=>void r.write({...b,name:e.target.value||b.name})}/><Btn label="Löschen" icon={Trash2} onClick={()=>r.remove(b)}/></div></div>)}
- </>
+function Bookmarks({ r, filter }: Props) {
+  const [scoped, scope] = useState(!!r.collection)
+  const list = r.bookmarks.filter(
+    (b) => contains(b.name, filter) && (!scoped || r.pages.includes(b.page)),
+  )
+  function go(dir: number) {
+    const pos = (b: BookmarkData) => (b.page - r.v.page) * 1e6 + b.y - r.v.y
+    const sorted = dir === 1 ? list : [...list].reverse(),
+      b = sorted.find((b) => pos(b) * dir > 8) || sorted[0]
+    if (b) r.go(b.page, b.y)
+  }
+  return (
+    <>
+      <Btn icon={Plus} onClick={() => r.bookmark()}>
+        Position merken
+      </Btn>
+      {r.collection && <Toggle label="Nur Sammlung" on={scoped} set={scope} />}
+      <div className="row">
+        <Btn icon={ChevronLeft} label="Vorheriges Lesezeichen" onClick={() => go(-1)} />
+        <small>{list.length} Einträge</small>
+        <Btn icon={ChevronRight} label="Nächstes Lesezeichen" onClick={() => go(1)} />
+      </div>
+      {list.map((b) => (
+        <div className="entry" key={b.id}>
+          <Btn onClick={() => r.go(b.page, b.y)}>
+            <Bookmark size={18} fill={b.color} color={b.color} />
+            {b.name}
+            <i />
+            {r.printed(b.page)}
+          </Btn>
+          <div className="row">
+            <input
+              type="color"
+              aria-label="Lesezeichenfarbe"
+              value={b.color}
+              onChange={(e) => void r.write({ ...b, color: e.target.value })}
+            />
+            <input
+              aria-label="Umbenennen"
+              defaultValue={b.name}
+              onBlur={(e) => void r.write({ ...b, name: e.target.value || b.name })}
+            />
+            <Btn label="Löschen" icon={Trash2} onClick={() => r.remove(b)} />
+          </div>
+        </div>
+      ))}
+    </>
+  )
 }
-function Notes({r,filter}:Props){
- const [type,set]=useState('Alle'),[color,colour]=useState('Alle'),[scope,limit]=useState('Alle Seiten')
- const list=[...r.marks,...r.sheets].filter(m=>r.pages.includes(m.page)).sort((a,b)=>a.page-b.page)
- const kind=(m:typeof list[number])=>m.kind==='sheet'?'Notizblatt':tools[m.tool]
- return <>
- <Btn icon={Plus} onClick={()=>r.note()}>Blatt zur Seite</Btn>
- {r.chapter&&<Btn icon={Plus} onClick={()=>r.note(r.v.page,true)}>Blatt zum Kapitel</Btn>}
- <Field label="Bereich" value={scope} options={['Alle Seiten','Aktuelle Seite','Kapitel']} set={limit}/>
- <Field label="Art" value={type} options={['Alle',...new Set(list.map(kind))]} set={set}/>
- <Field label="Farbe" value={color} options={['Alle',...new Set(r.marks.map(m=>m.color))]} set={colour}/>
- {list.map(m=>{
- const name=m.kind==='sheet'?m.name:m.text||tools[m.tool]
- if(scope==='Aktuelle Seite'&&m.page!==r.v.page||scope==='Kapitel'&&chapterAt(r.toc,m.page)?.name!==r.chapter?.name||type!=='Alle'&&kind(m)!==type||color!=='Alle'&&(m.kind!=='mark'||color!==m.color)||!contains(name+' '+(m.text||''),filter))return
- return <div key={m.id} className="entry"><small>{kind(m)} · S. {r.printed(m.page)}</small><div className="line">
- <Btn onClick={()=>{
- r.go(m.page,m.kind==='mark'&&!m.sheet?Math.max(0,m.y-75):0)
- if(m.kind==='sheet')r.openSheet(m)
- else{if(m.sheet)r.openSheet(r.sheets.find(s=>s.id===m.sheet));r.choose('select');r.select(m.id);if(m.text)r.edit(m.id)}
- }}>{name.slice(0,70)}</Btn><Btn label="Entfernen" icon={Trash2} onClick={()=>{if(m.kind==='mark')r.remove(m);else if(confirm('Blatt einschließlich aller Objekte löschen?')){r.openSheet();void r.commit([m,...r.marks.filter(x=>x.sheet===m.id)],true)}}}/></div></div>
- })}
- </>
+function Notes({ r, filter }: Props) {
+  const [type, set] = useState('Alle'),
+    [color, colour] = useState('Alle'),
+    [scope, limit] = useState('Alle Seiten')
+  const list = [...r.marks, ...r.sheets]
+    .filter((m) => r.pages.includes(m.page))
+    .sort((a, b) => a.page - b.page)
+  const kind = (m: (typeof list)[number]) => (m.kind === 'sheet' ? 'Notizblatt' : tools[m.tool])
+  return (
+    <>
+      <Btn icon={Plus} onClick={() => r.note()}>
+        Blatt zur Seite
+      </Btn>
+      {r.chapter && (
+        <Btn icon={Plus} onClick={() => r.note(r.v.page, true)}>
+          Blatt zum Kapitel
+        </Btn>
+      )}
+      <Field
+        label="Bereich"
+        value={scope}
+        options={['Alle Seiten', 'Aktuelle Seite', 'Kapitel']}
+        set={limit}
+      />
+      <Field label="Art" value={type} options={['Alle', ...new Set(list.map(kind))]} set={set} />
+      <Field
+        label="Farbe"
+        value={color}
+        options={['Alle', ...new Set(r.marks.map((m) => m.color))]}
+        set={colour}
+      />
+      {list.map((m) => {
+        const name = m.kind === 'sheet' ? m.name : m.text || tools[m.tool]
+        if (
+          (scope === 'Aktuelle Seite' && m.page !== r.v.page) ||
+          (scope === 'Kapitel' && chapterAt(r.toc, m.page)?.name !== r.chapter?.name) ||
+          (type !== 'Alle' && kind(m) !== type) ||
+          (color !== 'Alle' && (m.kind !== 'mark' || color !== m.color)) ||
+          !contains(name + ' ' + (m.text || ''), filter)
+        )
+          return
+        return (
+          <div key={m.id} className="entry">
+            <small>
+              {kind(m)} · S. {r.printed(m.page)}
+            </small>
+            <div className="line">
+              <Btn
+                onClick={() => {
+                  r.go(m.page, m.kind === 'mark' && !m.sheet ? Math.max(0, m.y - 75) : 0)
+                  if (m.kind === 'sheet') r.openSheet(m)
+                  else {
+                    if (m.sheet) r.openSheet(r.sheets.find((s) => s.id === m.sheet))
+                    r.choose('select')
+                    r.select(m.id)
+                    if (m.text) r.edit(m.id)
+                  }
+                }}
+              >
+                {name.slice(0, 70)}
+              </Btn>
+              <Btn
+                label="Entfernen"
+                icon={Trash2}
+                onClick={() => {
+                  if (m.kind === 'mark') r.remove(m)
+                  else if (confirm('Blatt einschließlich aller Objekte löschen?')) {
+                    r.openSheet()
+                    void r.commit([m, ...r.marks.filter((x) => x.sheet === m.id)], true)
+                  }
+                }}
+              />
+            </div>
+          </div>
+        )
+      })}
+    </>
+  )
 }
-function Stickers({r,filter}:Props){
- const [set,group]=useState('Alle')
- const ref=useRef<HTMLInputElement>(null)
- async function add(file:File){
- const image=await picture(file)
- const item:Item<Sticker>={kind:'sticker',id:uid(),name:file.name.replace(/\.[^.]+$/,''),...image,set:'Eigene',favorite:false}
- await r.write(item);group('Alle')
- }
- return <>
- <Btn icon={ImagePlus} onClick={()=>ref.current?.click()}>Bild importieren</Btn>
- <input hidden ref={ref} type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0];if(f)add(f).catch(alertError);e.target.value=''}}/>
- <Field label="Set" value={set} set={group} options={['Alle','Favoriten',...new Set(r.stickers.map(s=>s.set))]}/>
- <div className="stickers">{r.stickers.filter(s=>contains(s.name,filter)&&(set==='Alle'||s.set===set||set==='Favoriten'&&s.favorite)).map(s=><div key={s.id}>
- <Btn label={s.name} active={r.tool==='sticker'&&s.id===r.sticker?.id} draggable onDragStart={e=>e.dataTransfer.setData('text/buch-sticker',s.id)} onClick={()=>{r.pick(s);r.choose('sticker');if(tablet)r.update({side:false})}}><img src={s.src} alt={s.name}/><span>{s.name}</span></Btn>
- <div className="row"><Btn label="Favorit" icon={Star} active={s.favorite} onClick={()=>r.write({...s,favorite:!s.favorite})}/><Btn label="Name und Set" icon={Pencil} onClick={()=>{const name=prompt('Stickername',s.name);if(name)void r.write({...s,name,set:prompt('Set',s.set)||s.set})}}/></div>
- </div>)}</div>
- </>
+function Stickers({ r, filter }: Props) {
+  const [set, group] = useState('Alle')
+  const ref = useRef<HTMLInputElement>(null)
+  async function add(file: File) {
+    const image = await picture(file)
+    const item: Item<Sticker> = {
+      kind: 'sticker',
+      id: uid(),
+      name: file.name.replace(/\.[^.]+$/, ''),
+      ...image,
+      set: 'Eigene',
+      favorite: false,
+    }
+    await r.write(item)
+    group('Alle')
+  }
+  return (
+    <>
+      <Btn icon={ImagePlus} onClick={() => ref.current?.click()}>
+        Bild importieren
+      </Btn>
+      <input
+        hidden
+        ref={ref}
+        type="file"
+        accept="image/*"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) add(f).catch(alertError)
+          e.target.value = ''
+        }}
+      />
+      <Field
+        label="Set"
+        value={set}
+        set={group}
+        options={['Alle', 'Favoriten', ...new Set(r.stickers.map((s) => s.set))]}
+      />
+      <div className="stickers">
+        {r.stickers
+          .filter(
+            (s) =>
+              contains(s.name, filter) &&
+              (set === 'Alle' || s.set === set || (set === 'Favoriten' && s.favorite)),
+          )
+          .map((s) => (
+            <div key={s.id}>
+              <Btn
+                label={s.name}
+                active={r.tool === 'sticker' && s.id === r.sticker?.id}
+                draggable
+                onDragStart={(e) => e.dataTransfer.setData('text/buch-sticker', s.id)}
+                onClick={() => {
+                  r.pick(s)
+                  r.choose('sticker')
+                  if (tablet) r.update({ side: false })
+                }}
+              >
+                <img src={s.src} alt={s.name} />
+                <span>{s.name}</span>
+              </Btn>
+              <div className="row">
+                <Btn
+                  label="Favorit"
+                  icon={Star}
+                  active={s.favorite}
+                  onClick={() => r.write({ ...s, favorite: !s.favorite })}
+                />
+                <Btn
+                  label="Name und Set"
+                  icon={Pencil}
+                  onClick={() => {
+                    const name = prompt('Stickername', s.name)
+                    if (name) void r.write({ ...s, name, set: prompt('Set', s.set) || s.set })
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+      </div>
+    </>
+  )
 }
-export function CollectionDialog({r}:{r:Workspace}){
- const d=r.draft!,[name,set]=useState(d.name),[input,change]=useState(d.pages.join(', ')),[error,warn]=useState('')
- const close=()=>r.dialog('')
- let list:number[]=[]
- try{list=range(input,r.book.count)}catch{}
- function move(i:number,k:number){const a=[...list];a.splice(k,0,...a.splice(i,1));change(a.join(', '))}
- return <Modal title="Seitensammlung" close={close}><div className="form"><input placeholder="Name der Sammlung" value={name} onChange={e=>set(e.target.value)}/>
- <label>PDF-Seiten in gewünschter Reihenfolge<input aria-label="PDF-Seiten" placeholder="1, 3-5, 9" value={input} onChange={e=>change(e.target.value)}/></label>
- <div className="scrollList">{list.map((n,i)=><div className="row" key={n}>S. {r.printed(n)} · PDF {n}<i/><Btn label="Nach oben" icon={ArrowUp} disabled={!i} onClick={()=>move(i,i-1)}/><Btn label="Nach unten" icon={ArrowDown} disabled={i===list.length-1} onClick={()=>move(i,i+1)}/><Btn label="Entfernen" icon={X} onClick={()=>change(list.filter(x=>x!==n).join(', '))}/></div>)}</div>
- {error&&<p>{error}</p>}
- <div className="row">{d.name&&<Btn icon={Trash2} onClick={()=>{if(r.collection?.id===d.id)r.useCollection();void r.remove(d);close()}}>Löschen</Btn>}<i/>
- <Btn icon={Check} className="primary" onClick={async()=>{if(!name.trim()||!list.length){warn('Namen und gültige PDF-Seiten angeben.');return}
- const c={...d,name,pages:list};await r.write(c);r.check([]);r.update({collection:c.id,page:list[0],y:0,layout:'single'});r.search({...r.query,scope:'collection'});r.setJump?.({page:list[0],y:0,seq:r.jump.seq+1,x:0});close()}}>Sammlung öffnen</Btn></div>
- </div></Modal>
+export function CollectionDialog({ r }: { r: Workspace }) {
+  const d = r.draft!,
+    [name, set] = useState(d.name),
+    [input, change] = useState(d.pages.join(', ')),
+    [error, warn] = useState('')
+  const close = () => r.dialog('')
+  let list: number[] = []
+  try {
+    list = range(input, r.book.count)
+  } catch {}
+  function move(i: number, k: number) {
+    const a = [...list]
+    a.splice(k, 0, ...a.splice(i, 1))
+    change(a.join(', '))
+  }
+  return (
+    <Modal title="Seitensammlung" close={close}>
+      <div className="form">
+        <input placeholder="Name der Sammlung" value={name} onChange={(e) => set(e.target.value)} />
+        <label>
+          PDF-Seiten in gewünschter Reihenfolge
+          <input
+            aria-label="PDF-Seiten"
+            placeholder="1, 3-5, 9"
+            value={input}
+            onChange={(e) => change(e.target.value)}
+          />
+        </label>
+        <div className="scrollList">
+          {list.map((n, i) => (
+            <div className="row" key={n}>
+              S. {r.printed(n)} · PDF {n}
+              <i />
+              <Btn label="Nach oben" icon={ArrowUp} disabled={!i} onClick={() => move(i, i - 1)} />
+              <Btn
+                label="Nach unten"
+                icon={ArrowDown}
+                disabled={i === list.length - 1}
+                onClick={() => move(i, i + 1)}
+              />
+              <Btn
+                label="Entfernen"
+                icon={X}
+                onClick={() => change(list.filter((x) => x !== n).join(', '))}
+              />
+            </div>
+          ))}
+        </div>
+        {error && <p>{error}</p>}
+        <div className="row">
+          {d.name && (
+            <Btn
+              icon={Trash2}
+              onClick={() => {
+                if (r.collection?.id === d.id) r.useCollection()
+                void r.remove(d)
+                close()
+              }}
+            >
+              Löschen
+            </Btn>
+          )}
+          <i />
+          <Btn
+            icon={Check}
+            className="primary"
+            onClick={async () => {
+              if (!name.trim() || !list.length) {
+                warn('Namen und gültige PDF-Seiten angeben.')
+                return
+              }
+              const c = { ...d, name, pages: list }
+              await r.write(c)
+              r.check([])
+              r.update({ collection: c.id, page: list[0], y: 0, layout: 'single' })
+              r.search({ ...r.query, scope: 'collection' })
+              r.setJump?.({ page: list[0], y: 0, seq: r.jump.seq + 1, x: 0 })
+              close()
+            }}
+          >
+            Sammlung öffnen
+          </Btn>
+        </div>
+      </div>
+    </Modal>
+  )
 }
-export function LabelDialog({r}:{r:Workspace}){
- const [list,set]=useState<Mapping[]>(r.maps)
- const close=()=>r.dialog('')
- return <Modal title="Gedruckte Seitenzahlen" close={close}><p>Jede Regel gilt ab der angegebenen PDF-Seite bis zur nächsten Regel. Vorher gelten die Nummern aus der PDF.</p>
- {list.map((m,i)=>{
- const change=(delta:Partial<Mapping>)=>set(list.map((a,j)=>j===i?{...a,...delta}:a))
- return <div className="mapping" key={i}><label>Ab PDF<input type="number" min="1" max={r.book.count} value={m.page} onChange={e=>change({page:+e.target.value})}/></label><label>Start<input type="number" min="0" value={m.first} onChange={e=>change({first:+e.target.value})}/></label><Field label="Stil" value={m.format} set={format=>change({format})} options={['1','i','I']}/><label>Präfix<input value={m.prefix} onChange={e=>change({prefix:e.target.value})}/></label><Btn label="Löschen" icon={X} onClick={()=>set(list.filter(a=>a!==m))}/></div>
- })}
- <div className="row"><Btn icon={Plus} onClick={()=>set([...list,{page:r.v.page,first:1,format:'1',prefix:''}])}>Regel</Btn><i/><Btn className="primary" disabled={new Set(list.map(m=>m.page)).size!==list.length||list.some(m=>m.page<1||m.page>r.book.count||m.first<0)} onClick={async()=>{await save(r.id,r.id+':labels',{kind:'labels',items:list});close()}}>Übernehmen</Btn></div>
- </Modal>
+export function LabelDialog({ r }: { r: Workspace }) {
+  const [list, set] = useState<Mapping[]>(r.maps)
+  const close = () => r.dialog('')
+  return (
+    <Modal title="Gedruckte Seitenzahlen" close={close}>
+      <p>
+        Jede Regel gilt ab der angegebenen PDF-Seite bis zur nächsten Regel. Vorher gelten die Nummern
+        aus der PDF.
+      </p>
+      {list.map((m, i) => {
+        const change = (delta: Partial<Mapping>) =>
+          set(list.map((a, j) => (j === i ? { ...a, ...delta } : a)))
+        return (
+          <div className="mapping" key={i}>
+            <label>
+              Ab PDF
+              <input
+                type="number"
+                min="1"
+                max={r.book.count}
+                value={m.page}
+                onChange={(e) => change({ page: +e.target.value })}
+              />
+            </label>
+            <label>
+              Start
+              <input
+                type="number"
+                min="0"
+                value={m.first}
+                onChange={(e) => change({ first: +e.target.value })}
+              />
+            </label>
+            <Field
+              label="Stil"
+              value={m.format}
+              set={(format) => change({ format })}
+              options={['1', 'i', 'I']}
+            />
+            <label>
+              Präfix
+              <input value={m.prefix} onChange={(e) => change({ prefix: e.target.value })} />
+            </label>
+            <Btn label="Löschen" icon={X} onClick={() => set(list.filter((a) => a !== m))} />
+          </div>
+        )
+      })}
+      <div className="row">
+        <Btn
+          icon={Plus}
+          onClick={() => set([...list, { page: r.v.page, first: 1, format: '1', prefix: '' }])}
+        >
+          Regel
+        </Btn>
+        <i />
+        <Btn
+          className="primary"
+          disabled={
+            new Set(list.map((m) => m.page)).size !== list.length ||
+            list.some((m) => m.page < 1 || m.page > r.book.count || m.first < 0)
+          }
+          onClick={async () => {
+            await save(r.id, r.id + ':labels', { kind: 'labels', items: list })
+            close()
+          }}
+        >
+          Übernehmen
+        </Btn>
+      </div>
+    </Modal>
+  )
 }
-export function TocDialog({r}:{r:Workspace}){
- const [list,set]=useState<Chapter[]>([...r.own,...(r.candidate?[r.candidate]:[])])
- const [input,edit]=useState(String(r.v.page)),[status,msg]=useState(''),running=useRef(false)
- useEffect(()=>()=>{running.current=false},[])
- async function scan(printed:boolean){
- const pages=printed?range(input,r.book.count):pagesOf(r.book.count)
- running.current=true
- const found:Chapter[]=[]
- for await(const idx of readPages(r.id,pages)){
- if(!running.current)return
- msg('Prüfe PDF-Seite '+idx.page+' …')
- found.push(...suggestions(idx,printed,t=>r.lookup(t)))
- }
- const add=found.filter(c=>!list.some(a=>a.page===c.page&&a.name===c.name))
- set([...list,...add]);running.current=false
- msg(add.length?add.length+' Vorschläge angehängt. Titel, Einrückung und Ziele bitte prüfen.':'Keine neuen Vorschläge. Index und OCR prüfen.')
- }
- function move(i:number,k:number){const a=[...list];a.splice(k,0,...a.splice(i,1));set(a)}
- return <Modal title="Eigenes Inhaltsverzeichnis" close={()=>r.dialog('')} wide><div className="form">
- <p>Erkennung nutzt die bereits erfassten Seiten. Das Verzeichnis der PDF bleibt erhalten. Ziele sind PDF-Seiten und der Abstand von oben in Punkten.</p>
- <div className="row wrap"><input aria-label="Gedrucktes Verzeichnis auf PDF-Seiten" value={input} onChange={e=>edit(e.target.value)}/><Btn onClick={()=>scan(true).catch(alertError)}>Verzeichnis erkennen</Btn><Btn onClick={()=>scan(false).catch(alertError)}>Überschriften suchen</Btn><Btn onClick={()=>{running.current=false;msg('Suche gestoppt.')}}>Stopp</Btn></div>
- {status&&<p>{status}</p>}
- <div className="scrollList">{list.map((c,i)=>{
- const change=(delta:Partial<Chapter>)=>set(list.map((a,j)=>j===i?{...a,...delta}:a))
- return <div key={i} className="chapter" style={{paddingLeft:c.depth*12}}>
- <input aria-label="Kapitelname" value={c.name} onChange={e=>change({name:e.target.value})}/>
- <input aria-label="PDF-Ziel" className="num" min={1} max={r.book.count} type="number" value={c.page} onChange={e=>change({page:+e.target.value})}/>
- <input aria-label="Abstand von oben" className="num" type="number" value={Math.round(c.y||0)} onChange={e=>change({y:+e.target.value})}/>
- <Btn label="Ausrücken" icon={ChevronLeft} disabled={!c.depth} onClick={()=>change({depth:c.depth-1})}/><Btn label="Einrücken" icon={ChevronRight} disabled={c.depth>7} onClick={()=>change({depth:c.depth+1})}/>
- <Btn label="Nach oben" icon={ArrowUp} disabled={!i} onClick={()=>move(i,i-1)}/><Btn label="Nach unten" icon={ArrowDown} disabled={i===list.length-1} onClick={()=>move(i,i+1)}/><Btn label="Entfernen" icon={Trash2} onClick={()=>set(list.filter(a=>a!==c))}/>
- </div>
- })}</div>
- <div className="row wrap"><Btn icon={Plus} onClick={()=>set([...list,{name:'',page:r.v.page,depth:0,y:r.v.y}])}>Kapitel</Btn>
- {r.book.outline.length>0&&<Btn onClick={()=>set([...list,...r.book.outline])}>Aus PDF ergänzen</Btn>}<i/>
- <Btn className="primary" disabled={list.some(c=>!c.name.trim()||c.page<1||c.page>r.book.count)} onClick={async()=>{await save(r.id,r.id+':toc',{kind:'toc',items:list});r.setSource('own');r.panel('toc')}}>Übernehmen</Btn></div>
- </div></Modal>
+export function TocDialog({ r }: { r: Workspace }) {
+  const [list, set] = useState<Chapter[]>([...r.own, ...(r.candidate ? [r.candidate] : [])])
+  const [input, edit] = useState(String(r.v.page)),
+    [status, msg] = useState(''),
+    running = useRef(false)
+  useEffect(
+    () => () => {
+      running.current = false
+    },
+    [],
+  )
+  async function scan(printed: boolean) {
+    const pages = printed ? range(input, r.book.count) : pagesOf(r.book.count)
+    running.current = true
+    const found: Chapter[] = []
+    for await (const idx of readPages(r.id, pages)) {
+      if (!running.current) return
+      msg('Prüfe PDF-Seite ' + idx.page + ' …')
+      found.push(...suggestions(idx, printed, (t) => r.lookup(t)))
+    }
+    const add = found.filter((c) => !list.some((a) => a.page === c.page && a.name === c.name))
+    set([...list, ...add])
+    running.current = false
+    msg(
+      add.length
+        ? add.length + ' Vorschläge angehängt. Titel, Einrückung und Ziele bitte prüfen.'
+        : 'Keine neuen Vorschläge. Index und OCR prüfen.',
+    )
+  }
+  function move(i: number, k: number) {
+    const a = [...list]
+    a.splice(k, 0, ...a.splice(i, 1))
+    set(a)
+  }
+  return (
+    <Modal title="Eigenes Inhaltsverzeichnis" close={() => r.dialog('')} wide>
+      <div className="form">
+        <p>
+          Erkennung nutzt die bereits erfassten Seiten. Das Verzeichnis der PDF bleibt erhalten. Ziele
+          sind PDF-Seiten und der Abstand von oben in Punkten.
+        </p>
+        <div className="row wrap">
+          <input
+            aria-label="Gedrucktes Verzeichnis auf PDF-Seiten"
+            value={input}
+            onChange={(e) => edit(e.target.value)}
+          />
+          <Btn onClick={() => scan(true).catch(alertError)}>Verzeichnis erkennen</Btn>
+          <Btn onClick={() => scan(false).catch(alertError)}>Überschriften suchen</Btn>
+          <Btn
+            onClick={() => {
+              running.current = false
+              msg('Suche gestoppt.')
+            }}
+          >
+            Stopp
+          </Btn>
+        </div>
+        {status && <p>{status}</p>}
+        <div className="scrollList">
+          {list.map((c, i) => {
+            const change = (delta: Partial<Chapter>) =>
+              set(list.map((a, j) => (j === i ? { ...a, ...delta } : a)))
+            return (
+              <div key={i} className="chapter" style={{ paddingLeft: c.depth * 12 }}>
+                <input
+                  aria-label="Kapitelname"
+                  value={c.name}
+                  onChange={(e) => change({ name: e.target.value })}
+                />
+                <input
+                  aria-label="PDF-Ziel"
+                  className="num"
+                  min={1}
+                  max={r.book.count}
+                  type="number"
+                  value={c.page}
+                  onChange={(e) => change({ page: +e.target.value })}
+                />
+                <input
+                  aria-label="Abstand von oben"
+                  className="num"
+                  type="number"
+                  value={Math.round(c.y || 0)}
+                  onChange={(e) => change({ y: +e.target.value })}
+                />
+                <Btn
+                  label="Ausrücken"
+                  icon={ChevronLeft}
+                  disabled={!c.depth}
+                  onClick={() => change({ depth: c.depth - 1 })}
+                />
+                <Btn
+                  label="Einrücken"
+                  icon={ChevronRight}
+                  disabled={c.depth > 7}
+                  onClick={() => change({ depth: c.depth + 1 })}
+                />
+                <Btn label="Nach oben" icon={ArrowUp} disabled={!i} onClick={() => move(i, i - 1)} />
+                <Btn
+                  label="Nach unten"
+                  icon={ArrowDown}
+                  disabled={i === list.length - 1}
+                  onClick={() => move(i, i + 1)}
+                />
+                <Btn label="Entfernen" icon={Trash2} onClick={() => set(list.filter((a) => a !== c))} />
+              </div>
+            )
+          })}
+        </div>
+        <div className="row wrap">
+          <Btn
+            icon={Plus}
+            onClick={() => set([...list, { name: '', page: r.v.page, depth: 0, y: r.v.y }])}
+          >
+            Kapitel
+          </Btn>
+          {r.book.outline.length > 0 && (
+            <Btn onClick={() => set([...list, ...r.book.outline])}>Aus PDF ergänzen</Btn>
+          )}
+          <i />
+          <Btn
+            className="primary"
+            disabled={list.some((c) => !c.name.trim() || c.page < 1 || c.page > r.book.count)}
+            onClick={async () => {
+              await save(r.id, r.id + ':toc', { kind: 'toc', items: list })
+              r.setSource('own')
+              r.panel('toc')
+            }}
+          >
+            Übernehmen
+          </Btn>
+        </div>
+      </div>
+    </Modal>
+  )
 }
