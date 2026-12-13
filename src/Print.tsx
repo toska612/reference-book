@@ -30,6 +30,7 @@ export function PrintDialog({ r }: { r: Workspace }) {
     [status, msg] = useState(''),
     [busy, wait] = useState(false)
   const task = useRef(new AbortController())
+  const controls = useRef<HTMLFieldSetElement>(null)
   useEffect(
     () => () => {
       task.current.abort()
@@ -74,6 +75,7 @@ export function PrintDialog({ r }: { r: Workspace }) {
         task.current.signal,
       )
       const pdf = await loadPDF(blob)
+      if (controls.current) controls.current.scrollTop = 0
       show({ blob, pdf })
       msg('')
     } catch (e) {
@@ -97,7 +99,7 @@ export function PrintDialog({ r }: { r: Workspace }) {
   return (
     <Modal title="Druckvorschau" wide close={() => r.dialog('')}>
       <div className="print">
-        <fieldset className="form" disabled={busy}>
+        <fieldset ref={controls} className="form" disabled={busy}>
           <Field
             label="Ausgabe"
             value={o.mode}

@@ -2,7 +2,7 @@ import { tools, type Chapter, type Mark, type Item, type Sheet } from './model'
 import { chapterAt } from './text'
 export type Note = Item<Mark> | Item<Sheet>
 export const noteKind = (m: Note) => (m.kind === 'sheet' ? 'Notizblatt' : tools[m.tool])
-export const titleOf = (m: Note) => (m.kind === 'sheet' ? m.name : m.text || tools[m.tool])
+export const titleOf = (m: Note) => (m.kind === 'sheet' ? m.name : m.text || m.quote || tools[m.tool])
 export type PrintOptions = {
   mode: string
   pages: number[]

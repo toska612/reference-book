@@ -62,6 +62,7 @@ const value = z.discriminatedUnion('kind', [
     points: z.array(z.object({ ...point, pressure: number.optional() })).optional(),
     image: image.optional(),
     text: str.optional(),
+    quote: str.optional(),
     author: str.optional(),
   }),
   z.object({

@@ -395,7 +395,10 @@ export function useReader(props: ReaderProps) {
         ...blank(t, page, { x: p.x, y: p.y, w: 24, h: 24 }),
         text: selectedText.text + '\n',
       })
-    } else if (words.length) await commit(byLine(words).map((line) => blank(t, page, bounds(line))))
+    } else if (words.length)
+      await commit(
+        byLine(words).map((line) => ({ ...blank(t, page, bounds(line)), quote: extract(line) })),
+      )
     setText(null)
     window.getSelection()?.removeAllRanges()
   }

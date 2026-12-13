@@ -6,9 +6,14 @@ import { join, resolve } from 'node:path'
 const mac = process.platform === 'darwin'
 const smoke = process.argv.includes('--linux-smoke') && process.platform === 'linux'
 if (!mac && !smoke) throw Error('Auf einem Mac mit Xcode Command Line Tools ausführen.')
+const arch =
+  mac && process.argv.includes('--package') ? process.env.MAC_ARCH || process.arch : process.arch
+if (!['arm64', 'x64'].includes(arch)) throw Error('MAC_ARCH muss arm64 oder x64 sein.')
+const swiftTarget = (arch === 'arm64' ? 'arm64' : 'x86_64') + '-apple-macos13.0'
 mkdirSync('build', { recursive: true })
 const run = (bin, args) => execFileSync(bin, args, { stdio: 'inherit' })
-if (mac) run('xcrun', ['swiftc', '-O', 'mac/Print.swift', '-o', 'build/BuchPrint'])
+if (mac)
+  run('xcrun', ['swiftc', '-O', '-target', swiftTarget, 'mac/Print.swift', '-o', 'build/BuchPrint'])
 if (process.argv.includes('--package') || smoke) {
   const stage = mkdtempSync('build/stage-')
   const { name, version, productName, main } = JSON.parse(readFileSync('package.json'))
@@ -22,7 +27,7 @@ if (process.argv.includes('--package') || smoke) {
     appBundleId: 'de.toska.buch',
     appCategoryType: 'public.app-category.books',
     platform: process.platform,
-    arch: process.arch,
+    arch,
     overwrite: true,
     out: 'release',
     prune: false,
@@ -44,7 +49,7 @@ if (process.argv.includes('--package') || smoke) {
       productName,
       '-srcfolder',
       output,
-      'release/' + productName + '-' + process.arch + '.dmg',
+      'release/' + productName + '-' + arch + '.dmg',
     ])
   }
   console.log(output)

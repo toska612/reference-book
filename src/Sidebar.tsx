@@ -470,7 +470,7 @@ function Notes({ r, filter }: Props) {
       />
       <PdfNotes r={r} filter={filter} scope={scope} />
       {list.map((m) => {
-        const name = m.kind === 'sheet' ? m.name : m.text || tools[m.tool]
+        const name = m.kind === 'sheet' ? m.name : m.text || m.quote || tools[m.tool]
         if (
           (scope === 'Aktuelle Seite' && m.page !== r.v.page) ||
           (scope === 'Kapitel' && chapterAt(r.toc, m.page)?.name !== r.chapter?.name) ||

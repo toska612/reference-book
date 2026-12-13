@@ -64,6 +64,7 @@ export type Mark = Box &
     image?: string
     points?: Point[]
     text?: string
+    quote?: string
     author?: string
   }
 export type Sheet = {

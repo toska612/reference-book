@@ -2,8 +2,8 @@ import { PDFDocument, rgb, type PDFPage } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
 import { type Mark, type Sheet, type Item, type View, type Chapter, tools, manualCrop } from './model'
 import { type PDF, raster, size, findCrop, slice, optional } from './pdf'
-import { db, items } from './db'
-import { chapterAt } from './text'
+import { db, items, pageKey } from './db'
+import { chapterAt, extract, inside } from './text'
 import { A4, wrap, prepare, paint, paper } from './art'
 import { png } from './native'
 
@@ -116,6 +116,70 @@ export async function makeReport(
       y -= size * 1.52
     }
   }
+  async function notesForPage(page: number, original: Mark[]) {
+    const markup = ['marker', 'wave', 'underline', 'strike']
+    const legacy = original.some((m) => markup.includes(m.tool) && !m.quote)
+    const words = legacy ? (await db.pages.get(pageKey(id, page)))?.words : []
+    const drawings: Mark[] = []
+    const name = 'Notizen und Textstellen'
+    let out: PDFPage | undefined
+    let y = 0
+    const size = 12 * factor
+    function space(lines: number) {
+      if (!out || y - lines * size * 1.52 < 40) {
+        out = header(page, out ? name + ' · Fortsetzung' : name)
+        y = h - 117
+      }
+      return out
+    }
+    for (const m of [...original].sort((a, b) => a.y - b.y || a.x - b.x)) {
+      const quote = markup.includes(m.tool)
+        ? m.quote || extract(words?.filter((word) => inside(word, m)) || [])
+        : ''
+      const text = m.text || quote
+      if (!text) {
+        drawings.push(m)
+        continue
+      }
+      const c = /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : '#9e4768'
+      const channel = (i: number) => parseInt(c.slice(i, i + 2), 16) / 255
+      const color = o.ink ? ink : rgb(channel(1), channel(3), channel(5))
+      const start = space(2)
+      start.drawCircle({ x: 44, y: y + 3, size: 3.3, color })
+      draw(start, tools[m.tool], 54, y, 10, accent)
+      y -= size * 1.55
+      for (const line of wrap(text.replace(/\r\n?/g, '\n').replace(/\t/g, '    '), w - 86, (s) =>
+        measure(s, size),
+      )) {
+        const target = space(1)
+        if (quote && line) {
+          const width = measure(line, size)
+          if (m.tool === 'marker')
+            target.drawRectangle({
+              x: 40,
+              y: y - size * 0.23,
+              width: width + 4,
+              height: size * 1.2,
+              color,
+              opacity: o.ink ? 0.09 : Math.min(0.5, m.alpha),
+            })
+          else {
+            const level = m.tool === 'strike' ? y + size * 0.3 : y - size * 0.14
+            target.drawLine({
+              start: { x: 42, y: level },
+              end: { x: 42 + width, y: level },
+              color,
+              thickness: 1,
+            })
+          }
+        }
+        draw(target, line, 42, y, size)
+        y -= size * 1.52
+      }
+      y -= 9
+    }
+    return drawings
+  }
   async function artwork(page: number, list: Mark[], sheet?: Sheet) {
     const dims = sheet ? A4 : size(await pdf.getPage(page))
     const c = document.createElement('canvas'),
@@ -139,10 +203,7 @@ export async function makeReport(
     progress('Seite ' + (i + 1) + ' von ' + pageList.length)
     const original = notes.filter((m): m is Item<Mark> => m.kind === 'mark' && m.page === page)
     if (o.mode !== 'book') {
-      const text = original.filter((m) => !!m.text).sort((a, b) => a.y - b.y)
-      if (text.length)
-        paragraph(page, 'Notizen', text.map((m) => tools[m.tool] + '   ·   ' + m.text).join('\n\n'))
-      const drawings = original.filter((m) => !m.text)
+      const drawings = await notesForPage(page, original)
       if (drawings.length) {
         const out = header(page, 'Zeichnungen und Markierungen')
         await place(out, await artwork(page, drawings), [36, 46, w - 72, h - 150])

@@ -490,7 +490,12 @@ export function Surface({
     if (['underline', 'wave', 'strike', 'marker'].includes(tool)) {
       const overlap = words?.filter((w) => inside(w, { ...box, y: box.y - 6, h: box.h + 12 }))
       if (overlap?.length) {
-        await r.commit(byLine(overlap).map((line) => r.blank(tool, page, bounds(line), sheet?.id)))
+        await r.commit(
+          byLine(overlap).map((line) => ({
+            ...r.blank(tool, page, bounds(line), sheet?.id),
+            quote: extract(line),
+          })),
+        )
         if (!r.repeat) r.choose('read')
         return
       }

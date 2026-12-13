@@ -23,12 +23,8 @@ permissions:
 jobs:
   mac:
     if: github.event.repository.private == false
-    name: macOS · ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    name: macOS · Apple-Chips und Intel
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
@@ -38,12 +34,21 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: npm run package:mac
-      - run: hdiutil verify release/*.dmg
+      - run: npm run build
+      - run: MAC_ARCH=arm64 node scripts/mac.mjs --package
+      - run: hdiutil verify release/Buch-App-arm64.dmg
       - uses: actions/upload-artifact@v6
         with:
-          name: Buch-App-${{ runner.arch }}
-          path: release/*.dmg
+          name: Buch-App-ARM64
+          path: release/Buch-App-arm64.dmg
+          if-no-files-found: error
+          retention-days: 7
+      - run: MAC_ARCH=x64 node scripts/mac.mjs --package
+      - run: hdiutil verify release/Buch-App-x64.dmg
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Buch-App-X64
+          path: release/Buch-App-x64.dmg
           if-no-files-found: error
           retention-days: 7
       - run: npm run samples && node scripts/test-desktop.mjs
