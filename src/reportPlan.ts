@@ -32,7 +32,7 @@ export function markdown(title: string, list: Note[], toc: Chapter[], label: (p:
   return [
     '# ' + title,
     ...list
-      .filter((m) => m.text)
+      .filter((m) => m.text || (m.kind === 'mark' && (m.quote || m.tool === 'marker')))
       .sort((a, b) => a.page - b.page)
       .map(
         (m) =>
@@ -40,8 +40,11 @@ export function markdown(title: string, list: Note[], toc: Chapter[], label: (p:
           context(m.page, toc, label) +
           ' · ' +
           (m.kind === 'sheet' ? m.name : noteKind(m)) +
+          (m.kind === 'mark' && m.tool === 'marker'
+            ? ' · ' + m.color + ' · ' + Math.round(m.alpha * 100) + ' %'
+            : '') +
           '\n\n' +
-          m.text,
+          (m.kind === 'mark' ? m.text || m.quote || '' : m.text),
       ),
   ].join('\n\n')
 }

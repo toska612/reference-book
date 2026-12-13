@@ -1,0 +1,403 @@
+import { test, expect, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { btn, field, load, drag, stored, pageNo, layout, download, report } from './reader'
+import { type Mark } from '../../src/model'
+
+const paper = (p: Page, n = 1) => p.locator('.surface[data-page="' + n + '"]')
+const word = (p: Page, text: string, n = 2) =>
+  paper(p, n).locator('.words span').filter({ hasText: text }).first()
+const marks = (p: Page): Promise<Mark[]> => stored(p, 'mark')
+const toggle = (p: Page) => p.locator('.bookmarkToggle')
+const count = async (p: Page, kind: string, n: number) =>
+  expect.poll(async () => (await stored(p, kind)).length).toBe(n)
+async function openAgain(p: Page) {
+  await p.reload()
+  await btn(p, 'Weiterlesen').click()
+  await expect(p.locator('.surface .under').first()).toBeVisible()
+}
+async function point(p: Page, m: Mark, center = true) {
+  return paper(p, m.page).evaluate(
+    (surface, { m, center }) => {
+      const matrix = new DOMMatrix(getComputedStyle(surface.querySelector('.layer')!).transform)
+      const pos = matrix.transformPoint({
+        x: m.x + (center ? m.w / 2 : 0),
+        y: m.y + (center ? m.h / 2 : 0),
+      })
+      const box = surface.getBoundingClientRect()
+      return { x: box.x + pos.x, y: box.y + pos.y }
+    },
+    { m, center },
+  )
+}
+async function clickMark(p: Page, m: Mark) {
+  const pos = await point(p, m)
+  await p.mouse.click(pos.x, pos.y)
+}
+async function collection(p: Page) {
+  await btn(p, 'Sammlungen').click()
+  await btn(p, 'Neue Sammlung').click()
+  await p.getByPlaceholder('Name der Sammlung').fill('Lernen')
+  await field(p, 'PDF-Seiten').fill('2, 3')
+  await btn(p, 'Sammlung öffnen').click()
+  await expect(btn(p, 'Lernen · Zum Original')).toBeVisible()
+}
+test('Anzeigename, Sonderzeichen und ursprünglicher Buchtitel', async ({ page: p }) => {
+  await p.goto('/')
+  const title = '+°ღ wiktoria¹⁷★'
+  await expect(p).toHaveTitle(title)
+  const name = p.locator('.brand .wordmark')
+  await expect(name).toHaveText(title)
+  await expect(name.locator('em')).toHaveCSS('font-style', 'italic')
+  await expect(name.locator('em')).toHaveCSS('font-weight', '700')
+  await expect(name.locator('sup')).toHaveText('¹⁷')
+  await btn(p, 'Einstellungen').click()
+  await p.getByText('Über die App', { exact: true }).click()
+  await expect(p.locator('.about .wordmark')).toHaveText(title)
+  await btn(p, 'Schließen').click()
+  const file = p.waitForEvent('filechooser')
+  await btn(p, 'VSV VAk importieren').click()
+  await (await file).setFiles('test-results/samples/Text.pdf')
+  await expect(p.locator('.docTitle')).toHaveText('VSV VAk')
+  await expect(p.locator('.readerBrand .wordmark')).toHaveText(title)
+})
+test('Farbwechsel, direktes Umfärben, Export, ZIP und Löschen einzelner Textmarker', async ({
+  page: p,
+  browser,
+}) => {
+  await load(p)
+  await pageNo(p, 2)
+  await word(p, 'Blumenwiese').dblclick()
+  await expect(btn(p, 'Rosa')).toHaveAttribute('aria-pressed', 'true')
+  await btn(p, 'Lavendel').click()
+  await btn(p, 'Markieren').click()
+  await count(p, 'mark', 1)
+  await word(p, 'Klee').dblclick()
+  await btn(p, 'Buttergelb').click()
+  await field(p, 'Deckkraft').press('ArrowRight')
+  await expect(field(p, 'Deckkraft')).toHaveValue('35')
+  await btn(p, 'Markieren').click()
+  await count(p, 'mark', 2)
+  await openAgain(p)
+  const list = await marks(p),
+    first = list.find((m) => m.quote?.includes('Blumenwiese'))!,
+    second = list.find((m) => m !== first)!
+  expect(first).toMatchObject({ color: '#b199e9', alpha: 0.3 })
+  expect(second).toMatchObject({ color: '#f7d855', alpha: 0.35 })
+  await btn(p, 'Zeichenwerkzeuge').click()
+  await btn(p, 'Textmarker').click()
+  await expect(btn(p, 'Buttergelb')).toHaveAttribute('aria-pressed', 'true')
+  await btn(p, 'Auswahl').click()
+  await clickMark(p, first)
+  await btn(p, 'Salbei/Mint').click()
+  await expect.poll(async () => (await marks(p)).map((m) => m.color)).toContain('#79c8a9')
+  await field(p, 'Eigene Markerfarbe').fill('#419cd7')
+  await expect.poll(async () => (await marks(p)).map((m) => m.color)).toContain('#419cd7')
+  const updated = await marks(p)
+  expect(updated).toContainEqual(second)
+  expect(updated).toContainEqual({ ...first, color: '#419cd7' })
+  await btn(p, 'Auswahl aufheben').click()
+  await btn(p, 'Drucken und Export').click()
+  await field(p, 'Ausgabe').selectOption('notes')
+  await btn(p, 'Vorschau erstellen').click()
+  const pdf = await getDocument({
+    data: new Uint8Array(await readFile(await download(p, 'PDF speichern'))),
+  }).promise
+  const ops = await (await pdf.getPage(1)).getOperatorList()
+  const values = (op: number) => ops.argsArray.filter((_, i) => ops.fnArray[i] === op)
+  const colors = JSON.stringify(values(OPS.setFillRGBColor))
+  expect(colors).toContain('#419cd7')
+  expect(colors).toContain('#f7d855')
+  const md = await readFile(await download(p, 'Markdown speichern'), 'utf8')
+  expect(md).toContain('#419cd7 · 30 %')
+  expect(md).toContain('#f7d855 · 35 %')
+  expect(md).toContain('Blumenwiese')
+  const alpha = JSON.stringify(values(OPS.setGState))
+  expect(alpha).toContain('0.35')
+  expect(alpha).toContain('0.3')
+  await pdf.loadingTask.destroy()
+  await btn(p, 'Schließen').click()
+  await btn(p, 'Menü').click()
+  const zip = await download(p, 'ZIP-Sicherung')
+  const clean = await browser.newPage()
+  await clean.goto('/')
+  await field(clean, 'Sicherungsdatei').setInputFiles(zip)
+  await expect(clean.locator('.reader')).toBeVisible()
+  expect(await marks(clean)).toEqual(updated)
+  await clean.close()
+  await clickMark(p, second)
+  await btn(p, 'Löschen').click()
+  await count(p, 'mark', 1)
+  expect((await marks(p))[0]).toMatchObject({ color: '#419cd7' })
+})
+test('Randkarte schließt sofort, bleibt außerhalb des Textes und folgt Zoom, Beschnitt und Drehung', async ({
+  page: p,
+}) => {
+  await load(p)
+  await pageNo(p, 2)
+  await word(p, 'Klee').dblclick()
+  await btn(p, 'Kommentieren').click()
+  const fieldText = field(p, 'Notiztext')
+  await expect(fieldText).toHaveValue(/Klee/)
+  await fieldText.fill('Anker am Klee')
+  await btn(p, 'Kommentar schließen').click()
+  const icon = p.locator('.marginComment')
+  await expect(icon).toHaveCount(1)
+  const m = (await marks(p))[0]
+  const aligned = async (left: boolean) => {
+    await expect
+      .poll(async () => {
+        const [a, btnBox, pageBox] = await Promise.all([
+          point(p, m, false),
+          icon.boundingBox(),
+          paper(p, 2).boundingBox(),
+        ])
+        if (!btnBox || !pageBox) return false
+        return (
+          btnBox.width >= 44 &&
+          btnBox.height >= 44 &&
+          (left ? btnBox.x + btnBox.width <= pageBox.x : btnBox.x >= pageBox.x + pageBox.width) &&
+          Math.abs(btnBox.y + 22 - a.y) < 1.5
+        )
+      })
+      .toBe(true)
+  }
+  await aligned(true)
+  await icon.click()
+  await expect(fieldText).toHaveValue('Anker am Klee')
+  await expect.poll(() => p.locator('.app').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  const text = 'Lange Karte\n' + 'Absatz mit Notizen und Umlauten.\n'.repeat(12) + 'SCHLUSSWORT'
+  await fieldText.fill(text)
+  await btn(p, 'Kommentar schließen').click()
+  await btn(p, 'Vergrößern').click()
+  await aligned(true)
+  await btn(p, 'Scananzeige').click()
+  await field(p, 'Randbeschnitt').selectOption('manual')
+  await btn(p, 'Rechts drehen').click()
+  await field(p, 'Helligkeit %').press('ArrowRight')
+  await field(p, 'Kontrast %').press('ArrowLeft')
+  await btn(p, 'Dunkel').click()
+  await btn(p, 'Fertig').click()
+  await aligned(true)
+  await layout(p, 'single')
+  await aligned(false)
+  await p.waitForTimeout(300)
+  await openAgain(p)
+  await aligned(false)
+  await expect(paper(p, 2).locator('.under')).toHaveCSS(
+    'filter',
+    /invert.*brightness\(1.01\).*contrast\(0.99\)/,
+  )
+  await icon.click()
+  await expect(fieldText).toHaveValue(text)
+  await btn(p, 'Kommentar schließen').click()
+  await btn(p, 'Notizen').click()
+  await p.getByPlaceholder('Notizen durchsuchen …').fill('SCHLUSSWORT')
+  await expect(p.locator('.noteText')).toHaveText(text)
+  await btn(p, 'Scananzeige').click()
+  await btn(p, 'Originaldarstellung').click()
+  await btn(p, 'Fertig').click()
+  await expect(paper(p, 2).locator('.under')).toHaveCSS('filter', 'none')
+  expect((await marks(p))[0]).toEqual({ ...m, text })
+  const result = await report(p, true)
+  expect(result.text).toContain('SCHLUSSWORT')
+  await btn(p, 'Drucken und Export').click()
+  await field(p, 'Umfang').selectOption('PDF-Bereich')
+  await field(p, 'Druckbereich').fill('2')
+  await btn(p, 'Vorschau erstellen').click()
+  const file = await download(p, 'PDF speichern')
+  const book = await getDocument({ data: new Uint8Array(await readFile(file)) }).promise
+  const [note] = await (await book.getPage(1)).getAnnotations()
+  expect(note.contentsObj.str).toBe(text)
+  expect(note.rect[0]).toBeGreaterThan(565)
+  await book.loadingTask.destroy()
+  await btn(p, 'Schließen').click()
+  await btn(p, 'Drucken und Export').click()
+  await field(p, 'Ausgabe').selectOption('notes')
+  expect(await readFile(await download(p, 'Markdown speichern'), 'utf8')).toContain(text)
+  await btn(p, 'Schließen').click()
+  await icon.click()
+  await btn(p, 'Kommentar löschen').click()
+  await expect(icon).toHaveCount(0)
+  await openAgain(p)
+  await count(p, 'mark', 0)
+})
+test('Lesezeichensymbol, Abbruch, Auswahl, Liste und Texteingabe in einer Sammlung', async ({
+  page: p,
+}) => {
+  await load(p)
+  await collection(p)
+  await btn(p, 'Lesezeichen hinzufügen').click()
+  await expect(toggle(p)).toHaveAttribute('aria-pressed', 'true')
+  await toggle(p).click()
+  await expect(p.getByRole('dialog', { name: 'Lesezeichen auf dieser Seite entfernen?' })).toBeVisible()
+  await btn(p, 'Abbrechen').click()
+  await count(p, 'bookmark', 1)
+  await btn(p, 'Lesezeichen').click()
+  await btn(p, 'Position merken').click()
+  await count(p, 'bookmark', 2)
+  const names = p.getByLabel('Umbenennen', { exact: true })
+  await names.nth(1).fill('Zweite Stelle')
+  await names.nth(1).press('Control+b')
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await names.nth(1).blur()
+  await toggle(p).click()
+  await expect(btn(p, 'Ja, entfernen')).toBeDisabled()
+  await p.getByRole('radio', { name: /Zweite Stelle/ }).check()
+  await btn(p, 'Ja, entfernen').click()
+  await count(p, 'bookmark', 1)
+  expect((await stored(p, 'bookmark'))[0].name).not.toBe('Zweite Stelle')
+  await expect(toggle(p)).toHaveAttribute('aria-pressed', 'true')
+  await btn(p, 'Lernen · Zum Original').click()
+  await p.keyboard.press('Control+b')
+  await btn(p, 'Ja, entfernen').click()
+  await expect(toggle(p)).toHaveAttribute('aria-pressed', 'false')
+  await openAgain(p)
+  await count(p, 'bookmark', 0)
+  await toggle(p).click()
+  await p.getByRole('button', { name: /^Lesezeichen entfernen · / }).click()
+  await btn(p, 'Ja, entfernen').click()
+  await count(p, 'bookmark', 0)
+  await toggle(p).click()
+  await count(p, 'bookmark', 1)
+  await btn(p, 'Bibliothek').click()
+  await btn(p, 'Lesezeichen').click()
+  await p.getByRole('button', { name: /^Lesezeichen entfernen · / }).click()
+  await btn(p, 'Ja, entfernen').click()
+  await count(p, 'bookmark', 0)
+})
+test('Radierer löscht im normalen Fenster und in gedrehter Doppelseite mit Sammlung, Undo und Redo', async ({
+  page: p,
+}) => {
+  await load(p)
+  await pageNo(p, 2)
+  await word(p, 'Wiese').dblclick()
+  await btn(p, 'Markieren').click()
+  await count(p, 'mark', 1)
+  const [m] = await marks(p)
+  await btn(p, 'Zeichenwerkzeuge').click()
+  await btn(p, 'Radierer').click()
+  await clickMark(p, m)
+  await count(p, 'mark', 0)
+  await btn(p, 'Rückgängig').click()
+  await count(p, 'mark', 1)
+  await btn(p, 'Wiederholen').click()
+  await count(p, 'mark', 0)
+  await btn(p, 'Rückgängig').click()
+  await collection(p)
+  await layout(p, 'double')
+  await btn(p, 'Scananzeige').click()
+  await btn(p, 'Rechts drehen').click()
+  await field(p, 'Randbeschnitt').selectOption('manual')
+  await btn(p, 'Fertig').click()
+  await btn(p, 'Vergrößern').click()
+  await expect(paper(p, 2).locator('.layer')).toHaveCSS('transform', /matrix\(0, /)
+  await clickMark(p, m)
+  await count(p, 'mark', 0)
+  await btn(p, 'Lernen · Zum Original').click()
+  await btn(p, 'Rückgängig').click()
+  await count(p, 'mark', 1)
+  expect((await marks(p))[0]).toEqual(m)
+  await btn(p, 'Wiederholen').click()
+  await count(p, 'mark', 0)
+  await p.getByRole('banner').getByRole('button', { name: 'Lesen', exact: true }).click()
+  await expect(word(p, 'Wiese')).toBeVisible()
+  await expect(paper(p, 2).locator('.under')).toBeVisible()
+})
+test('Tablet · Gebündelte Randkarten im Hochformat, Touch und Stift auf dem Scan', async ({
+  browser,
+}) => {
+  const p = await browser.newPage({
+    viewport: { width: 820, height: 1180 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  await load(p, 'LangScan')
+  await pageNo(p, 2)
+  const surface = paper(p, 2)
+  await expect(word(p, 'Klee')).toBeVisible()
+  await btn(p, 'Zeichenwerkzeuge').tap()
+  for (const [x, text] of [
+    [225, 'Erste Karte'],
+    [302, 'Zweite Karte'],
+  ] as const) {
+    await btn(p, 'Kommentar').tap()
+    await surface.tap({ position: { x, y: 280 } })
+    await field(p, 'Notiztext').fill(text)
+    await btn(p, 'Kommentar schließen').tap()
+  }
+  await count(p, 'mark', 2)
+  const icon = p.locator('.marginComment')
+  await expect(icon).toHaveText('2')
+  await icon.tap()
+  await expect(field(p, 'Notiztext')).toHaveValue('Erste Karte')
+  await btn(p, 'Kommentar 2 von 2').tap()
+  await expect(field(p, 'Notiztext')).toHaveValue('Zweite Karte')
+  const pane = (await p.locator('.commentPane').boundingBox())!
+  const doc = (await p.locator('.document').boundingBox())!
+  expect(pane.y).toBeGreaterThanOrEqual(doc.y + doc.height - 1)
+  await p.screenshot({ path: 'test-results/randkarte-tablet.png' })
+  await btn(p, 'Kommentar schließen').tap()
+  await btn(p, 'Textmarker').tap()
+  await btn(p, 'Hellblau').tap()
+  await drag(p, surface, 45, 160, 554, 125)
+  await expect
+    .poll(async () => (await marks(p)).filter((m) => m.tool === 'marker').length)
+    .toBeGreaterThan(1)
+  const lines = (await marks(p)).filter((m) => m.tool === 'marker')
+  expect(lines[0].markerGroup).toBeTruthy()
+  expect(lines.every((m) => m.markerGroup === lines[0].markerGroup && m.color === '#79bff2')).toBe(true)
+  await btn(p, 'Radierer').tap()
+  const pt = await point(p, lines[0])
+  await p.touchscreen.tap(pt.x, pt.y)
+  await count(p, 'mark', 2)
+  await btn(p, 'Rückgängig').tap()
+  await count(p, 'mark', lines.length + 2)
+  const cdp = await p.context().newCDPSession(p)
+  const pen = {
+    pointerType: 'pen' as const,
+    button: 'left' as const,
+    clickCount: 1,
+    ...(await point(p, lines[1])),
+  }
+  await cdp.send('Input.dispatchMouseEvent', { ...pen, type: 'mousePressed', buttons: 1, force: 0.6 })
+  await cdp.send('Input.dispatchMouseEvent', { ...pen, type: 'mouseReleased' })
+  await count(p, 'mark', 2)
+  expect((await marks(p)).every((m) => m.tool === 'comment')).toBe(true)
+  await p.close()
+})
+test('Radierzug entfernt nur getroffene Striche als einen rückgängig machbaren Schritt', async ({
+  page: p,
+}) => {
+  await load(p)
+  await btn(p, 'Zeichenwerkzeuge').click()
+  await btn(p, 'Stift').click()
+  const surface = paper(p)
+  for (const y of [195, 235, 290]) await drag(p, surface, 84, y, 190, 0)
+  await count(p, 'mark', 3)
+  await btn(p, 'Radierer').click()
+  await drag(p, surface, 140, 170, 0, 88)
+  await count(p, 'mark', 1)
+  await btn(p, 'Rückgängig').click()
+  await count(p, 'mark', 3)
+  await btn(p, 'Wiederholen').click()
+  await count(p, 'mark', 1)
+})
+test('Auf der rechten Buchseite wählt die Textstelle die aktuelle Lesezeichenseite', async ({
+  page: p,
+}) => {
+  await load(p)
+  await pageNo(p, 2)
+  await word(p, 'Rosengarten', 3).dblclick()
+  await expect(field(p, 'Buchseite')).toHaveValue('3')
+  await toggle(p).click()
+  await count(p, 'bookmark', 1)
+  expect((await stored(p, 'bookmark'))[0]).toMatchObject({ page: 3, name: 'Rosengarten' })
+  await btn(p, 'Kommentieren').click()
+  await field(p, 'Notiztext').fill('Rechte Seite')
+  await btn(p, 'Kommentar schließen').click()
+  await expect(p.locator('.marginComment.right')).toHaveCount(1)
+  await expect(p.locator('.toolbar')).toHaveCount(0)
+  await p.locator('.marginComment.right').click()
+  await expect(field(p, 'Notiztext')).toHaveValue('Rechte Seite')
+})

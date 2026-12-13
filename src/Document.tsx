@@ -1,13 +1,22 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type Workspace } from './workspace'
-import { clamp, geometry, rows, type Box, type Size, type View } from './model'
+import {
+  commentGutter,
+  commentGroups,
+  clamp,
+  geometry,
+  rows,
+  type Box,
+  type Size,
+  type View,
+} from './model'
 import { optional, type Page, size, raster, findCrop } from './pdf'
 import { Surface, cropFor, Filter } from './Surface'
 import { useSize, Btn, Grip, Field, Slider, alertError } from './ui'
 import { db, pageKey } from './db'
 import { tablet } from './native'
 import { A4, papers } from './art'
-import { X, Maximize2, Minimize2, Type, PenLine, Plus } from 'lucide-react'
+import { MessageSquareText, X, Maximize2, Minimize2, Type, PenLine, Plus } from 'lucide-react'
 type Info = Size & { crop?: Box }
 function LoadedPage({
   r,
@@ -67,11 +76,12 @@ export function Document({ r }: { r: Workspace }) {
         0,
         order.findIndex((row) => row.includes(v.page)),
       )
+  const margins = layout !== 'grid' && !r.presentation
   const scene = useMemo(() => {
-    const margin = layout === 'grid' ? 20 : 16,
+    const margin = layout === 'grid' ? 20 : margins ? commentGutter + 4 : 16,
       available = Math.max(50, screen.w - margin * 2 - 12 * (cols - 1)),
-      height = Math.max(50, screen.h - margin * 2)
-    let y = margin,
+      height = Math.max(50, screen.h - 32)
+    let y = 16,
       w = screen.w
     const entries = (continuous ? order : [order[singleIndex] || []]).map((row) => {
       const boxes = row.map((n) => {
@@ -98,7 +108,7 @@ export function Document({ r }: { r: Workspace }) {
       w = Math.max(w, width + margin * 2)
       return entry
     })
-    return { entries, height: Math.max(y + margin - v.gap, screen.h), w }
+    return { entries, height: Math.max(y + 16 - v.gap, screen.h), w }
   }, [
     order,
     known,
@@ -121,7 +131,7 @@ export function Document({ r }: { r: Workspace }) {
     r.reportScale(z)
   }, [z])
   useEffect(() => {
-    if (!v.manual && screen.w > 0)
+    if (!v.manual && screen.w > 0 && !r.card)
       r.update({
         layout: screen.w >= 1050 && (!tablet || innerWidth > innerHeight) ? 'cover' : 'single',
       })
@@ -243,17 +253,56 @@ export function Document({ r }: { r: Workspace }) {
               key={row.boxes.map((b) => b.n).join('-')}
               style={{ top: row.y, height: row.h, width: scene.w }}
             >
-              {row.boxes.map(({ n, s }) => (
-                <LoadedPage
-                  key={n}
-                  r={r}
-                  n={n}
-                  s={s}
-                  z={row.z}
-                  change={(n, s) => setKnown((prev) => ({ ...prev, [n]: s }))}
-                  config={config}
-                />
-              ))}
+              {row.boxes.map(({ n, s, g }, i) => {
+                const comments = margins
+                  ? r.marks.filter((m) => m.page === n && !m.sheet && m.tool === 'comment')
+                  : []
+                const left = i === 0 && row.boxes.length > 1
+                return (
+                  <div key={n} className="bookPage">
+                    <LoadedPage
+                      r={r}
+                      n={n}
+                      s={s}
+                      z={row.z}
+                      change={(n, s) => setKnown((prev) => ({ ...prev, [n]: s }))}
+                      config={config}
+                    />
+                    {commentGroups(comments, g, row.z).map(({ top, marks }) => {
+                      const [first] = marks,
+                        count = marks.length,
+                        open = marks.some((m) => m.id === r.editing)
+                      const label =
+                        (count > 1 ? count + ' Kommentare' : 'Kommentar') + ' auf Seite ' + r.printed(n)
+                      return (
+                        <button
+                          key={first.id}
+                          className={'marginComment ' + (left ? 'left' : 'right')}
+                          aria-label={label}
+                          aria-expanded={open}
+                          title={label}
+                          style={{ top }}
+                          onClick={() => {
+                            if (open) {
+                              r.select('')
+                              r.edit('')
+                            } else
+                              r.showComment(
+                                first,
+                                marks.map((m) => m.id),
+                              )
+                          }}
+                        >
+                          <span>
+                            <MessageSquareText size={18} />
+                            {count > 1 && <b>{count}</b>}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )
+              })}
             </div>
           ))}
       </div>

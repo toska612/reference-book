@@ -225,7 +225,14 @@ export function rotated(p: Point, b: Box, degrees: number) {
 }
 export function hits(p: Point, m: Mark, margin = 3) {
   p = rotated(p, m, -m.rotation)
-  const d = margin + m.width / 2
+  const d = m.tool === 'marker' ? margin : margin + m.width / 2
+  if (['underline', 'strike', 'wave'].includes(m.tool)) {
+    const y =
+      m.y +
+      (m.tool === 'strike' ? m.h * 0.52 : m.h) +
+      (m.tool === 'wave' ? 1.6 * Math.sin((p.x - m.x) * 0.82) : 0)
+    return p.x >= m.x - d && p.x <= m.x + m.w + d && Math.abs(p.y - y) <= d
+  }
   if (p.x < m.x - d || p.x > m.x + m.w + d || p.y < m.y - d || p.y > m.y + m.h + d) return false
   if (m.tool !== 'pen' && m.tool !== 'line' && m.tool !== 'arrow') return true
   const pts = paths(m)
@@ -234,6 +241,17 @@ export function hits(p: Point, m: Mark, margin = 3) {
       x = b.x - a.x,
       y = b.y - a.y
     const k = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.y - a.y) * y) / (x * x + y * y || 1)))
-    return Math.hypot(p.x - a.x - k * x, p.y - a.y - k * y) < d
+    return Math.hypot(p.x - a.x - k * x, p.y - a.y - k * y) <= d
   })
+}
+// Paint order decides ties. A near miss must never win over a direct hit.
+export function hitTarget<T extends Mark>(marks: T[], p: Point, tolerance: number, eraser = false) {
+  let nearby: T | undefined
+  for (let i = marks.length - 1; i >= 0; i--) {
+    const m = marks[i]
+    if (eraser && !['pen', 'marker', 'underline', 'strike', 'wave'].includes(m.tool)) continue
+    if (hits(p, m, 0)) return m
+    if (!nearby && hits(p, m, tolerance)) nearby = m
+  }
+  return nearby
 }

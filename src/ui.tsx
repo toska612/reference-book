@@ -1,5 +1,28 @@
 import { type ButtonHTMLAttributes, type ReactNode, useEffect, useRef, useState } from 'react'
 import { X, type LucideIcon, GripVertical } from 'lucide-react'
+import { APP } from './native'
+export function Wordmark() {
+  return (
+    <span className="wordmark" aria-label={APP} role="img">
+      <b>+</b>
+      <span>°</span>
+      <span className="georgian">
+        ღ
+        <svg viewBox="0 0 32 26" aria-hidden="true">
+          <path
+            d="M13 24C5 24 2.5 20 2.5 13S5 3 9.5 3C14 3 16 7 16 13C16 7 18 3 22.5 3C27 3 29.5 6 29.5 13S27 24 19 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="4.3"
+          />
+        </svg>
+      </span>{' '}
+      <em>wiktoria</em>
+      <sup>¹⁷</sup>
+      <span className="star">★</span>
+    </span>
+  )
+}
 export function Bow({ size = 38 }: { size?: number }) {
   return <img alt="" className="bow" width={size} src="/bow.png" />
 }

@@ -10,6 +10,7 @@ import {
   Settings,
   Plus,
   ArchiveRestore,
+  Trash2,
   Search,
   ArrowRight,
   BookOpen,
@@ -21,7 +22,8 @@ import {
   Monitor,
   FileText,
 } from 'lucide-react'
-import { db, items, current, type Local } from './db'
+import { BookmarkRemoval } from './BookmarkRemoval'
+import { db, save, items, current, type Local } from './db'
 import {
   type Book,
   type Item,
@@ -35,10 +37,15 @@ import {
 } from './model'
 import { importPDF, loadPDF, type PDF } from './pdf'
 import { Reader, KeySettings } from './Reader'
-import { Btn, Bow, Modal, usePref, Check, Slider, failure, alertError } from './ui'
+import { Btn, Bow, Wordmark, Modal, usePref, Check, Slider, failure, alertError } from './ui'
 import { tablet, APP, output } from './native'
 import { archive, restore } from './archive'
 import { DriveDialog, useSync } from './DriveDialog'
+import { version } from '../package.json'
+import '@fontsource/lora/latin-700-italic.css'
+import '@fontsource/inter/latin-700.css'
+import '@fontsource/noto-sans-georgian/georgian-700.css'
+import '@fontsource/noto-sans-symbols-2/symbols-400.css'
 import '@fontsource/lora/latin-500.css'
 import '@fontsource/lora/latin-400-italic.css'
 import '@fontsource/inter/latin-400.css'
@@ -66,6 +73,7 @@ function App() {
   const [noteSize, setSize] = usePref('noteSize', 16)
   const [active, session] = useState<Session>(),
     [nav, navigate] = useState<keyof typeof navigation>('Bibliothek')
+  const [bookmark, confirmBookmark] = useState<{ id: string; book: string }>()
   const [modal, dialog] = useState(''),
     [msg, notice] = useState(''),
     [busy, wait] = useState(''),
@@ -308,7 +316,9 @@ function App() {
           <nav className="rail">
             <div className="brand">
               <Bow size={46} />
-              <h2>{APP}</h2>
+              <h2>
+                <Wordmark />
+              </h2>
             </div>
             {(Object.keys(navigation) as (keyof typeof navigation)[]).map((k) => (
               <Btn
@@ -334,6 +344,9 @@ function App() {
           </nav>
           <main>
             <div className="shelf">
+              <div className="compactBrand">
+                <Wordmark />
+              </div>
               {testBuild && (
                 <div className="buildBar">
                   <span>Private Testansicht</span>
@@ -450,25 +463,37 @@ function App() {
                         const name = a.kind === 'mark' ? a.text || tools[a.tool] : a.name
                         if (!b || !find(name + b.title + (a.kind === 'sheet' ? a.text : ''))) return null
                         return (
-                          <Btn
-                            key={a.id}
-                            icon={navigation[nav]}
-                            className="entry"
-                            onClick={() =>
-                              open(id, {
-                                collection: a.kind === 'collection' ? a.id : '',
-                                page: a.kind === 'collection' ? a.pages[0] : a.page,
-                                y: a.kind === 'bookmark' || a.kind === 'mark' ? a.y : 0,
-                                sheet:
-                                  a.kind === 'sheet' ? a.id : a.kind === 'mark' ? a.sheet || '' : '',
-                              })
-                            }
-                          >
-                            {name.slice(0, 80)}
-                            <i />
-                            <small>{b.title}</small>
-                            <ChevronRight size={16} />
-                          </Btn>
+                          <div key={a.id} className="row libraryEntry">
+                            <Btn
+                              icon={navigation[nav]}
+                              className="entry"
+                              onClick={() =>
+                                open(id, {
+                                  collection: a.kind === 'collection' ? a.id : '',
+                                  page: a.kind === 'collection' ? a.pages[0] : a.page,
+                                  y: a.kind === 'bookmark' || a.kind === 'mark' ? a.y : 0,
+                                  sheet:
+                                    a.kind === 'sheet' ? a.id : a.kind === 'mark' ? a.sheet || '' : '',
+                                })
+                              }
+                            >
+                              {a.kind === 'mark' && a.tool === 'comment' ? (
+                                <span className="noteText">{name}</span>
+                              ) : (
+                                name.slice(0, 80)
+                              )}
+                              <i />
+                              <small>{b.title}</small>
+                              <ChevronRight size={16} />
+                            </Btn>
+                            {a.kind === 'bookmark' && (
+                              <Btn
+                                label={'Lesezeichen entfernen · ' + name}
+                                icon={Trash2}
+                                onClick={() => confirmBookmark({ id: a.id, book: id })}
+                              />
+                            )}
+                          </div>
                         )
                       })}
                     </div>
@@ -478,6 +503,15 @@ function App() {
             </div>
           </main>
         </div>
+      )}
+      {bookmark && (
+        <BookmarkRemoval
+          ids={[bookmark.id]}
+          bookmarks={items<BookmarkData>(entries, 'bookmark')}
+          printed={String}
+          close={() => confirmBookmark(undefined)}
+          remove={(b) => save(bookmark.book, b.id, null)}
+        />
       )}
       {modal === 'Drive' && <DriveDialog s={sync} close={close} />}
       {modal === 'Einstellungen' && (
@@ -493,6 +527,12 @@ function App() {
               set={setSize}
             />
             <KeySettings />
+            <details className="about">
+              <summary>Über die App</summary>
+              <Wordmark />
+              <p>Version {version} · Persönliche Bibliothek für PDF, Scans und Notizen.</p>
+              <small>{APP} speichert deine Bücher lokal auf diesem Gerät.</small>
+            </details>
             <Btn
               icon={FileText}
               onClick={async () =>

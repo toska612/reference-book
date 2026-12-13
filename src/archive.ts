@@ -63,6 +63,7 @@ const value = z.discriminatedUnion('kind', [
     image: image.optional(),
     text: str.optional(),
     quote: str.optional(),
+    markerGroup: str.optional(),
     author: str.optional(),
   }),
   z.object({

@@ -25,7 +25,7 @@ import {
   type Size,
   type View,
 } from './model'
-import { A4, hits, markPath, paint, paper, prepare, rotated, sheetText, images } from './art'
+import { A4, hitTarget, markPath, paint, paper, prepare, rotated, sheetText, images } from './art'
 import {
   indexOne,
   render,
@@ -39,7 +39,7 @@ import {
   destination,
   size,
 } from './pdf'
-import { inside, extract, byLine, bounds } from './text'
+import { inside, extract } from './text'
 import { external, tablet } from './native'
 import { alertError, Btn } from './ui'
 import type { Workspace } from './workspace'
@@ -55,6 +55,12 @@ export const filters: Record<string, string> = {
   Schwarzweiß: 'grayscale(1)',
   Kontrast: 'contrast(1.6)',
   Eigene: 'url(#eigene)',
+}
+export function scanFilter(v: View) {
+  const effects = [filters[v.filter]]
+  if (v.brightness !== 100) effects.push('brightness(' + v.brightness + '%)')
+  if (v.contrast !== 100) effects.push('contrast(' + v.contrast + '%)')
+  return effects.filter((e) => e && e !== 'none').join(' ') || 'none'
 }
 export function Filter({ v }: { v: View }) {
   const channel = (i: number) =>
@@ -219,7 +225,7 @@ type Drag = {
   draft?: Item<Mark>
   pan?: Point
   pointer: number
-  touchSelect?: boolean
+  erased?: Set<string>
 }
 export function Surface({
   r,
@@ -254,7 +260,10 @@ export function Surface({
   )
   const words = idx?.words
   const g = geometry(s, crop, sheet ? 0 : v.rotate)
-  const marks = r.marks.filter((m) => m.page === page && (m.sheet || '') === (sheet?.id || ''))
+  const [erased, previewErase] = useState<Set<string>>()
+  const marks = r.marks.filter(
+    (m) => m.page === page && (m.sheet || '') === (sheet?.id || '') && (sheet || m.tool !== 'comment'),
+  )
   const chosen = marks.find((m) => m.id === r.selected)
   const active = tmp && tmp.id === chosen?.id ? tmp : chosen
   const read = tool === 'read' && !r.space
@@ -267,10 +276,22 @@ export function Surface({
   useEffect(() => {
     drag.current = null
     poly([])
+    previewErase(undefined)
     draft(undefined)
     setArea(undefined)
     setLens(undefined)
   }, [tool, r.space])
+  useEffect(() => {
+    // A second finger can land on the opposite page of the spread.
+    function cancelPinch(e: TouchEvent) {
+      if (e.touches.length < 2 || !drag.current || !['erase', 'marker'].includes(tool)) return
+      drag.current = null
+      draft(undefined)
+      previewErase(undefined)
+    }
+    document.addEventListener('touchstart', cancelPinch, { passive: true })
+    return () => document.removeEventListener('touchstart', cancelPinch)
+  }, [tool])
   useLayoutEffect(() => {
     const c = canvas.current!,
       k = Math.min(z * devicePixelRatio, 3, Math.sqrt(6000000 / (s.w * s.h)))
@@ -286,7 +307,7 @@ export function Surface({
         paper(ctx, sheet, true)
         if (!textEdit) sheetText(ctx, sheet)
       }
-      for (const m of visible) paint(ctx, m)
+      for (const m of visible) if (!erased?.has(m.id)) paint(ctx, m)
     }
     if (visible.some((m) => m.image && !images.has(m.image)))
       prepare(visible).then(draw).catch(alertError)
@@ -294,7 +315,7 @@ export function Surface({
     return () => {
       on = false
     }
-  }, [z, s.w, s.h, r.marks, tmp, textEdit, sheet?.paper, sheet?.text, sheet?.size])
+  }, [z, s.w, s.h, r.marks, tmp, erased, textEdit, sheet?.paper, sheet?.text, sheet?.size])
   function point(e: { clientX: number; clientY: number; pressure?: number }): Point {
     const b = ref.current!.getBoundingClientRect(),
       a = g.toDoc((e.clientX - b.left) / z, (e.clientY - b.top) / z)
@@ -313,16 +334,42 @@ export function Surface({
       image: st.src,
     })
   }
+  function eraseTo(d: Drag, a: Point) {
+    // Sample between pointer events. Keep the original hit stack for the entire gesture.
+    const from = d.points[0],
+      dx = a.x - from.x,
+      dy = a.y - from.y
+    const steps = Math.max(1, Math.ceil((Math.hypot(dx, dy) * z) / 3))
+    const ids = d.erased!,
+      before = ids.size
+    for (let i = 1; i <= steps; i++) {
+      const target = hitTarget(
+        marks,
+        { x: from.x + (dx * i) / steps, y: from.y + (dy * i) / steps },
+        3 / z,
+        true,
+      )
+      if (!target || ids.has(target.id)) continue
+      ids.add(target.id)
+      if (target.markerGroup)
+        for (const m of marks)
+          if (m.tool === 'marker' && m.markerGroup === target.markerGroup) ids.add(m.id)
+    }
+    d.points[0] = a
+    if (ids.size !== before) previewErase(new Set(ids))
+  }
   function start(e: ReactPointer<HTMLDivElement>) {
     if (e.button !== 0 || grid || textEdit || (e.target as Element).closest('button,textarea')) return
     const a = point(e),
       touch = e.pointerType === 'touch'
-    if (!e.isPrimary) {
-      if (touch && drag.current?.pan) drag.current = null
-      return
+    if (!e.isPrimary) return
+    if (!sheet && page !== v.page) r.update({ page })
+    if (r.card?.tool === 'comment' && !r.card.sheet) {
+      r.edit('')
+      r.select('')
     }
     const corner = (e.target as HTMLElement).dataset.corner
-    const m = corner ? chosen : [...marks].reverse().find((m) => hits(a, m, 4 / z))
+    const m = corner ? chosen : hitTarget(marks, a, 4 / z)
     const hand = r.space || tool === 'hand'
     const selectable =
       tool === 'select' || (read && m && ['comment', 'text', 'free', 'sticker'].includes(m.tool))
@@ -338,7 +385,19 @@ export function Surface({
       (touch && !m && tool === 'select') ||
       (touch &&
         !selectable &&
-        !['sticker', 'comment', 'text', 'free', 'area', 'table', 'zoom', 'ocr', 'lens'].includes(tool))
+        ![
+          'sticker',
+          'comment',
+          'text',
+          'free',
+          'area',
+          'table',
+          'zoom',
+          'ocr',
+          'lens',
+          'erase',
+          'marker',
+        ].includes(tool))
     ) {
       if (hand && touch) return
       if (tool === 'select') r.select('')
@@ -364,7 +423,9 @@ export function Surface({
         ...r.blank(
           tool,
           page,
-          { x: Math.min(a.x, s.w - w), y: Math.min(a.y, s.h - h), w, h },
+          tool === 'comment' && !sheet
+            ? { x: a.x, y: a.y, w, h }
+            : { x: Math.min(a.x, s.w - w), y: Math.min(a.y, s.h - h), w, h },
           sheet?.id,
         ),
         text: '',
@@ -376,7 +437,8 @@ export function Surface({
       draft(markPath(points, r.blank(tool, page, { x: 0, y: 0, w: 1, h: 1 }, sheet?.id)))
       return
     } else if (tool === 'erase') {
-      if (m?.tool === 'pen') void r.remove(m)
+      d.erased = new Set()
+      eraseTo(d, a)
     }
     drag.current = d
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -407,11 +469,7 @@ export function Surface({
           y: clamp(m.y + a.y - b.y, 0, Math.max(0, s.h - m.h)),
         }
     } else if (tool === 'erase') {
-      for (const n of marks)
-        if (n.tool === 'pen' && hits(a, n, 7 / z) && !d.points.some((q) => q.x === n.x && q.y === n.y)) {
-          d.points.push({ x: n.x, y: n.y })
-          void r.remove(n)
-        }
+      eraseTo(d, a)
       return
     } else if (tool === 'lens') {
       const src = ref.current?.querySelector<HTMLCanvasElement>('.under')
@@ -460,6 +518,15 @@ export function Surface({
     setArea(undefined)
     setLens(undefined)
     if (d.pan) return
+    if (d.erased) {
+      eraseTo(d, point(e))
+      try {
+        await r.erase(marks.filter((m) => d.erased!.has(m.id)))
+      } finally {
+        previewErase(undefined)
+      }
+      return
+    }
     if (d.initial) {
       if (d.draft) await r.commit([d.draft])
       return
@@ -490,12 +557,7 @@ export function Surface({
     if (['underline', 'wave', 'strike', 'marker'].includes(tool)) {
       const overlap = words?.filter((w) => inside(w, { ...box, y: box.y - 6, h: box.h + 12 }))
       if (overlap?.length) {
-        await r.commit(
-          byLine(overlap).map((line) => ({
-            ...r.blank(tool, page, bounds(line), sheet?.id),
-            quote: extract(line),
-          })),
-        )
+        await r.markWords(tool, page, overlap, sheet?.id)
         if (!r.repeat) r.choose('read')
         return
       }
@@ -555,9 +617,13 @@ export function Surface({
       }}
       onPointerDown={start}
       onPointerMove={move}
-      onPointerUp={(e) => void finish(e).catch(alertError)}
+      onPointerUp={(e) => {
+        if (read && !sheet) selection()
+        void finish(e).catch(alertError)
+      }}
       onPointerCancel={() => {
         drag.current = null
+        previewErase(undefined)
         draft(undefined)
         setArea(undefined)
         setLens(undefined)
@@ -577,7 +643,19 @@ export function Surface({
           r.dialog('styles')
         }
       }}
-      onClick={() => {
+      onClick={(e) => {
+        if (
+          read &&
+          !grid &&
+          !(e.target as Element).closest('button,textarea') &&
+          !window.getSelection()?.toString()
+        ) {
+          const m = hitTarget(marks, point(e), 1 / z)
+          if (m?.tool === 'marker') {
+            r.setText(null)
+            r.select(m.id)
+          }
+        }
         if (grid) {
           r.setLayout('single')
           r.go(page)
@@ -588,7 +666,14 @@ export function Surface({
         className="layer"
         style={{ width: s.w, height: s.h, transform: 'scale(' + z + ') ' + transform }}
       >
-        {p && <PdfCanvas p={p} z={z * devicePixelRatio} config={config} filter={filters[v.filter]} />}
+        {p && (
+          <PdfCanvas
+            p={p}
+            z={z * Math.max(devicePixelRatio, 1.35)}
+            config={config}
+            filter={scanFilter(v)}
+          />
+        )}
         <canvas className="overlay" ref={canvas} />
         {!grid &&
           !sheet &&

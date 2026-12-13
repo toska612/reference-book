@@ -6,10 +6,11 @@ const root = resolve('dist')
 const apk = resolve('android/app/build/outputs/apk/debug/app-debug.apk')
 const expose = process.argv.includes('--apk')
 if (expose && !existsSync(apk)) throw Error('Zuerst npm run android ausführen.')
-const html = readFileSync(resolve(root, 'index.html'), 'utf8').replace(
-  '</head>',
-  (expose ? '<meta name="android-test-build" content="/Buch-App.apk">' : '') + '</head>',
-)
+const html = () =>
+  readFileSync(resolve(root, 'index.html'), 'utf8').replace(
+    '</head>',
+    (expose ? '<meta name="android-test-build" content="/Buch-App.apk">' : '') + '</head>',
+  )
 const mime = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
@@ -43,7 +44,7 @@ createServer((req, res) => {
   res.setHeader('Cache-Control', 'private, no-store')
   if (path === '/' || path === '/index.html') {
     res.setHeader('Content-Type', mime['.html'])
-    res.end(html)
+    res.end(html())
     return
   }
   const info = (install || file.startsWith(root + sep)) && statSync(file, { throwIfNoEntry: false })

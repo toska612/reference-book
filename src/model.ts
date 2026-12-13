@@ -65,6 +65,7 @@ export type Mark = Box &
     points?: Point[]
     text?: string
     quote?: string
+    markerGroup?: string
     author?: string
   }
 export type Sheet = {
@@ -130,6 +131,8 @@ export type View = {
   continuous: boolean
   crop: 'off' | 'auto' | 'manual'
   edges: number[]
+  brightness: number
+  contrast: number
   filter: string
   light: string
   dark: string
@@ -163,6 +166,8 @@ export const fresh = (width: number, tablet: boolean, outline = false): View => 
   continuous: true,
   crop: 'off',
   edges: [5, 5, 5, 5],
+  brightness: 100,
+  contrast: 100,
   filter: 'Original',
   light: '#fff9f6',
   dark: '#49323d',
@@ -186,6 +191,14 @@ export const fresh = (width: number, tablet: boolean, outline = false): View => 
   drawing: false,
 })
 export const colors = ['#fa87ae', '#b199e9', '#79c8a9', '#ffab79', '#49323d', '#9e4768']
+export const markerColors = [
+  ['Rosa', colors[0]],
+  ['Lavendel', colors[1]],
+  ['Salbei/Mint', colors[2]],
+  ['Pfirsich', colors[3]],
+  ['Buttergelb', '#f7d855'],
+  ['Hellblau', '#79bff2'],
+] as const
 export const styleFor = (tool: Tool): Style => ({
   color: tool === 'marker' ? colors[0] : tool === 'underline' ? colors[5] : colors[4],
   fill: tool === 'comment' ? '#fce5eb' : 'transparent',
@@ -236,6 +249,19 @@ export const rect = (a: Point, b: Point): Box => ({
   w: Math.abs(a.x - b.x),
   h: Math.abs(a.y - b.y),
 })
+export const commentGutter = 48
+export function commentGroups(list: Item<Mark>[], g: ReturnType<typeof geometry>, z: number) {
+  const anchors = list
+    .map((mark) => ({ mark, top: clamp(g.fromDoc(mark).y * z - 22, 0, g.h * z - 44) }))
+    .sort((a, b) => a.top - b.top || a.mark.x - b.mark.x || a.mark.id.localeCompare(b.mark.id))
+  const groups: { top: number; marks: Item<Mark>[] }[] = []
+  for (const { mark, top } of anchors) {
+    const last = groups.at(-1)
+    if (last && top - last.top < 44) last.marks.push(mark)
+    else groups.push({ top, marks: [mark] })
+  }
+  return groups
+}
 export function resize(start: Box, p: Point, corner: string, lock: boolean): Box {
   const left = corner.includes('l'),
     top = corner.includes('t'),

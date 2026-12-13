@@ -24,8 +24,16 @@ protocol.registerSchemesAsPrivileged([
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
   },
 ])
-app.setName('Buch-App')
+// The existing profile holds IndexedDB, localStorage and drive-session.bin.
+const { displayName, productName } = require('../package.json')
+const profile =
+  app.commandLine.getSwitchValue('user-data-dir') || path.join(app.getPath('appData'), productName)
+require('node:fs').mkdirSync(profile, { recursive: true })
+app.setPath('userData', profile)
+app.setPath('sessionData', profile)
+app.setName(displayName)
 app.whenReady().then(() => {
+  app.setAboutPanelOptions({ applicationName: displayName, applicationVersion: app.getVersion() })
   const root = path.join(app.getAppPath(), 'dist')
   protocol.handle('buch', (request) => {
     const url = new URL(request.url),
@@ -54,6 +62,7 @@ app.whenReady().then(() => {
   )
   function create() {
     const w = new BrowserWindow({
+      title: displayName,
       width: 1340,
       height: 875,
       minWidth: 650,

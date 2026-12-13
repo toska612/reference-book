@@ -45,6 +45,8 @@ type Change = { id: string; old: Value | null; next: Value | null }
 type Location = { page: number; y: number; collection: string }
 export type ModalName =
   | 'view'
+  | 'scan'
+  | 'bookmark'
   | 'more'
   | 'styles'
   | 'toc'
@@ -109,6 +111,8 @@ export function useReader(props: ReaderProps) {
     collection = collections.find((c) => c.id === v.collection)
   const pages = useMemo(() => collection?.pages || pagesOf(book.count), [collection?.pages, book.count])
   const bookmarks = items<Bookmark>(live, 'bookmark').sort((a, b) => a.page - b.page || a.y - b.y)
+  const pageBookmarks = bookmarks.filter((b) => b.page === v.page)
+  const [bookmarkIds, setBookmarkIds] = useState<string[]>([])
   const stickers = [
     ...builtin.filter((s) => !live.some((x) => x.key === s.id)),
     ...items<Sticker>(live, 'sticker'),
@@ -126,6 +130,19 @@ export function useReader(props: ReaderProps) {
   const [selected, select] = useState('')
   const object = marks.find((m) => m.id === selected)
   const [editing, edit] = useState('')
+  const [commentIds, stackComments] = useState<string[]>([])
+  const card = marks.find((m) => m.id === editing)
+  function showComment(m: Item<Mark>, ids = [m.id]) {
+    choose(tool === 'read' ? 'read' : 'select')
+    select(m.id)
+    edit(m.id)
+    stackComments(ids)
+    update({
+      page: m.page,
+      sheet: '',
+      ...(innerWidth <= 920 || (tablet && innerWidth <= 1100) ? { side: false } : {}),
+    })
+  }
   const [sticker, pick] = useState(stickers[0])
   const [styles, storeStyles] = usePref<Partial<Record<Tool, Style>>>('styles', {})
   const [repeat, setRepeat] = usePref('repeat', true),
@@ -163,11 +180,13 @@ export function useReader(props: ReaderProps) {
   const copy = useRef<Mark>(null)
   const view = useRef(v)
   view.current = v
+  const markerStyle = styles.marker || styleFor('marker')
   const style = styles[tool] || styleFor(tool)
   const changeStyle = (delta: Partial<Style>, which = tool) =>
     storeStyles((prev) => ({ ...prev, [which]: { ...styleFor(which), ...prev[which], ...delta } }))
   const choose = (t: Tool) => {
     setTool(t)
+    edit('')
     select('')
     setText(null)
     setClip(null)
@@ -272,10 +291,29 @@ export function useReader(props: ReaderProps) {
   function write(obj: Item, base?: Clock) {
     return save(['sticker', 'preset'].includes(obj.kind) ? '*' : id, obj.id, valueOf(obj), false, base)
   }
+  function members(m: Item<Mark>) {
+    return m.tool === 'marker' && m.markerGroup
+      ? marks.filter(
+          (other) =>
+            other.tool === 'marker' &&
+            other.markerGroup === m.markerGroup &&
+            other.page === m.page &&
+            other.sheet === m.sheet,
+        )
+      : [m]
+  }
+  function changeMarker(delta: Partial<Style>, selected?: Item<Mark>) {
+    changeStyle(delta, 'marker')
+    if (selected?.tool === 'marker') return commit(members(selected).map((m) => ({ ...m, ...delta })))
+  }
+  function erase(targets: Item<Mark>[]) {
+    // Surface has already resolved grouped lines against this page's paint stack.
+    if (targets.length) return commit(targets, true)
+  }
   function remove(obj: Item) {
     select('')
     edit('')
-    return commit([obj], true)
+    return commit(obj.kind === 'mark' ? members(obj) : [obj], true)
   }
   function blank(tool: Tool, page: number, box: Box, sheet?: string): Item<Mark> {
     return {
@@ -292,6 +330,7 @@ export function useReader(props: ReaderProps) {
   }
   async function place(m: Item<Mark>) {
     await commit([m])
+    if (m.tool === 'comment' && !m.sheet) return showComment(m)
     if (['text', 'comment', 'free', 'sticker'].includes(m.tool)) {
       choose('select')
       select(m.id)
@@ -332,16 +371,20 @@ export function useReader(props: ReaderProps) {
     setEditingSheet(!!s)
     choose('read')
   }
+  function confirmBookmark(list: Item<Bookmark>[]) {
+    setBookmarkIds(list.map((b) => b.id))
+    dialog('bookmark')
+  }
   function bookmark(toggle = false) {
-    const exists = bookmarks.find((b) => b.page === v.page && Math.abs(b.y - v.y) < 5)
-    if (toggle && exists) return remove(exists)
+    if (toggle && pageBookmarks.length) return confirmBookmark(pageBookmarks)
+    const selection = !toggle || selectedText?.page === v.page ? selectedText : null
     return write({
       id: uid(),
       kind: 'bookmark',
-      page: selectedText?.page || v.page,
-      y: selectedText?.words[0]?.y ?? v.y,
+      page: selection?.page || v.page,
+      y: selection?.words[0]?.y ?? v.y,
       name:
-        selectedText?.text.slice(0, 60) ||
+        selection?.text.slice(0, 60) ||
         [chapter?.name, 'S. ' + printed(v.page)].filter(Boolean).join(' · '),
       color: '#9e4768',
     })
@@ -374,6 +417,7 @@ export function useReader(props: ReaderProps) {
     if (m)
       void place({
         ...m,
+        markerGroup: undefined,
         id: uid(),
         x: m.x + 12,
         y: m.y + 12,
@@ -383,8 +427,21 @@ export function useReader(props: ReaderProps) {
   }
   function picked(page: number, words: Word[], text = extract(words)) {
     if (!text) return
+    if (page !== v.page) update({ page })
+    select('')
     setText({ page, words, text })
     setClip(null)
+  }
+  function markWords(t: Tool, page: number, words: Word[], sheet?: string) {
+    const lines = byLine(words)
+    const markerGroup = t === 'marker' && lines.length > 1 ? uid() : undefined
+    return commit(
+      lines.map((line) => ({
+        ...blank(t, page, bounds(line), sheet),
+        quote: extract(line),
+        markerGroup,
+      })),
+    )
   }
   async function markup(t: Tool) {
     if (!selectedText) return
@@ -395,10 +452,7 @@ export function useReader(props: ReaderProps) {
         ...blank(t, page, { x: p.x, y: p.y, w: 24, h: 24 }),
         text: selectedText.text + '\n',
       })
-    } else if (words.length)
-      await commit(
-        byLine(words).map((line) => ({ ...blank(t, page, bounds(line)), quote: extract(line) })),
-      )
+    } else if (words.length) await markWords(t, page, words)
     setText(null)
     window.getSelection()?.removeAllRanges()
   }
@@ -500,6 +554,9 @@ export function useReader(props: ReaderProps) {
     sheets,
     sheet,
     bookmarks,
+    pageBookmarks,
+    bookmarkIds,
+    confirmBookmark,
     collections,
     collection,
     pages,
@@ -520,10 +577,17 @@ export function useReader(props: ReaderProps) {
     object,
     editing,
     edit,
+    card,
+    commentIds,
+    showComment,
     sticker,
     pick,
     style,
     changeStyle,
+    markerStyle,
+    changeMarker,
+    erase,
+    markWords,
     repeat,
     setRepeat,
     distort,

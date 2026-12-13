@@ -34,7 +34,7 @@ import {
   SquareDashedMousePointer,
 } from 'lucide-react'
 import { type Workspace } from './workspace'
-import { tools, colors, uid, type Tool, type Style, type Item, type Mark } from './model'
+import { tools, colors, markerColors, uid, type Tool, type Style, type Item, type Mark } from './model'
 import { Btn, Bow, Modal, Rename, Check as Toggle, Field, Slider, alertError } from './ui'
 import { readAloud, output, png } from './native'
 import { db, pageKey, save } from './db'
@@ -67,8 +67,84 @@ const others: Tool[] = [
   'lens',
   'ocr',
 ]
+function MarkerPalette({ r, mark }: { r: Workspace; mark?: Item<Mark> }) {
+  const { color, alpha } = mark || r.markerStyle
+  const pointer = useRef(-1)
+  const [preview, setPreview] = useState<number>()
+  const opacity = preview ?? Math.round(alpha * 100)
+  function change(delta: Partial<Style>) {
+    r.changeMarker(delta, mark)?.catch(alertError)
+  }
+  const custom = !markerColors.some(([, c]) => c === color)
+  return (
+    <div className="markerPalette" role="group" aria-label="Markerfarbe">
+      {markerColors.map(([name, c]) => (
+        <button
+          key={c}
+          className={'swatch ' + (color === c ? 'chosen' : '')}
+          aria-label={name}
+          title={name}
+          aria-pressed={color === c}
+          onClick={() => change({ color: c })}
+        >
+          <span style={{ background: c }}>{color === c && <Check size={16} strokeWidth={2.6} />}</span>
+        </button>
+      ))}
+      <label
+        className={'customInk ' + (custom ? 'chosen' : '')}
+        style={{ color }}
+        title="Eigene Markerfarbe"
+      >
+        <input
+          type="color"
+          aria-label="Eigene Markerfarbe"
+          value={color}
+          onChange={(e) => change({ color: e.target.value })}
+        />
+        <Plus size={15} />
+      </label>
+      <label className="opacity" title="Deckkraft">
+        <input
+          type="range"
+          min={5}
+          max={Math.max(60, Math.round(alpha * 100))}
+          step={5}
+          value={opacity}
+          aria-label="Deckkraft"
+          onChange={(e) => {
+            const next = +e.target.value
+            if (e.target.hasPointerCapture?.(pointer.current)) setPreview(next)
+            else change({ alpha: next / 100 })
+          }}
+          onPointerDown={(e) => {
+            pointer.current = e.pointerId
+            e.currentTarget.setPointerCapture(e.pointerId)
+          }}
+          onLostPointerCapture={(e) => {
+            if (preview !== undefined) {
+              change({ alpha: +e.currentTarget.value / 100 })
+              setPreview(undefined)
+            }
+          }}
+        />
+        <output>{opacity} %</output>
+      </label>
+    </div>
+  )
+}
 export function Toolbar({ r }: { r: Workspace }) {
   const m = r.object
+  const configurable = ![
+    'hand',
+    'select',
+    'read',
+    'erase',
+    'lens',
+    'zoom',
+    'area',
+    'table',
+    'ocr',
+  ].includes(m?.tool || r.tool)
   return (
     <div className="toolbar strip">
       {(Object.keys(basics) as (keyof typeof basics)[]).map((k) => (
@@ -99,19 +175,27 @@ export function Toolbar({ r }: { r: Workspace }) {
         {others.includes(r.tool) ? tools[r.tool] : null}
       </Btn>
       <b className="split" />
-      {colors.map((c) => (
-        <button
-          key={c}
-          className={'swatch ' + ((m || r.style).color === c ? 'chosen' : '')}
-          aria-label={'Farbe ' + c}
-          onClick={() => (m ? void r.commit([{ ...m, color: c }]) : r.changeStyle({ color: c }))}
-        >
-          <span style={{ background: c }} />
-        </button>
-      ))}
-      <Btn label="Werkzeug einstellen" icon={SlidersHorizontal} onClick={() => r.dialog('styles')}>
-        {(m || r.style).width} pt
-      </Btn>
+      {configurable && (
+        <>
+          {m?.tool === 'marker' || r.tool === 'marker' ? (
+            <MarkerPalette r={r} mark={m} />
+          ) : (
+            colors.map((c) => (
+              <button
+                key={c}
+                className={'swatch ' + ((m || r.style).color === c ? 'chosen' : '')}
+                aria-label={'Farbe ' + c}
+                onClick={() => (m ? void r.commit([{ ...m, color: c }]) : r.changeStyle({ color: c }))}
+              >
+                <span style={{ background: c }} />
+              </button>
+            ))
+          )}
+          <Btn label="Werkzeug einstellen" icon={SlidersHorizontal} onClick={() => r.dialog('styles')}>
+            {(m || r.style).width} pt
+          </Btn>
+        </>
+      )}
       <Btn label="Rückgängig" icon={Undo2} kbd="⌘Z" onClick={() => r.revert()} />
       <Btn label="Wiederholen" icon={Redo2} kbd="⇧⌘Z" onClick={() => r.revert(false)} />
       {r.presets
@@ -216,7 +300,7 @@ export function Styles({ r }: { r: Workspace }) {
         <Slider
           label="Deckkraft"
           min={0.05}
-          max={1}
+          max={tool === 'marker' ? Math.max(0.6, s.alpha) : 1}
           step={0.05}
           value={s.alpha}
           set={(alpha) => change({ alpha })}
@@ -248,8 +332,11 @@ export function Styles({ r }: { r: Workspace }) {
           icon={Check}
           className="primary"
           onClick={() => {
-            if (m) void r.commit([{ ...m, ...s }])
-            r.changeStyle(s, tool)
+            if (tool === 'marker') r.changeMarker(s, m)?.catch(alertError)
+            else {
+              if (m) void r.commit([{ ...m, ...s }])
+              r.changeStyle(s, tool)
+            }
             r.dialog('')
           }}
         >
@@ -312,7 +399,17 @@ export function Styles({ r }: { r: Workspace }) {
     </Modal>
   )
 }
-function Card({ r, m }: { r: Workspace; m: Item<Mark> }) {
+export function CommentPane({ r }: { r: Workspace }) {
+  const m = r.card
+  if (!m || m.tool !== 'comment' || m.sheet) return null
+  return (
+    <aside className="commentPane" aria-label="Randkommentar">
+      <Card key={m.id} r={r} m={m} margin />
+    </aside>
+  )
+}
+function Card({ r, m, margin }: { r: Workspace; m: Item<Mark>; margin?: boolean }) {
+  const group = margin ? r.commentIds.flatMap((id) => r.marks.find((n) => n.id === id) ?? []) : []
   const [value, set] = useState(m.text || ''),
     current = useRef(m),
     dirty = useRef(false)
@@ -335,21 +432,30 @@ function Card({ r, m }: { r: Workspace; m: Item<Mark> }) {
   }, [value])
   useEffect(() => {
     window.addEventListener('flush', flush)
+    window.addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', flush)
     return () => {
       flush()
       window.removeEventListener('flush', flush)
+      window.removeEventListener('pagehide', flush)
       document.removeEventListener('visibilitychange', flush)
     }
   }, [])
   return (
     <div
-      className="card floating"
-      style={{
-        background: m.fill === 'transparent' ? 'var(--soft)' : m.fill,
-        borderColor: m.color,
-        color: m.color,
-      }}
+      className={margin ? 'card sideCard' : 'card floating'}
+      style={
+        margin
+          ? {
+              backgroundColor: m.fill === 'transparent' ? undefined : m.fill,
+              backgroundImage: m.fill === '#fce5eb' ? undefined : 'none',
+            }
+          : {
+              background: m.fill === 'transparent' ? 'var(--soft)' : m.fill,
+              borderColor: m.color,
+              color: m.color,
+            }
+      }
     >
       <div className="row">
         <Bow />
@@ -368,6 +474,23 @@ function Card({ r, m }: { r: Workspace; m: Item<Mark> }) {
           }}
         />
       </div>
+      {group.length > 1 && (
+        <div className="commentTabs strip" aria-label="Kommentare an dieser Stelle">
+          {group.map((n, i) => (
+            <Btn
+              key={n.id}
+              active={m.id === n.id}
+              label={'Kommentar ' + (i + 1) + ' von ' + group.length}
+              onClick={() => {
+                flush()
+                r.showComment(n, r.commentIds)
+              }}
+            >
+              {i + 1}
+            </Btn>
+          ))}
+        </div>
+      )}
       <textarea
         autoFocus
         value={value}
@@ -375,25 +498,50 @@ function Card({ r, m }: { r: Workspace; m: Item<Mark> }) {
         placeholder="Deine Gedanken …"
         onChange={(e) => {
           dirty.current = true
+          current.current.text = e.target.value
           set(e.target.value)
         }}
         onBlur={flush}
-        style={{ fontSize: m.size, fontFamily: m.font, textAlign: m.align, color: m.color }}
+        style={{
+          fontSize: m.size,
+          fontFamily: m.font,
+          textAlign: m.align,
+          color: margin && m.color === colors[4] ? 'var(--ink)' : m.color,
+        }}
       />
-      <small>Wird automatisch lokal gespeichert</small>
+      <div className="row">
+        <small>Wird automatisch lokal gespeichert</small>
+        <i />
+        <Btn
+          icon={Trash2}
+          label={tools[m.tool] + ' löschen'}
+          onClick={() => {
+            dirty.current = false
+            void r.remove(current.current).catch(alertError)
+          }}
+        >
+          Löschen
+        </Btn>
+      </div>
     </div>
   )
 }
 export function Context({ r }: { r: Workspace }) {
   const m = r.object,
-    card = r.marks.find((n) => n.id === r.editing),
+    card = r.card,
     sel = r.selectedText,
     c = r.clip
   const [more, set] = useState(false)
+  if (card?.tool === 'comment' && !card.sheet) return null
   if (card) return <Card r={r} m={card} key={card.id} />
   if (sel)
     return (
       <div className="context floating wrap row">
+        {sel.words.length > 0 && (
+          <div className="selectionInk">
+            <MarkerPalette r={r} />
+          </div>
+        )}
         <Btn
           label="Kopieren"
           icon={Copy}
@@ -405,7 +553,7 @@ export function Context({ r }: { r: Workspace }) {
           Kopieren
         </Btn>
         {sel.words.length > 0 && (
-          <Btn icon={Highlighter} onClick={() => r.markup('marker')}>
+          <Btn className="primary" icon={Highlighter} onClick={() => r.markup('marker')}>
             Markieren
           </Btn>
         )}
@@ -469,6 +617,7 @@ export function Context({ r }: { r: Workspace }) {
   return (
     <div className="context floating row wrap">
       <strong>{tools[m.tool]}</strong>
+      {m.tool === 'marker' && !r.v.drawing && <MarkerPalette r={r} mark={m} />}
       {['text', 'free', 'comment'].includes(m.tool) && (
         <Btn icon={Type} label="Text bearbeiten" onClick={() => r.edit(m.id)} />
       )}
@@ -482,7 +631,9 @@ export function Context({ r }: { r: Workspace }) {
       <Btn icon={SlidersHorizontal} label="Objekt einstellen" onClick={() => r.dialog('styles')} />
       <Btn icon={Copy} label="Kopieren" onClick={r.copyObject} />
       <Btn icon={Clipboard} label="Einfügen" onClick={r.pasteObject} />
-      <Btn icon={Trash2} label="Löschen" onClick={() => r.remove(m)} />
+      <Btn icon={Trash2} label="Löschen" onClick={() => r.remove(m)}>
+        Löschen
+      </Btn>
       <Btn icon={X} label="Auswahl aufheben" onClick={() => r.select('')} />
     </div>
   )

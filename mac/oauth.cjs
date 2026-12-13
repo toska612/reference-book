@@ -34,7 +34,9 @@ async function authorize(client_id) {
       const code = url.searchParams.get('code')
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
       res.end(
-        code ? 'Zurück zur Buch-App. Dieses Fenster kann geschlossen werden.' : 'Anmeldung abgebrochen.',
+        code
+          ? 'Die Anmeldung ist abgeschlossen. Dieses Fenster kann geschlossen werden.'
+          : 'Anmeldung abgebrochen.',
       )
       finish()
       if (code) resolve({ code, code_verifier, redirect_uri, grant_type: 'authorization_code' })

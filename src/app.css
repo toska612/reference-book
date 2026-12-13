@@ -550,6 +550,7 @@ main {
   flex: 1;
 }
 .readingArea {
+  min-width: 0;
   display: flex;
   min-height: 0;
   position: relative;
@@ -1395,4 +1396,419 @@ pre {
   text-decoration: underline;
   text-underline-offset: 4px;
   padding-block: 12px;
+}
+
+/* Schriftzug und Schriften sind Teil des Offline-Pakets. */
+.wordmark {
+  display: inline-block;
+  color: #181217;
+  white-space: pre;
+  font:
+    700 1em/1.26 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+.dark .wordmark {
+  color: var(--ink);
+}
+.wordmark em {
+  font:
+    italic 700 1em/1.2 Lora,
+    Georgia,
+    serif;
+  letter-spacing: -0.05em;
+}
+.wordmark .georgian {
+  font-family: 'Noto Sans Georgian', Sylfaen, sans-serif;
+  font-size: 0.94em;
+  display: inline-block;
+  position: relative;
+  width: 0.85em;
+  -webkit-text-fill-color: transparent;
+}
+.wordmark .georgian svg {
+  position: absolute;
+  width: 100%;
+  left: 0;
+  bottom: 0.26em;
+}
+.wordmark .star {
+  font-family: 'Noto Sans Symbols 2', 'Segoe UI Symbol', sans-serif;
+  font-size: 0.68em;
+  vertical-align: 0.12em;
+  margin-left: 0.16em;
+}
+.wordmark b {
+  font-size: 0.76em;
+  vertical-align: -0.08em;
+}
+.wordmark sup {
+  font-size: 1.08em;
+  vertical-align: 0.04em;
+  line-height: 0;
+}
+.rail .brand {
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+.brand h2 {
+  font-size: clamp(20px, 1.9vw, 28px);
+}
+.about .wordmark {
+  font-size: 32px;
+  margin: 12px 0;
+}
+.about p {
+  margin-bottom: 4px;
+}
+.bookIdentity {
+  display: flex;
+  align-items: center;
+}
+.readerBrand {
+  font-size: 19px;
+  margin-inline: 5px 10px;
+  padding-right: 15px;
+  border-right: 1px solid var(--line);
+}
+.compactBrand {
+  display: none;
+}
+
+/* Farben */
+.markerPalette,
+.opacity,
+.selectionInk,
+.customInk,
+.swatch span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.markerPalette {
+  padding-inline: 3px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.markerPalette .swatch,
+.customInk {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.markerPalette .swatch {
+  background: none;
+}
+.markerPalette .swatch span {
+  color: #352530;
+  width: 25px;
+  height: 25px;
+}
+.customInk {
+  position: relative;
+  cursor: pointer;
+}
+.customInk:before {
+  content: '';
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: conic-gradient(#fa87ae, #ffab79, #f7d855, #79c8a9, #79bff2, #b199e9, #fa87ae);
+}
+.customInk svg {
+  position: absolute;
+  background: var(--paper);
+  border-radius: 50%;
+  padding: 1px;
+  color: var(--ink);
+  pointer-events: none;
+}
+.customInk input[type='color'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.customInk.chosen:before {
+  background: currentColor;
+}
+.customInk:focus-within:before,
+.customInk.chosen:before {
+  outline: 2px solid var(--rose);
+  outline-offset: 3px;
+}
+.opacity {
+  gap: 8px;
+  margin-inline: 8px;
+}
+.opacity input {
+  width: 82px;
+}
+.opacity output {
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 42px;
+}
+.selectionInk {
+  flex: 0 0 100%;
+  padding: 4px 0 8px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.toolbar:has(.markerPalette) {
+  flex-wrap: wrap;
+}
+.toolbar:has(.markerPalette) .markerPalette {
+  max-width: 100%;
+}
+.context:has(.selectionInk) {
+  width: min(800px, 94vw);
+}
+.bookmarkToggle.active svg {
+  fill: currentColor;
+}
+.bookmarkChoices {
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  max-height: 42dvh;
+  overflow: auto;
+}
+.bookmarkChoices label {
+  padding: 8px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.bookmarkChoices label:has(:checked) {
+  background: var(--soft);
+  border-radius: 10px;
+}
+.bookmarkChoices small {
+  display: block;
+}
+.scanModes button {
+  flex: 1;
+}
+.scanHint {
+  background: var(--soft);
+  padding: 12px 15px;
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Ein eigener Rand außerhalb der transformierten, beschnittenen PDF-Ebene. */
+.desk {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.bookPage {
+  position: relative;
+  flex: none;
+}
+.marginComment {
+  position: absolute;
+  padding: 0;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  color: var(--rose);
+  touch-action: manipulation;
+  border-radius: 50%;
+}
+.marginComment.left {
+  left: -47px;
+}
+.marginComment.right {
+  right: -47px;
+}
+.marginComment span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  box-shadow: 0 2px 6px #55253a1a;
+}
+.marginComment[aria-expanded='true'] span,
+.marginComment:hover span {
+  background: var(--blush);
+  border-color: var(--rose);
+}
+.marginComment b {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  font:
+    600 11px/17px Inter,
+    sans-serif;
+  background: #9e4768;
+  color: white;
+  min-width: 17px;
+  border-radius: 10px;
+}
+.commentPane {
+  flex: none;
+  width: clamp(320px, 25vw, 390px);
+  padding: 18px 14px;
+  background: var(--soft);
+  border-left: 1px solid var(--line);
+  overflow: auto;
+}
+.card.sideCard {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  border-radius: 19px;
+  background: linear-gradient(180deg, var(--blush), var(--paper) 88px);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  padding: 12px;
+}
+.sideCard .row {
+  gap: 4px;
+}
+.sideCard .row:first-child > i {
+  display: none;
+}
+.sideCard button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.scanForm {
+  gap: 6px;
+}
+.libraryEntry .entry {
+  flex: 1;
+  min-width: 0;
+}
+.sideCard h3 {
+  font-size: 16px;
+  flex: 1;
+}
+.sideCard .row:first-child {
+  border-bottom: 1px dashed var(--line);
+  padding-bottom: 8px;
+}
+.sideCard textarea {
+  margin-bottom: 4px;
+  line-height: 1.55;
+  padding: 14px;
+  border-color: var(--line);
+  background: var(--white);
+  height: clamp(180px, 30dvh, 480px);
+  resize: vertical;
+}
+.sideCard button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.sideCard .row:last-child button {
+  color: var(--rose);
+}
+.sideCard small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.commentTabs {
+  padding: 8px 0 0;
+}
+.noteText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1280px) {
+  .readerBrand {
+    font-size: 16px;
+    margin-inline: 2px;
+    padding-right: 8px;
+  }
+  .mainbar .docTitle {
+    max-width: 15vw;
+  }
+  .toolbar:has(.markerPalette) .markerPalette {
+    order: 10;
+  }
+}
+@media (max-width: 1120px) {
+  .bookIdentity {
+    flex-direction: column;
+    align-items: flex-start;
+    margin-inline: 6px;
+    max-width: 17vw;
+    overflow: hidden;
+  }
+  .readerBrand {
+    font-size: clamp(13px, 1.9vw, 16px);
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .mainbar .bookIdentity .docTitle {
+    padding: 0;
+    min-height: 24px;
+    max-width: 100%;
+    text-align: left;
+    font-size: 14px;
+  }
+}
+@media (max-width: 600px) {
+  .bookIdentity {
+    max-width: 102px;
+  }
+}
+@media (max-width: 1000px) {
+  .desk {
+    flex-direction: column;
+  }
+  .commentPane {
+    width: 100%;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 8px;
+    max-height: 49%;
+    box-shadow: 0 -4px 19px #4823350d;
+    z-index: 5;
+  }
+  .card.sideCard {
+    max-width: 640px;
+    margin: auto;
+    padding: 6px 12px;
+  }
+  .sideCard textarea {
+    min-height: 90px;
+    height: 14dvh;
+    margin-top: 8px;
+  }
+}
+@media (max-width: 920px) {
+  .compactBrand {
+    display: block;
+    font-size: 23px;
+    margin-bottom: 14px;
+  }
+}
+@media (max-width: 650px) {
+  .markerPalette {
+    flex-wrap: wrap;
+  }
+  .toolbar:has(.markerPalette) {
+    max-height: 26dvh;
+    overflow-y: auto;
+  }
+  .markerPalette .swatch,
+  .customInk {
+    width: 40px;
+  }
 }

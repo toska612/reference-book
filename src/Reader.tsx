@@ -22,6 +22,9 @@ import {
   FolderOpen,
   Save,
   ScanText,
+  Sun,
+  Moon,
+  Scan,
   Settings,
   Volume2,
   View,
@@ -46,11 +49,12 @@ import {
   Layers,
 } from 'lucide-react'
 import { type Workspace, type ReaderProps, useReader } from './workspace'
-import { Btn, Bow, Field, Slider, Check as Toggle, Modal, usePref, alertError } from './ui'
+import { Btn, Bow, Wordmark, Field, Slider, Check as Toggle, Modal, usePref, alertError } from './ui'
+import { BookmarkRemoval } from './BookmarkRemoval'
 import { Document, SheetPane } from './Document'
 import { filters } from './Surface'
 import { Sidebar, TocDialog, CollectionDialog, LabelDialog } from './Sidebar'
-import { Toolbar, Context, Styles, ToolsMenu } from './Tools'
+import { Toolbar, Context, Styles, ToolsMenu, CommentPane } from './Tools'
 import { type View as ViewData, type Layout, clamp } from './model'
 import { tablet, readAloud, output, png, speech, android, call } from './native'
 import { save, valueOf } from './db'
@@ -210,10 +214,14 @@ export function Reader(props: ReaderProps) {
               onClick={() => update({ side: !v.side })}
             />
             <Btn label="Bibliothek" icon={Library} onClick={r.home} />
-            <Bow size={32} />
-            <Btn className="docTitle" label="Geöffnete Bücher" onClick={r.tabs}>
-              {r.book.title}
-            </Btn>
+            <div className="bookIdentity">
+              <div className="readerBrand">
+                <Wordmark />
+              </div>
+              <Btn className="docTitle" label="Geöffnete Bücher" onClick={r.tabs}>
+                {r.book.title}
+              </Btn>
+            </div>
             <Btn label="Dokument schließen" className="desktop" icon={X} onClick={r.close} />
             <i />
             <Btn
@@ -249,9 +257,10 @@ export function Reader(props: ReaderProps) {
             <i />
             <Btn
               icon={Bookmark}
-              label="Lesezeichen hinzufügen"
-              active={r.bookmarks.some((b) => b.page === v.page)}
-              onClick={() => r.bookmark()}
+              label={r.pageBookmarks.length ? 'Lesezeichen entfernen' : 'Lesezeichen hinzufügen'}
+              className="bookmarkToggle"
+              active={!!r.pageBookmarks.length}
+              onClick={() => r.bookmark(true)}
             />
             <Btn icon={Search} label="Suchen" onClick={() => r.panel('search')} />
             <Btn
@@ -263,6 +272,9 @@ export function Reader(props: ReaderProps) {
                 update({ drawing: !v.drawing })
               }}
             />
+            <Btn icon={Scan} label="Scananzeige" onClick={() => dialog('scan')}>
+              <span>Scan</span>
+            </Btn>
             <Btn icon={View} label="Ansicht" onClick={() => dialog('view')} />
             <Btn icon={Printer} label="Drucken und Export" onClick={() => dialog('print')} />
             <Btn icon={MoreHorizontal} label="Menü" onClick={() => dialog('more')} />
@@ -293,10 +305,13 @@ export function Reader(props: ReaderProps) {
           )}
         </>
       )}
-      <div className="readingArea">
-        {v.side && !hidden && <Sidebar r={r} />}
-        <Document r={r} />
-        {r.sheet && !hidden && <SheetPane r={r} key={r.sheet.id} />}
+      <div className="desk">
+        <div className="readingArea">
+          {v.side && !hidden && <Sidebar r={r} />}
+          <Document r={r} />
+          {r.sheet && !hidden && <SheetPane r={r} key={r.sheet.id} />}
+        </div>
+        <CommentPane r={r} />
       </div>
       {v.controls && !hidden && <Footer r={r} />}
       {v.drawing && tablet && !hidden && <Toolbar r={r} />}
@@ -321,6 +336,25 @@ export function Reader(props: ReaderProps) {
       {modal === 'selection' && <ToolsMenu r={r} />}
       {modal === 'styles' && <Styles r={r} />}
       {modal === 'view' && <ViewDialog r={r} />}
+      {modal === 'scan' && (
+        <Modal title="Scananzeige" close={close}>
+          <div className="form scanForm">
+            <ScanControls r={r} />
+            <Btn className="primary" icon={Check} onClick={close}>
+              Fertig
+            </Btn>
+          </div>
+        </Modal>
+      )}
+      {modal === 'bookmark' && (
+        <BookmarkRemoval
+          bookmarks={r.bookmarks}
+          ids={r.bookmarkIds}
+          printed={r.printed}
+          close={close}
+          remove={r.remove}
+        />
+      )}
       {modal === 'toc' && <TocDialog r={r} />}
       {modal === 'labels' && <LabelDialog r={r} />}
       {modal === 'collection' && <CollectionDialog r={r} />}
@@ -543,6 +577,120 @@ function Footer({ r }: { r: Workspace }) {
     </footer>
   )
 }
+function ScanHint() {
+  return (
+    <p className="scanHint">
+      OCR macht den Scan durchsuchbar. Du kannst Text auswählen und markieren. Das Schriftbild der
+      Originalseite bleibt erhalten.
+    </p>
+  )
+}
+function ScanControls({ r }: { r: Workspace }) {
+  const { v, update } = r
+  const turn = (d: number) => update({ rotate: (v.rotate + d + 360) % 360 })
+  return (
+    <>
+      <Field
+        label="Zoom"
+        options={{
+          width: 'Seitenbreite',
+          page: 'Ganze Seite',
+          auto: 'Automatisch',
+          '1': '100 %',
+          ...(typeof v.zoom === 'number' && v.zoom !== 1
+            ? { [v.zoom]: Math.round(v.zoom * 100) + ' %' }
+            : {}),
+        }}
+        value={String(v.zoom)}
+        set={(z) => r.zoom(+z || (z as ViewData['zoom']))}
+      />
+      <div className="row wrap">
+        <Btn icon={RotateCcw} label="Links drehen" onClick={() => turn(-90)} />
+        <Btn onClick={() => update({ rotate: 0 })}>{v.rotate}° · Zurücksetzen</Btn>
+        <Btn label="Rechts drehen" icon={RotateCw} onClick={() => turn(90)} />
+      </div>
+      <Field
+        label="Randbeschnitt"
+        options={{ off: 'Aus', auto: 'Automatisch', manual: 'Manuell' }}
+        value={v.crop}
+        set={(crop) => update({ crop: crop as ViewData['crop'] })}
+      />
+      {v.crop === 'manual' &&
+        v.edges.map((a, i) => (
+          <Slider
+            key={i}
+            label={['Links %', 'Oben %', 'Rechts %', 'Unten %'][i]}
+            value={a}
+            max={45}
+            set={(n) => update({ edges: v.edges.map((e, j) => (i === j ? n : e)) })}
+          />
+        ))}
+      <div className="row scanModes">
+        <Btn icon={Sun} active={v.filter === 'Original'} onClick={() => update({ filter: 'Original' })}>
+          Hell
+        </Btn>
+        <Btn icon={Moon} active={v.filter === 'Dunkel'} onClick={() => update({ filter: 'Dunkel' })}>
+          Dunkel
+        </Btn>
+      </div>
+      <Slider
+        label="Helligkeit %"
+        min={50}
+        max={150}
+        value={v.brightness}
+        set={(brightness) => update({ brightness })}
+      />
+      <Slider
+        label="Kontrast %"
+        min={50}
+        max={200}
+        value={v.contrast}
+        set={(contrast) => update({ contrast })}
+      />
+      <Field
+        label="Lesefilter"
+        value={v.filter}
+        options={Object.keys(filters)}
+        set={(filter) => update({ filter })}
+      />
+      {v.filter === 'Eigene' && (
+        <div className="row">
+          Papier
+          <input type="color" value={v.light} onChange={(e) => update({ light: e.target.value })} />
+          Text
+          <input type="color" value={v.dark} onChange={(e) => update({ dark: e.target.value })} />
+        </div>
+      )}
+      <label className="field">
+        Hintergrund
+        <input type="color" value={v.bg} onChange={(e) => update({ bg: e.target.value })} />
+      </label>
+      <Btn
+        onClick={() =>
+          update({
+            filter: 'Original',
+            bg: '#f3ebe9',
+            rotate: 0,
+            crop: 'off',
+            edges: [5, 5, 5, 5],
+            zoom: 'width',
+            brightness: 100,
+            contrast: 100,
+            light: '#fff9f6',
+            dark: '#49323d',
+          })
+        }
+      >
+        Originaldarstellung
+      </Btn>
+
+      <ScanHint />
+      <Btn icon={ScanText} onClick={() => r.dialog('ocr')}>
+        Texterkennung öffnen
+      </Btn>
+    </>
+  )
+}
 function ViewDialog({ r }: { r: Workspace }) {
   const { v, update } = r
   const [groups, set] = useState<{ id: string; name: string; visible: boolean }[]>([])
@@ -551,7 +699,6 @@ function ViewDialog({ r }: { r: Workspace }) {
       set(Array.from(config, ([id, g]) => ({ id, name: g.name, visible: g.visible }))),
     )
   }, [v.layers])
-  const turn = (d: number) => update({ rotate: (v.rotate + d + 360) % 360 })
   const close = () => r.dialog('')
   return (
     <Modal title="Ansicht" close={close}>
@@ -568,63 +715,8 @@ function ViewDialog({ r }: { r: Workspace }) {
           set={(continuous) => update({ continuous })}
         />
         <Slider label="Seitenabstand" value={v.gap} max={60} set={(gap) => update({ gap })} />
-        <Field
-          label="Zoom"
-          options={{
-            width: 'Seitenbreite',
-            page: 'Ganze Seite',
-            auto: 'Automatisch',
-            '1': '100 %',
-            ...(typeof v.zoom === 'number' && v.zoom !== 1
-              ? { [v.zoom]: Math.round(v.zoom * 100) + ' %' }
-              : {}),
-          }}
-          value={String(v.zoom)}
-          set={(z) => r.zoom(+z || (z as ViewData['zoom']))}
-        />
-        <div className="row wrap">
-          <Btn icon={RotateCcw} label="Links drehen" onClick={() => turn(-90)} />
-          <Btn onClick={() => update({ rotate: 0 })}>{v.rotate}° · Zurücksetzen</Btn>
-          <Btn label="Rechts drehen" icon={RotateCw} onClick={() => turn(90)} />
-        </div>
         <Toggle label="Rechts nach links" on={v.rtl} set={(rtl) => update({ rtl })} />
-        <Field
-          label="Randbeschnitt"
-          options={{ off: 'Aus', auto: 'Automatisch', manual: 'Manuell' }}
-          value={v.crop}
-          set={(crop) => update({ crop: crop as ViewData['crop'] })}
-        />
-        {v.crop === 'manual' &&
-          v.edges.map((a, i) => (
-            <Slider
-              key={i}
-              label={['Links %', 'Oben %', 'Rechts %', 'Unten %'][i]}
-              value={a}
-              max={45}
-              set={(n) => update({ edges: v.edges.map((e, j) => (i === j ? n : e)) })}
-            />
-          ))}
-        <Field
-          label="Lesefilter"
-          value={v.filter}
-          options={Object.keys(filters)}
-          set={(filter) => update({ filter })}
-        />
-        {v.filter === 'Eigene' && (
-          <div className="row">
-            Papier
-            <input type="color" value={v.light} onChange={(e) => update({ light: e.target.value })} />
-            Text
-            <input type="color" value={v.dark} onChange={(e) => update({ dark: e.target.value })} />
-          </div>
-        )}
-        <label className="field">
-          Hintergrund
-          <input type="color" value={v.bg} onChange={(e) => update({ bg: e.target.value })} />
-        </label>
-        <Btn onClick={() => update({ filter: 'Original', bg: '#f3ebe9', rotate: 0, crop: 'off' })}>
-          Originaldarstellung
-        </Btn>
+        <ScanControls r={r} />
         <Toggle label="Links hervorheben" on={v.links} set={(links) => update({ links })} />
         {groups.map((g) => (
           <Toggle
@@ -692,6 +784,7 @@ function OCR({ r }: { r: Workspace }) {
           {p.done} von {r.book.count} Seiten geprüft. {p.scans} ohne eingebetteten Text.{' '}
           {p.active ? 'In Arbeit · PDF-Seite ' + p.page : v.paused ? 'Pausiert' : ''}
         </p>
+        <ScanHint />
         <progress max={r.book.count} value={p.done} />
         <Field
           label="Sprache"

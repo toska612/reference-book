@@ -16,9 +16,12 @@ if (mac)
   run('xcrun', ['swiftc', '-O', '-target', swiftTarget, 'mac/Print.swift', '-o', 'build/BuchPrint'])
 if (process.argv.includes('--package') || smoke) {
   const stage = mkdtempSync('build/stage-')
-  const { name, version, productName, main } = JSON.parse(readFileSync('package.json'))
+  const { name, version, productName, displayName, main } = JSON.parse(readFileSync('package.json'))
   const { version: electronVersion } = JSON.parse(readFileSync('node_modules/electron/package.json'))
-  writeFileSync(join(stage, 'package.json'), JSON.stringify({ name, version, productName, main }))
+  writeFileSync(
+    join(stage, 'package.json'),
+    JSON.stringify({ name, version, productName, displayName, main }),
+  )
   for (const path of ['dist', 'mac']) cpSync(path, join(stage, path), { recursive: true })
   const [output] = await packager({
     dir: stage,
@@ -38,6 +41,13 @@ if (process.argv.includes('--package') || smoke) {
   })
   if (mac) {
     const app = join(output, productName + '.app')
+    run('plutil', [
+      '-replace',
+      'CFBundleDisplayName',
+      '-string',
+      displayName,
+      join(app, 'Contents', 'Info.plist'),
+    ])
     run('codesign', ['--force', '--deep', '--sign', '-', app])
     run('codesign', ['--verify', '--deep', '--strict', app])
     run('hdiutil', [
@@ -46,7 +56,7 @@ if (process.argv.includes('--package') || smoke) {
       '-format',
       'UDZO',
       '-volname',
-      productName,
+      displayName,
       '-srcfolder',
       output,
       'release/' + productName + '-' + arch + '.dmg',

@@ -1,4 +1,4 @@
-export const APP = 'Buch-App'
+export { displayName as APP } from '../package.json'
 type Args = Record<string, string>
 declare global {
   interface Window {

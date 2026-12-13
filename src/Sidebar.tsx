@@ -332,7 +332,11 @@ function Bookmarks({ r, filter }: Props) {
               defaultValue={b.name}
               onBlur={(e) => void r.write({ ...b, name: e.target.value || b.name })}
             />
-            <Btn label="Löschen" icon={Trash2} onClick={() => r.remove(b)} />
+            <Btn
+              label={'Lesezeichen entfernen · ' + b.name}
+              icon={Trash2}
+              onClick={() => r.confirmBookmark([b])}
+            />
           </div>
         </div>
       ))}
@@ -489,6 +493,7 @@ function Notes({ r, filter }: Props) {
                 onClick={() => {
                   r.go(m.page, m.kind === 'mark' && !m.sheet ? Math.max(0, m.y - 75) : 0)
                   if (m.kind === 'sheet') r.openSheet(m)
+                  else if (m.tool === 'comment' && !m.sheet) r.showComment(m)
                   else {
                     if (m.sheet) r.openSheet(r.sheets.find((s) => s.id === m.sheet))
                     r.choose('select')
@@ -497,7 +502,11 @@ function Notes({ r, filter }: Props) {
                   }
                 }}
               >
-                {name.slice(0, 70)}
+                {m.kind === 'mark' && m.tool === 'comment' ? (
+                  <span className="noteText">{name}</span>
+                ) : (
+                  name.slice(0, 70)
+                )}
               </Btn>
               <Btn
                 label="Entfernen"

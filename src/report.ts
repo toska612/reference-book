@@ -1,4 +1,4 @@
-import { PDFDocument, rgb, type PDFPage } from 'pdf-lib'
+import { PDFDocument, PDFHexString, rgb, type PDFPage } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
 import { type Mark, type Sheet, type Item, type View, type Chapter, tools, manualCrop } from './model'
 import { type PDF, raster, size, findCrop, slice, optional } from './pdf'
@@ -9,7 +9,8 @@ import { png } from './native'
 
 import { context, plan, type PrintOptions } from './reportPlan'
 function tint(c: HTMLCanvasElement, v: View, o: PrintOptions) {
-  if (!o.ink && (!o.filter || v.filter === 'Original')) return
+  if (!o.ink && (!o.filter || (v.filter === 'Original' && v.brightness === 100 && v.contrast === 100)))
+    return
   const ctx = c.getContext('2d')!,
     data = ctx.getImageData(0, 0, c.width, c.height)
   const colors = (s: string) => [1, 3, 5].map((i) => parseInt(s.substring(i, i + 2), 16))
@@ -20,7 +21,7 @@ function tint(c: HTMLCanvasElement, v: View, o: PrintOptions) {
       l = (0.21 * a[i] + 0.72 * a[i + 1] + 0.07 * a[i + 2]) / 255
     for (let k = 0; k < 3; k++) {
       const val = a[i + k]
-      a[i + k] = o.ink
+      const filtered = o.ink
         ? 255 * l * 0.8 + 51
         : v.filter === 'Schwarzweiß'
           ? l * 255
@@ -32,7 +33,12 @@ function tint(c: HTMLCanvasElement, v: View, o: PrintOptions) {
                 ? (val - 128) * 1.6 + 128
                 : v.filter === 'Eigene'
                   ? dark[k] + (light[k] - dark[k]) * l
-                  : val * (v.filter === 'Blush' ? [1, 0.9, 0.94] : [1, 0.965, 0.91])[k]
+                  : v.filter === 'Original'
+                    ? val
+                    : val * (v.filter === 'Blush' ? [1, 0.9, 0.94] : [1, 0.965, 0.91])[k]
+      a[i + k] = o.ink
+        ? filtered
+        : (((filtered * v.brightness) / 100 - 127.5) * v.contrast) / 100 + 127.5
     }
   }
   ctx.putImageData(data, 0, 0)
@@ -161,7 +167,7 @@ export async function makeReport(
               width: width + 4,
               height: size * 1.2,
               color,
-              opacity: o.ink ? 0.09 : Math.min(0.5, m.alpha),
+              opacity: o.ink ? 0.09 : m.alpha,
             })
           else {
             const level = m.tool === 'strike' ? y + size * 0.3 : y - size * 0.14
@@ -252,12 +258,41 @@ export async function makeReport(
       await prepare(original)
       const g = c.getContext('2d')!
       g.scale(c.width / s.w, c.height / s.h)
-      for (const m of original) paint(g, m)
+      const comments = original.filter((m) => m.tool === 'comment').sort((a, b) => a.y - b.y)
+      for (const m of original) if (m.tool !== 'comment') paint(g, m)
       if (o.ink) tint(c, v, o)
       if (crop) c = slice(c, crop, s)
       const [width, height] = c.width > c.height ? [h, w] : [w, h]
       const out = doc.addPage([width, height])
-      await place(out, c, [0, 0, width, height], true)
+      // Keep book text unobstructed. A PDF reader can also open the complete Unicode note.
+      const contentWidth = width - (comments.length ? 30 : 0)
+      const imageHeight = c.height * Math.min(contentWidth / c.width, height / c.height) * factor
+      await place(out, c, [0, 0, contentWidth, height], true)
+      if (comments.length) {
+        const groups = new Map<number, string[]>()
+        for (const m of comments) {
+          const relative = (m.y - (crop?.y || 0)) / (crop?.h || s.h)
+          const y = Math.max(14, Math.min(height - 26, height / 2 + (0.5 - relative) * imageHeight))
+          const previous = Array.from(groups.keys()).at(-1)
+          const anchor = previous !== undefined && previous - y < 25 ? previous : y
+          groups.set(anchor, [...(groups.get(anchor) || []), m.text || ''])
+        }
+        for (const [y, notes] of groups) {
+          const ref = doc.context.register(
+            doc.context.obj({
+              Type: 'Annot',
+              Subtype: 'Text',
+              Name: 'Comment',
+              Open: false,
+              Rect: [contentWidth + 4, y - 8, contentWidth + 22, y + 10],
+              C: o.ink ? [0.35, 0.35, 0.35] : [0.97, 0.78, 0.85],
+              Contents: PDFHexString.fromText(notes.join('\n\n')),
+              F: 4,
+            }),
+          )
+          out.node.addAnnot(ref)
+        }
+      }
       if (o.mode !== 'book') draw(out, 'Buchseite ' + label(page) + ' · PDF ' + page, 12, 8, 8, accent)
       p.cleanup()
     }

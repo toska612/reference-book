@@ -1,4 +1,4 @@
-name: Buch-App bauen
+name: "+°ღ wiktoria¹⁷★ bauen"
 on:
   workflow_dispatch:
   push:
@@ -53,6 +53,23 @@ jobs:
           retention-days: 7
       - run: npm run samples && node scripts/test-desktop.mjs
 
+  windows:
+    if: github.event.repository.private == false
+    name: Windows · Browserprobe
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run samples
+      - run: npm run build
+      - run: npx playwright install chromium
+      - run: npx playwright test
   android:
     if: github.event.repository.private == false
     name: Android und Tests

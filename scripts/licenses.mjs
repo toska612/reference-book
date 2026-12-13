@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 const root = 'node_modules/'
 const lines = [
-  'Buch-App · Hinweise zu den mitgelieferten Komponenten',
+  '+°ღ wiktoria¹⁷★ · Hinweise zu den mitgelieferten Komponenten',
   'Google Play-Dienste und AndroidX werden über Gradle eingebunden. Für Electron liegen die Hinweise im Programmpaket.',
 ]
 const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'))

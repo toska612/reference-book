@@ -11,7 +11,7 @@ for (const [file, count] of [
 ]) {
   const doc = await PDFDocument.create()
   doc.setTitle('Beispiel · ' + file)
-  doc.setAuthor('Buch-App Test')
+  doc.setAuthor('Botanik · Test')
   doc.setCreationDate(new Date(0))
   doc.setModificationDate(new Date(0))
   const regular = await doc.embedFont(StandardFonts.TimesRoman)
