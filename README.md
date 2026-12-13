@@ -8,6 +8,8 @@ Persönliche Bibliothek für PDF-Bücher und Scans auf macOS und Android-Tablets
 
 ![Bibliothek beim ersten Start mit Import für VSV VAk](docs/Bibliothek.png)
 
+Der Schriftzug wechselt in Bibliothek und Buchansicht mit dem App-Design zwischen [Altrosa auf Creme](docs/Kopfzeile-hell.png) und [hellem Rosa im Dunkelmodus](docs/Kopfzeile-dunkel.png). Den Dunkelmodus findest du unter **Einstellungen → Dunkle Oberfläche**.
+
 ## Neu in Version 0.2.0
 
 **Beim Aktualisieren** bleiben Paketkennung, Speicherorte und Buchdaten erhalten. Auf Android braucht ein Update denselben Signaturschlüssel wie die installierte App. Vor einem Wechsel der Test-APK unten die [Hinweise zur Signatur](#android-tablet) beachten und für jedes Buch eine ZIP-Sicherung anlegen.

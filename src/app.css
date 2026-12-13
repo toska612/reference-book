@@ -1401,16 +1401,13 @@ pre {
 /* Schriftzug und Schriften sind Teil des Offline-Pakets. */
 .wordmark {
   display: inline-block;
-  color: #181217;
+  color: var(--rose);
   white-space: pre;
   font:
     700 1em/1.26 Inter,
     system-ui,
     sans-serif;
   letter-spacing: -0.04em;
-}
-.dark .wordmark {
-  color: var(--ink);
 }
 .wordmark em {
   font:
