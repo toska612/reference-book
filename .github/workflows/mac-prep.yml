@@ -1,0 +1,47 @@
+name: Mac-Pakete zur lokalen Fertigstellung
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/mac-prep.yml"
+      - "packaging/**"
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: github.event.repository.private == false
+    name: Mac vorbereiten · ${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - run: node packaging/prepare.mjs ${{ matrix.arch }}
+      - run: |
+          unzip -q release/Buch-App-Mac-${{ matrix.arch }}.zip -d build/verify
+          cd build/verify/Buch-App-Mac-${{ matrix.arch }}
+          test -x Einrichten.command
+          test -x Vorlage/Buch-App.app/Contents/MacOS/Buch-App
+          test -e "Vorlage/Buch-App.app/Contents/Frameworks/Electron Framework.framework/Electron Framework"
+          sha256sum --check --quiet SHA256SUMS
+          file Vorlage/Buch-App.app/Contents/MacOS/Buch-App
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Buch-App-Mac-Vorbereitung-${{ matrix.arch }}
+          path: release/Buch-App-Mac-${{ matrix.arch }}.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
