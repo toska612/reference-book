@@ -1,0 +1,129 @@
+# Buch-App
+
+Persönliche Bibliothek für PDF-Bücher und Scans auf macOS und Android-Tablets. Lesen, Schreiben, Suchen, lokale Texterkennung und Sichern funktionieren ohne Konto. Google Drive ist optional. Die App hat keinen eigenen Server.
+
+**Stand der Erprobung** · [Prüfprotokoll und Gerätetests](docs/PRUEFUNG.md) · [Anforderungskatalog mit Nachweisen](docs/MATRIX.md) · [Technik und Lizenzen](docs/TECHNIK.md) · [Google Drive einrichten](docs/GOOGLE.md)
+
+[Geprüfte Installationsdateien für beide Mac-Architekturen und Android](docs/PRUEFUNG.md#installationsdateien-im-geprüften-lauf) · [Installationsanleitung](#installation-und-start)
+
+![Bibliothek beim ersten Start mit Import für VSV VAk](docs/Bibliothek.png)
+
+## Erstes Buch öffnen
+
+1. **VSV VAk importieren** öffnet die Dateiauswahl und übernimmt diesen Titel für die ausgewählte PDF. Das Buch selbst ist privat und wird nicht mitgeliefert. Weitere Bücher über **PDF importieren** hinzufügen. Unter **Menü → Eigenschaften** lässt sich der Titel ändern.
+2. Bei einem Bildscan **Menü → Lokale OCR** öffnen. Sprache wählen und **Fehlende Texte erkennen** starten. Das Buch kann währenddessen offen bleiben. Pause und Fortsetzen sind im selben Dialog verfügbar. Deutsch und Englisch liegen im App-Paket. Bei einer schlechten Textebene hilft **Aktuelle Seite neu erkennen**.
+3. Unter **Inhalt → Seiten zuordnen** die Zählung einrichten. Beispiel für vier Seiten Vorspann und danach arabische Ziffern ab 1 ist eine Regel ab PDF-Seite 1 mit `i` und eine zweite ab PDF-Seite 5 mit `1`. Unten steht die gedruckte Seitenzahl neben der PDF-Position.
+4. Über **Inhalt → Erstellen & bearbeiten** die PDF-Seiten des gedruckten Verzeichnisses eingeben, Vorschläge prüfen und übernehmen. Alternativ eine Überschrift im Buch auswählen. Für Bildstellen gibt es das Werkzeug **OCR-Bereich**. Das eingebettete Verzeichnis bleibt separat zugänglich.
+5. Über **Schreiben** ein Blatt zur aktuellen Seite öffnen. **Notizen** bietet auch Kapitelblätter. Mit **Text** in das Blatt schreiben, mit **Stift** zeichnen. Das Blatt lässt sich schließen und am kleinen Blattsymbol wieder öffnen. Die Seitenzählung bleibt gleich.
+6. Im **Überblick** die Seiten am Auswahlknopf markieren oder unter **Sammlungen** eine Liste wie `2, 5, 7-9` angeben. Die Reihenfolge lässt sich verändern. **Zum Original** öffnet die entsprechende Buchstelle mit denselben Anmerkungen.
+
+Die Leseansicht beginnt auf geeigneten breiten Flächen mit einer zentrierten Titelseite. **Ansicht** enthält Layout, Zoom, Drehung, Beschnitt, Leserichtung, Lesefarben, Fokus und Präsentation. Ein manuell gewähltes Layout bleibt beim Ändern der Fenstergröße erhalten. **Einstellungen** enthält dunkle Oberfläche, reduzierte Bewegung, Schriftgröße und Tastaturbelegung.
+
+![Beispielbuch mit einer markierten Überschrift und einem Notizblatt mit Sticker](docs/Notizblatt.png)
+
+## Installation und Start
+
+[Testpakete in GitHub Actions](https://github.com/toska612/reference-book/actions/workflows/build.yml) stehen bei erfolgreichem Upload für sieben Tage im jeweiligen Lauf unter **Artifacts** zur Verfügung. Zum Herunterladen bei GitHub anmelden und das ZIP entpacken. Die Paketnamen sind `Buch-App-ARM64`, `Buch-App-X64` und `Buch-App-Android-Test`. Der Status jedes Jobs ist im Lauf einzeln sichtbar. Die Pakete sind für die persönliche Erprobung vorgesehen.
+
+### Fertige Pakete verwenden
+
+| Ziel | Download und Installation |
+| --- | --- |
+| Mac ab macOS 13 mit Apple-Chip | `Buch-App-ARM64` herunterladen. ZIP entpacken, DMG öffnen und **Buch-App** nach **Programme** ziehen. |
+| Mac ab macOS 13 mit Intel-Prozessor | `Buch-App-X64` herunterladen und wie oben installieren. Unter **Über diesen Mac** wird der Prozessor angezeigt. |
+| Android-Tablet | `Buch-App-Android-Test` herunterladen. ZIP entpacken und `app-debug.apk` auf dem Tablet öffnen. Vor einem Installationswechsel die Hinweise zur Testsignatur weiter unten beachten. |
+
+Die Mac-Pakete sind ad hoc signiert und haben keine Apple-Notarisierung. Bei blockiertem Testpaket ist ein lokaler Build aus dem Quellcode möglich. Die Installationsdateien benötigen keine Google-Anmeldung für die lokalen Funktionen.
+
+### Entwicklung einrichten
+
+Zum Selberbauen Git und Node.js 24 mit npm verwenden. Beim ersten Aufbau werden Pakete, Electron und gegebenenfalls Gradle-Abhängigkeiten heruntergeladen.
+
+```sh
+git clone https://github.com/toska612/reference-book.git
+cd reference-book
+npm ci
+```
+
+### Mac lokal fertigstellen, falls kein Mac-Build verfügbar ist
+
+Für einen Mac mit macOS 13 oder neuer gibt es [vorbereitete Pakete](https://github.com/toska612/reference-book/actions/workflows/mac-prep.yml) für Apple-Chips und Intel. Sie enthalten die Anwendung und die passende Electron-Laufzeit. Für die lokale Fertigstellung genügen die Xcode Command Line Tools mit Swift. Node.js und ein Repository-Checkout werden bei diesem Weg nicht benötigt.
+
+1. Unter **Über diesen Mac** den Chip prüfen. Für Apple-Chips das Artefakt `Buch-App-Mac-Vorbereitung-arm64` wählen, für Intel `Buch-App-Mac-Vorbereitung-x64`.
+2. Beide ZIP-Ebenen entpacken. Im Ordner liegen `Lies mich.txt` und `Einrichten.command`. Die Vorlage im Unterordner ist ein Zwischenstand.
+3. Falls die Entwicklerwerkzeuge fehlen, auf dem Mac im Terminal `xcode-select --install` ausführen und die Installation abschließen.
+4. `Einrichten.command` im entpackten Ordner öffnen. Das [einsehbare Skript](packaging/Einrichten.command) prüft Dateien, kopiert die Vorlage in einen neuen Ordner, kompiliert den Druckhelfer und signiert die App lokal. Es erzeugt und prüft `Buch-App.dmg`. Das Abbild öffnen und die App nach **Programme** ziehen.
+
+Der separate Workflow erstellt diese Vorbereitung unter Linux bei Änderungen am Paketierungsskript oder auf manuellen Start. Der Quellstand kann vom neuesten App-Build abweichen. Für die neueste Ausgabe das fertige DMG aus **Buch-App bauen** bevorzugen. Es enthält zusätzlich die vom macOS-Packager eingebettete Integritätsprüfung für das Programmarchiv.
+
+### Mac aus dem Quellcode
+
+Ein von Electron 45 unterstütztes aktuelles macOS und für den lokalen Build die Xcode Command Line Tools mit Swift, AppKit und PDFKit verwenden. Die beiden ersten Befehle zeigen System- und Node-Architektur. Der Build übernimmt die Node-Architektur, solange keine andere Zielarchitektur mit `MAC_ARCH=arm64 npm run package:mac` oder `MAC_ARCH=x64 npm run package:mac` gewählt wird.
+
+```sh
+uname -m
+node -p "process.arch"
+xcrun --find swiftc
+npm run mac
+```
+
+Für ein Installationsabbild nach dem Beenden `npm run package:mac` ausführen. `release/Buch-App-arm64.dmg` bzw. `release/Buch-App-x64.dmg` öffnen und **Buch-App** nach **Programme** ziehen. Die App wird lokal ad hoc signiert. Es gibt keine Apple-Notarisierung oder Store-Veröffentlichung. Falls macOS ein heruntergeladenes Testpaket blockiert, kann derselbe Quellstand lokal gebaut werden.
+
+### Android-Tablet
+
+Für die Installation ist Android 9 (API 28) oder neuer mit aktueller Android System WebView vorgesehen. Google Play-Dienste werden für die Google-Anmeldung benötigt. Für die Entwicklung JDK 21, das Android SDK mit Plattform 36, Build-Tools 35.0.0 und Platform-Tools installieren. `JAVA_HOME` und `ANDROID_HOME` auf die entsprechenden Installationen setzen und die SDK-Lizenz in der eigenen Umgebung prüfen. Gradle 8.13 ist als Wrapper konfiguriert.
+
+```sh
+npm run android
+"$ANDROID_HOME/platform-tools/adb" install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Alternativ die Datei `app-debug.apk` auf das Tablet kopieren und dort öffnen. Das ist eine Debug-APK. Aktualisierungen erfordern dieselbe Signatur. Ein neuer CI-Lauf kann einen anderen Schlüssel erzeugen. Vor einem Wechsel der Signatur alle Bücher als ZIP sichern, da eine Deinstallation die lokalen Daten entfernt. Für dauerhafte Nutzung denselben eigenen Signierschlüssel aufbewahren. Keinen Schlüssel in Git ablegen.
+
+### Lokale Entwicklung und Tests
+
+```sh
+npm run dev
+```
+
+Der Entwicklungsserver läuft üblicherweise auf `http://localhost:3000`. Der Browser hat einen eigenen Datenbestand je Ursprung und Profil. Google-Anmeldung und die nativen Systemdialoge stehen in den installierten Apps bereit.
+
+```sh
+npm run check
+npm test
+npx playwright install chromium
+npm run e2e
+npm audit
+```
+
+- `npm run samples` erzeugt unter `test-results/samples/` die öffentlichen Testmotive und synthetischen Test-PDFs. `npm test` und `npm run e2e` erledigen das automatisch. Die Länge der beiden langen Dokumente lässt sich mit `PAGES=500 npm run samples` verändern.
+- `npm run e2e` baut zuerst die App. Port 4173 muss frei sein. Auf Linux kann Playwright über `CHROMIUM_PATH` oder `/usr/bin/chromium` ein lokales Chromium verwenden.
+- `npm run build` erzeugt `dist/` mit Worker, Schriften und OCR-Daten. `npm run preview` zeigt diesen Stand lokal auf Port 3000. `npm run format` formatiert den gemeinsamen Quellcode.
+- Für den [zusätzlichen Konflikttest](checks/drive-profiles.cjs) zuerst `npm run samples`, `npm run build` und `npm run preview` ausführen. In einem zweiten Terminal `node checks/drive-profiles.cjs` starten. Der Test verwendet zwei frische Browserprofile und eine simulierte Drive-Schnittstelle.
+- Nach `npm run package:mac` und `npm run samples` öffnet `node scripts/test-desktop.mjs` das gepackte Programm mit einem eigenen Testprofil, importiert einen Scan, erkennt Text und prüft das Wiederöffnen einer Notiz.
+
+## Sichern, teilen und drucken
+
+Änderungen werden lokal in den App-Daten gespeichert. Bei **Menü → Lokal speichern** werden offene Texte und die Ansicht gesichert. Die Statuszeile zeigt den Abgleichzustand. Für Google Drive zuerst [die beiden OAuth-Clients einrichten](docs/GOOGLE.md). Die erste Verbindung synchronisiert die **gesamte Bibliothek** des Profils.
+
+| Ziel | Bedienung und Ergebnis |
+| --- | --- |
+| Bearbeitbaren Stand aufbewahren | **Menü → ZIP-Sicherung** für jedes Buch. Das unverschlüsselte Paket enthält Original-PDF, Anmerkungen, Blätter, eigene Sticker und Bilder, Werkzeugsets, Verzeichnisse, Sammlungen, Lesezeichen, OCR und Ansicht. Privat und getrennt vom Gerät aufbewahren. |
+| Wieder einsteigen | In der leeren Bibliothek **Sicherung öffnen** oder **Einstellungen → ZIP-Sicherung wiederherstellen**. Auf leerem Profil wird die Ansicht mitgebracht. Bei vorhandenen Daten werden Versionen zusammengeführt. Für einen isolierten historischen Stand ein frisches Profil verwenden. |
+| Buch oder Sammlung weitergeben | **Drucken und Export → Buch / Sammlung**. Umfang, Anmerkungsarten und Papier wählen. Lesefilter und Randbeschnitt sind zunächst aus. Die Seite wird mit den gewählten Anmerkungen als Bild in eine PDF gesetzt. |
+| Vollständige Notizen ausgeben | **Alle Notizen** wählen. Optional **Zugehörige Buchseiten hinzufügen**. Bei aktiver Sammlung für das ganze Buch den Umfang **Buch** einstellen. Eingeklappte Kommentare und geschlossene Blätter sind enthalten. Reine Texte über **Markdown speichern** weiterverwenden. |
+| Ausgabe kontrollieren | **Vorschau erstellen**, Seiten durchblättern, dann PDF speichern, teilen oder im Systemdialog drucken. Alle drei Wege verwenden dieselbe Vorschau-PDF. |
+| Bild übernehmen | **Menü → Originalseite als PNG** oder mit **Ausschnitt** den gewünschten Bereich aufziehen. Danach speichern, kopieren oder in ein Blatt übernehmen. |
+
+## Schnellzugriff
+
+| Mac | Aktion |
+| --- | --- |
+| ⌘O · ⌘F · ⌘G · ⇧⌘G | Öffnen, suchen, nächster und vorheriger Treffer |
+| ⌘S · ⌘P · ⌘B | Speichern, Ausgabe, Lesezeichen umschalten |
+| ⌘Z · ⇧⌘Z · ⌘C · ⌘V | Rückgängig, wiederholen, kopieren, einfügen |
+| ⌘+ · ⌘− · ⌘0 | Zoom und ganze Seite einpassen |
+| Leertaste beim Ziehen · Esc | Verschieben und aktuelle Aktion beenden |
+| ⌥1 bis ⌥9 · ⇧⌘T | Favorisiertes Werkzeug und letztes geschlossenes Buch |
+
+Auf dem Tablet scrollt ein Finger, zwei Finger zoomen. Mit ausgewähltem Zeichenwerkzeug schreibt der Stift. Zum Ändern eines Stickers erst auswählen, dann an einer Ecke ziehen oder über den Körper verschieben. Der Knopf **Drehen** arbeitet in 15-Grad-Schritten. **Werkzeug einstellen** enthält Farben, Größe, Deckkraft, Formhilfen und Favoriten.

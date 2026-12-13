@@ -1,0 +1,13 @@
+{
+  "macOS": {
+    "client_type": "desktop",
+    "client_id": "BEISPIEL.apps.googleusercontent.com",
+    "client_secret": "NUR-LOKAL-EINTRAGEN"
+  },
+  "android": {
+    "client_type": "android",
+    "package_name": "de.toska.buch",
+    "certificate_sha1": "SHA-1-DER-INSTALLIERTEN-APK"
+  },
+  "scope": "https://www.googleapis.com/auth/drive.appdata"
+}
