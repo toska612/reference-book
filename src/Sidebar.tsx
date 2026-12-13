@@ -23,7 +23,7 @@ import {
   Check,
 } from 'lucide-react'
 import type { Workspace } from './workspace'
-import { Btn, Check as Toggle, Field, Grip, Modal, alertError } from './ui'
+import { Btn, Check as Toggle, Field, Grip, Modal, Rename, alertError } from './ui'
 import { Thumbnail } from './Surface'
 import { save } from './db'
 import { chapterAt, readPages, suggestions } from './text'
@@ -291,7 +291,7 @@ function Toc({ r, filter }: Props) {
   )
 }
 function Bookmarks({ r, filter }: Props) {
-  const [scoped, scope] = useState(!!r.collection)
+  const [scoped, scope] = useState(false)
   const list = r.bookmarks.filter(
     (b) => contains(b.name, filter) && (!scoped || r.pages.includes(b.page)),
   )
@@ -339,6 +339,104 @@ function Bookmarks({ r, filter }: Props) {
     </>
   )
 }
+type ImportedNote = { page: number; y: number; author: string; text: string }
+function PdfNotes({ r, filter, scope }: Props & { scope: string }) {
+  const [enabled, enable] = useState(false)
+  const [grouped, group] = useState(true)
+  const [notes, setNotes] = useState<ImportedNote[]>([])
+  const [done, progress] = useState(0)
+  const key = r.pages.join(',')
+  useEffect(() => {
+    if (!enabled) return
+    let active = true
+    const found: ImportedNote[] = []
+    progress(0)
+    setNotes([])
+    async function read() {
+      for (const [i, page] of r.pages.entries()) {
+        if (!active) return
+        const p = await r.pdf.getPage(page)
+        const vp = p.getViewport({ scale: 1 })
+        const list = await p.getAnnotations()
+        if (!active) return
+        for (const a of list) {
+          if (
+            ![
+              'Text',
+              'FreeText',
+              'Highlight',
+              'Underline',
+              'Squiggly',
+              'StrikeOut',
+              'Ink',
+              'Stamp',
+              'Square',
+              'Circle',
+              'Polygon',
+              'PolyLine',
+              'Line',
+              'Caret',
+            ].includes(a.subtype)
+          )
+            continue
+          const box = [
+            ...vp.convertToViewportPoint(a.rect[0], a.rect[1]),
+            ...vp.convertToViewportPoint(a.rect[2], a.rect[3]),
+          ]
+          found.push({
+            page,
+            y: Math.max(0, Math.min(box[1], box[3]) - 50),
+            author: a.titleObj?.str?.trim() || 'Ohne Namen',
+            text: a.contentsObj?.str?.trim() || a.subtype,
+          })
+        }
+        if ((i + 1) % 12 === 0 || i === r.pages.length - 1) {
+          setNotes([...found])
+          progress(i + 1)
+          await new Promise((resolve) => setTimeout(resolve, 12))
+        }
+      }
+    }
+    read().catch((e) => {
+      if (active) alertError(e)
+    })
+    return () => {
+      active = false
+    }
+  }, [enabled, r.pdf, key])
+  const matches = notes.filter(
+    (n) =>
+      (scope !== 'Aktuelle Seite' || n.page === r.v.page) &&
+      (scope !== 'Kapitel' || chapterAt(r.toc, n.page)?.name === r.chapter?.name) &&
+      contains(n.author + ' ' + n.text, filter),
+  )
+  const groups = grouped ? [...new Set(matches.map((n) => n.author))].sort() : ['Im PDF']
+  return (
+    <>
+      <Toggle label="Anmerkungen im PDF" on={enabled} set={enable} />
+      {enabled && (
+        <>
+          <Toggle label="Nach Autor gruppieren" on={grouped} set={group} />
+          <small>
+            {done} / {r.pages.length} Seiten · {matches.length} Anmerkungen
+          </small>
+          {groups.map((name) => (
+            <section className="entry" key={name}>
+              <h3>{name}</h3>
+              {matches
+                .filter((n) => !grouped || n.author === name)
+                .map((n, i) => (
+                  <Btn key={i} onClick={() => r.go(n.page, n.y)}>
+                    S. {r.printed(n.page)} · {n.text}
+                  </Btn>
+                ))}
+            </section>
+          ))}
+        </>
+      )}
+    </>
+  )
+}
 function Notes({ r, filter }: Props) {
   const [type, set] = useState('Alle'),
     [color, colour] = useState('Alle'),
@@ -370,6 +468,7 @@ function Notes({ r, filter }: Props) {
         options={['Alle', ...new Set(r.marks.map((m) => m.color))]}
         set={colour}
       />
+      <PdfNotes r={r} filter={filter} scope={scope} />
       {list.map((m) => {
         const name = m.kind === 'sheet' ? m.name : m.text || tools[m.tool]
         if (
@@ -420,6 +519,7 @@ function Notes({ r, filter }: Props) {
 }
 function Stickers({ r, filter }: Props) {
   const [set, group] = useState('Alle')
+  const [editing, edit] = useState<Item<Sticker>>()
   const ref = useRef<HTMLInputElement>(null)
   async function add(file: File) {
     const image = await picture(file)
@@ -436,6 +536,14 @@ function Stickers({ r, filter }: Props) {
   }
   return (
     <>
+      {editing && (
+        <Rename
+          title="Sticker bearbeiten"
+          item={editing}
+          close={() => edit(undefined)}
+          save={(fields) => r.write({ ...editing, ...fields })}
+        />
+      )}
       <Btn icon={ImagePlus} onClick={() => ref.current?.click()}>
         Bild importieren
       </Btn>
@@ -486,14 +594,7 @@ function Stickers({ r, filter }: Props) {
                   active={s.favorite}
                   onClick={() => r.write({ ...s, favorite: !s.favorite })}
                 />
-                <Btn
-                  label="Name und Set"
-                  icon={Pencil}
-                  onClick={() => {
-                    const name = prompt('Stickername', s.name)
-                    if (name) void r.write({ ...s, name, set: prompt('Set', s.set) || s.set })
-                  }}
-                />
+                <Btn label="Name und Set" icon={Pencil} onClick={() => edit(s)} />
               </div>
             </div>
           ))}

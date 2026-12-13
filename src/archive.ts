@@ -1,4 +1,3 @@
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { z } from 'zod'
 import { db, hash, integrate, transaction, type Local, type Revision } from './db'
 import { tools } from './model'
@@ -122,7 +121,8 @@ export function revisions(data: unknown) {
   }
   return out.data as Revision[]
 }
-export async function archive(book: string) {
+export async function archive(book: string, progress?: (s: string) => void) {
+  const { ZipWriter, BlobWriter, BlobReader, TextReader } = await import('@zip.js/zip.js')
   const { file, edits, view, indexes } = await db.transaction(
     'r',
     [db.files, db.heads, db.pages, db.views],
@@ -135,23 +135,50 @@ export async function archive(book: string) {
   )
   if (!file) throw Error('Original-PDF fehlt.')
   const manifest = { schema: 1, book, edits, view, indexes }
-  const zipped = zipSync(
-    {
-      'Original.pdf': [new Uint8Array(await file.blob.arrayBuffer()), { level: 0 }],
-      'Buch.json': strToU8(JSON.stringify(manifest)),
-    },
-    { level: 4 },
-  )
-  return new Blob([new Uint8Array(zipped)], { type: 'application/zip' })
-}
-export async function restore(file: Blob) {
-  const files = unzipSync(new Uint8Array(await file.arrayBuffer()), {
-    filter: (e) => ['Original.pdf', 'Buch.json'].includes(e.name) && e.originalSize < 2 ** 31,
+  const writer = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false })
+  await writer.add('Original.pdf', new BlobReader(file.blob), {
+    level: 0,
+    onprogress: (n, total) => progress?.('Original sichern · ' + Math.round((n / total) * 100) + ' %'),
   })
-  if (!files['Buch.json'] || !files['Original.pdf']) throw Error('Kein vollständiges Buch-Archiv.')
-  const data = JSON.parse(strFromU8(files['Buch.json']))
-  const blob = new Blob([new Uint8Array(files['Original.pdf'])], { type: 'application/pdf' })
-  const book = await hash(blob)
+  progress?.('Notizen und Bilder sichern …')
+  await writer.add('Buch.json', new TextReader(JSON.stringify(manifest)), { level: 4 })
+  return writer.close()
+}
+async function extractArchive(file: Blob, progress?: (s: string) => void) {
+  const { ZipReader, BlobReader, BlobWriter, TextWriter } = await import('@zip.js/zip.js')
+  const reader = new ZipReader(new BlobReader(file), {
+    useWebWorkers: false,
+    checkSignature: true,
+    checkOverlappingEntry: true,
+  })
+  try {
+    const files = await reader.getEntries()
+    const pdf = files.find((e) => e.filename === 'Original.pdf')
+    const meta = files.find((e) => e.filename === 'Buch.json')
+    if (
+      !pdf ||
+      !meta ||
+      pdf.directory ||
+      meta.directory ||
+      meta.uncompressedSize >= 2 ** 31 ||
+      files.length !== 2
+    )
+      throw Error()
+    const data = JSON.parse(await meta.getData(new TextWriter()))
+    const blob = await pdf.getData(new BlobWriter('application/pdf'), {
+      onprogress: (n, total) =>
+        progress?.('Original wiederherstellen · ' + Math.round((n / total) * 100) + ' %'),
+    })
+    return { data, blob }
+  } catch {
+    throw Error('Unvollständige oder beschädigte ZIP-Sicherung.')
+  } finally {
+    await reader.close()
+  }
+}
+export async function restore(file: Blob, progress?: (s: string) => void) {
+  const { data, blob } = await extractArchive(file, progress)
+  const book = await hash(blob, (p) => progress?.('Original prüfen · ' + Math.round(100 * p) + ' %'))
   if (book !== data.book || data.schema !== 1)
     throw Error('Originaldatei oder Sicherungsversion stimmt nicht überein.')
   const edits = revisions(data.edits),

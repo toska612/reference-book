@@ -214,3 +214,49 @@ test('notes and sheets referencing the same book page print that page only once'
   expect(plan(all, o).notes).toHaveLength(3)
   expect(plan(all, { ...o, skip: ['Notizblatt'] }).notes).toHaveLength(2)
 })
+
+test('resumes a PDF download at the first missing range after a client restart', async () => {
+  const length = 4 * 1024 * 1024
+  const source = { id: '2', name: 'buch-test.pdf', size: String(length + 3) }
+  const get = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(new Uint8Array(length), { status: 206 }))
+    .mockRejectedValueOnce(Error('Verbindung verloren'))
+    .mockResolvedValueOnce(new Response(new Uint8Array([5, 6, 7]), { status: 206 }))
+  vi.stubGlobal('fetch', get)
+  const client = () => new Drive('simuliert', 'person', new AbortController().signal)
+  await expect(client().get(source)).rejects.toThrow('Verbindung verloren')
+  expect(await db.parts.count()).toBe(1)
+  const result = await client().get(source)
+  expect(result.size).toBe(length + 3)
+  expect(new Uint8Array(await result.slice(length).arrayBuffer())).toEqual(new Uint8Array([5, 6, 7]))
+  expect(get.mock.calls[2][1].headers.get('Range')).toBe('bytes=4194304-4194306')
+  expect(await db.parts.count()).toBe(0)
+})
+
+test('keeps the remote sheet revision received while an offline draft is open', async () => {
+  const first = await save(id, 'draft', sheet)
+  device = 'tablet'
+  await save(id, 'draft', { ...sheet, text: 'Tablet' })
+  device = 'mac'
+  await save(id, 'draft', { ...sheet, text: 'Mac' }, false, first.clock)
+  expect((await db.heads.get('draft'))!.versions.map((v) => (v.value as Sheet).text).sort()).toEqual([
+    'Mac',
+    'Tablet',
+  ])
+})
+
+test('Drive reports a full storage quota without consuming a pending edit', async () => {
+  await save(id, 'new', sheet)
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'storageQuotaExceeded' }), { status: 403 }),
+      ),
+  )
+  const remote = new Drive('simuliert', 'person', new AbortController().signal)
+  await expect(reconcile(remote)).rejects.toThrow('Google Drive ist voll')
+  expect(await db.pending.count()).toBe(2)
+})

@@ -143,7 +143,7 @@ function App() {
     wait(restoreZip ? 'Sicherung prüfen …' : 'PDF öffnen …')
     try {
       const title = target.current || (/^vsv[\s._-]*vak(?:\b|_)/i.test(f.name) ? 'VSV VAk' : '')
-      const id = restoreZip ? await restore(f) : await importPDF(f, title, wait)
+      const id = restoreZip ? await restore(f, wait) : await importPDF(f, title, wait)
       await open(id)
       if (restoreZip) notice('Sicherung wiederhergestellt.')
     } catch (e) {
@@ -158,7 +158,7 @@ function App() {
     window.dispatchEvent(new Event('flush'))
     wait('Sicherung erstellen …')
     try {
-      await output(await archive(book.id), book.title + '.zip')
+      await output(await archive(book.id, wait), book.title + '.zip')
     } finally {
       wait('')
     }
@@ -205,8 +205,20 @@ function App() {
   const status = sync.conflicts.length ? sync.conflicts.length + ' Konflikte' : sync.status
   const entries =
     useLiveQuery(
-      () => db.heads.where('kind').anyOf('bookmark', 'collection', 'mark', 'sheet').toArray(),
-      [nav],
+      () =>
+        active || nav === 'Bibliothek'
+          ? []
+          : db.heads
+              .where('kind')
+              .anyOf(
+                nav === 'Lesezeichen'
+                  ? ['bookmark']
+                  : nav === 'Sammlungen'
+                    ? ['collection']
+                    : ['mark', 'sheet'],
+              )
+              .toArray(),
+      [nav, !!active],
     ) || []
   const links =
     nav === 'Lesezeichen'

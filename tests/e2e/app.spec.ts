@@ -289,3 +289,85 @@ for (const [width, height] of [
     await p.close()
   })
 }
+
+test('Ausschnitt, Tabellenübernahme, Bereichs-OCR und wiederholter Trackpad-Zoom', async ({
+  page: p,
+}) => {
+  await load(p)
+  await layout(p, 'single')
+  await pageNo(p, 4)
+  const surface = p.locator('[data-page="4"]')
+  await expect(surface.locator('.words')).toContainText('Rose')
+  await btn(p, 'Zeichenwerkzeuge').click()
+  await btn(p, 'Weitere Werkzeuge').click()
+  await btn(p, 'Tabelle').click()
+  const b = (await surface.boundingBox())!,
+    z = b.width / 595
+  await drag(p, surface, 45 * z, 349 * z, 345 * z, 82 * z)
+  await p.context().grantPermissions(['clipboard-write', 'clipboard-read'])
+  await btn(p, 'Text / Tabelle kopieren').click()
+  expect(await p.evaluate(() => navigator.clipboard.readText())).toBe('Rose\tRot\nRose\tRot')
+  await btn(p, 'Schließen').click()
+  await btn(p, 'Ausschnitt').click()
+  await drag(p, surface, 40 * z, 55 * z, 355 * z, 138 * z)
+  await btn(p, 'In Notizblatt').click()
+  await expect(field(p, 'Notizblatt-Text')).toBeVisible()
+  await expect.poll(async () => (await stored(p, 'mark'))[0]?.image).toMatch(/^data:image\/png/)
+  await btn(p, 'Blatt schließen').click()
+  await btn(p, 'Weitere Werkzeuge').click()
+  await btn(p, 'OCR-Bereich').click()
+  await drag(p, surface, 34 * z, 56 * z, 385 * z, 68 * z)
+  await expect(btn(p, 'Als Kapitel hinzufügen')).toBeVisible({ timeout: 30000 })
+  await btn(p, 'Auswahl aufheben').click()
+  const zoom = () => p.locator('.document').dispatchEvent('wheel', { deltaY: -25, ctrlKey: true })
+  await zoom()
+  await expect.poll(async () => (await surface.boundingBox())!.width).toBeGreaterThan(b.width * 1.1)
+  await zoom()
+  await expect.poll(async () => (await surface.boundingBox())!.width).toBeGreaterThan(b.width * 1.4)
+})
+
+test('PDF-Kommentare nach Autor gruppieren, suchen und zum Anker springen', async ({ page: p }) => {
+  await load(p)
+  await btn(p, 'Notizen').click()
+  await field(p, 'Anmerkungen im PDF').check()
+  const grouped = p.locator('section.entry').filter({ hasText: 'Mira' })
+  await expect(grouped.getByRole('button')).toHaveCount(2)
+  await p.getByPlaceholder('Notizen durchsuchen …').fill('Hinweis 3')
+  await expect(grouped.getByRole('button')).toHaveCount(1)
+  await grouped.getByRole('button').click()
+  await expect(field(p, 'Buchseite')).toHaveValue('5')
+})
+
+test('Langer Bildscan mit Textebene und Stickerbibliothek in einem zweiten Tablet-Profil', async ({
+  page: p,
+  browser,
+}) => {
+  await load(p, 'LangScan')
+  await expect(p.locator('[data-page="1"] .words')).toContainText('Inhaltsverzeichnis')
+  await btn(p, 'Ende').click()
+  const last = process.env.PAGES || '240'
+  await expect(field(p, 'Buchseite')).toHaveValue(last)
+  await expect(p.locator('[data-page="' + last + '"] .words')).toContainText('Beispielseite ' + last)
+  await btn(p, 'Zeichenwerkzeuge').click()
+  await btn(p, 'Sticker').click()
+  await p.locator('input[accept="image/*"]').setInputFiles('test-results/samples/Siegel.png')
+  await expect(btn(p, 'Siegel')).toBeVisible()
+  await btn(p, 'Menü').click()
+  const path = await download(p, 'ZIP-Sicherung')
+  const tablet = await browser.newPage({
+    viewport: { width: 820, height: 1180 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  await tablet.goto('/')
+  await field(tablet, 'Sicherungsdatei').setInputFiles(path)
+  await expect(field(tablet, 'Buchseite')).toHaveValue(last, { timeout: 16000 })
+  const surface = tablet.locator('[data-page="' + last + '"]')
+  await expect(surface.locator('.words')).toContainText('Beispielseite ' + last)
+  await btn(tablet, 'Sticker').tap()
+  await btn(tablet, 'Siegel').tap()
+  await surface.tap({ position: { x: 230, y: 380 } })
+  await expect(tablet.getByTestId('selected')).toBeVisible()
+  await expect.poll(async () => (await stored(tablet, 'mark'))[0]?.page).toBe(+last)
+  await tablet.close()
+})

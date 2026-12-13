@@ -7,6 +7,7 @@ for (const [file, count] of [
   ['Text', 8],
   ['Scan', 3],
   ['Lang', Number(process.env.PAGES || 240)],
+  ['LangScan', Number(process.env.PAGES || 240)],
 ]) {
   const doc = await PDFDocument.create()
   doc.setTitle('Beispiel · ' + file)
@@ -15,6 +16,8 @@ for (const [file, count] of [
   doc.setModificationDate(new Date(0))
   const regular = await doc.embedFont(StandardFonts.TimesRoman)
   const pages = Array.from({ length: count }, () => doc.addPage([595, 842]))
+  const c = createCanvas(1190, 1684),
+    g = c.getContext('2d')
   for (const [i, p] of pages.entries()) {
     const lines = [
       [i === 0 ? 'Inhaltsverzeichnis' : i === 1 ? '1 Die Blumenwiese' : '2 Der Rosengarten', 30],
@@ -30,9 +33,7 @@ for (const [file, count] of [
           ]),
       ['Beispielseite ' + (i + 1), 14],
     ]
-    if (file === 'Scan') {
-      const c = createCanvas(1190, 1684),
-        g = c.getContext('2d')
+    if (file === 'Scan' || file === 'LangScan') {
       g.fillStyle = 'white'
       g.fillRect(0, 0, c.width, c.height)
       g.fillStyle = 'black'
@@ -40,8 +41,17 @@ for (const [file, count] of [
         g.font = n * 2 + 'px sans-serif'
         g.fillText(s, 100, 200 + j * 130)
       })
-      const img = await doc.embedPng(c.toBuffer('image/png'))
+      const img =
+        file === 'LangScan'
+          ? await doc.embedJpg(c.toBuffer('image/jpeg', 82))
+          : await doc.embedPng(c.toBuffer('image/png'))
       p.drawImage(img, { x: 0, y: 0, width: 595, height: 842 })
+      if (file === 'LangScan') {
+        // Simulate the invisible text layer of an already recognised scan.
+        lines.forEach(([s, n], j) =>
+          p.drawText(s, { font: regular, size: n, x: 50, y: 742 - j * 65, opacity: 0 }),
+        )
+      }
     } else {
       lines.forEach(([s, n], j) =>
         p.drawText(s, { font: regular, size: n, x: 60, y: 744 - j * 54, color: rgb(0.21, 0.14, 0.18) }),
@@ -58,6 +68,23 @@ for (const [file, count] of [
           p.drawText('Rot', { x: 300, y: 460 - 32 * j, size: 18 })
         }
       }
+    }
+  }
+  if (file === 'Text') {
+    for (const [i, author] of ['Mira', 'Kim', 'Mira'].entries()) {
+      const page = pages[i + 2]
+      page.node.addAnnot(
+        doc.context.register(
+          doc.context.obj({
+            Type: 'Annot',
+            Subtype: 'Text',
+            Rect: [495, 650, 515, 670],
+            P: page.ref,
+            T: PDFString.of(author),
+            Contents: PDFString.of('Hinweis ' + (i + 1)),
+          }),
+        ),
+      )
     }
   }
   if (file === 'Lang') {

@@ -8,6 +8,8 @@ on:
       - "src/**"
       - "public/**"
       - "scripts/**"
+      - "tests/**"
+      - "playwright.config.ts"
       - "android/**"
       - "mac/**"
       - "package*.json"
@@ -25,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]
+        os: [macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -44,6 +46,7 @@ jobs:
           path: release/*.dmg
           if-no-files-found: error
           retention-days: 7
+      - run: npm run samples && node scripts/test-desktop.mjs
 
   android:
     if: github.event.repository.private == false

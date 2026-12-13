@@ -2,7 +2,7 @@ import { call } from './native'
 import { db, hash, integrate, transaction, setState, state, type Revision } from './db'
 import { revisions } from './archive'
 
-type Resource = { name: string; id: string }
+type Resource = { name: string; id: string; size?: string }
 export interface Remote {
   list(): Promise<Resource[]>
   get(file: Resource): Promise<Blob>
@@ -65,7 +65,7 @@ export class Drive implements Remote {
       const args = new URLSearchParams({
         spaces: 'appDataFolder',
         q: "trashed = false and 'appDataFolder' in parents",
-        fields: 'nextPageToken,files(id,name)',
+        fields: 'nextPageToken,files(id,name,size)',
         pageSize: '1000',
       })
       if (next) args.set('pageToken', next)
@@ -76,7 +76,37 @@ export class Drive implements Remote {
     return out
   }
   async get(file: Resource) {
-    return (await this.request(endpoint + '/files/' + encodeURIComponent(file.id) + '?alt=media')).blob()
+    const url = endpoint + '/files/' + encodeURIComponent(file.id) + '?alt=media'
+    const size = Number(file.size),
+      step = 4 * 1024 * 1024
+    if (!(size > step)) return (await this.request(url)).blob()
+    const id = this.account + ':' + file.id
+    const chunks: Blob[] = []
+    for (let start = 0; start < size; start += step) {
+      const end = Math.min(start + step, size)
+      const stored = await db.parts.get([id, start])
+      if (stored?.data.size === end - start) {
+        chunks.push(stored.data)
+        continue
+      }
+      const response = await this.request(url, {
+        headers: { Range: 'bytes=' + start + '-' + (end - 1) },
+      })
+      const data = await response.blob()
+      if (response.status === 200 && data.size === size) {
+        await db.parts.where('id').equals(id).delete()
+        return data
+      }
+      if (response.status !== 206 || data.size !== end - start)
+        throw Error('Download unvollständig. Der nächste Abgleich setzt ihn fort.')
+      await db.parts.put({ id, start, data })
+      chunks.push(data)
+    }
+    const blob = new Blob(chunks, {
+      type: file.name.endsWith('.pdf') ? 'application/pdf' : 'application/json',
+    })
+    await db.parts.where('id').equals(id).delete()
+    return blob
   }
   async put(name: string, blob: Blob) {
     const key = sessionKey(this.account + ':' + name)

@@ -21,6 +21,7 @@ class Library extends Dexie {
   views!: Table<Local, string>
   pages!: Table<IndexPage, string>
   pending!: Table<Revision, string>
+  parts!: Table<{ id: string; start: number; data: Blob }, [string, number]>
   state!: Table<{ id: string; data: string }, string>
   constructor() {
     super('BuchApp')
@@ -32,6 +33,7 @@ class Library extends Dexie {
       pending: 'rev,key',
       state: 'id',
     })
+    this.version(2).stores({ parts: '[id+start],id' })
   }
 }
 export const db = new Library()

@@ -71,6 +71,44 @@ export function Modal({
     </dialog>
   )
 }
+export function Rename({
+  title,
+  item,
+  save,
+  close,
+}: {
+  title: string
+  item: { name: string; set: string }
+  save: (fields: { name: string; set: string }) => Promise<unknown>
+  close: () => void
+}) {
+  const [name, change] = useState(item.name),
+    [group, move] = useState(item.set)
+  return (
+    <Modal title={title} close={close}>
+      <form
+        className="form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (name.trim() && group.trim())
+            save({ name: name.trim(), set: group.trim() }).then(close).catch(alertError)
+        }}
+      >
+        <label className="field">
+          Name
+          <input autoFocus required value={name} onChange={(e) => change(e.target.value)} />
+        </label>
+        <label className="field">
+          Set
+          <input required value={group} onChange={(e) => move(e.target.value)} />
+        </label>
+        <Btn type="submit" className="primary" disabled={!name.trim() || !group.trim()}>
+          Speichern
+        </Btn>
+      </form>
+    </Modal>
+  )
+}
 export function Check({ label, on, set }: { label: string; on: boolean; set: (b: boolean) => void }) {
   return (
     <label className="check">

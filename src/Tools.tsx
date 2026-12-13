@@ -35,7 +35,7 @@ import {
 } from 'lucide-react'
 import { type Workspace } from './workspace'
 import { tools, colors, uid, type Tool, type Style, type Item, type Mark } from './model'
-import { Btn, Bow, Modal, Check as Toggle, Field, Slider, alertError } from './ui'
+import { Btn, Bow, Modal, Rename, Check as Toggle, Field, Slider, alertError } from './ui'
 import { readAloud, output, png } from './native'
 import { db, pageKey, save } from './db'
 const basics = {
@@ -166,6 +166,7 @@ export function ToolsMenu({ r }: { r: Workspace }) {
   )
 }
 export function Styles({ r }: { r: Workspace }) {
+  const [editing, edit] = useState<Workspace['presets'][number]>()
   const m = r.object,
     [s, set] = useState<Style>(() => {
       const { color, fill, width, alpha, font, size, align, start, end, lock, usePressure } =
@@ -255,6 +256,14 @@ export function Styles({ r }: { r: Workspace }) {
           Übernehmen
         </Btn>
         <h3>Werkzeugsets</h3>
+        {editing && (
+          <Rename
+            title="Werkzeug bearbeiten"
+            item={editing}
+            close={() => edit(undefined)}
+            save={(fields) => r.write({ ...editing, ...fields })}
+          />
+        )}
         <div className="row">
           <input aria-label="Set" value={group} onChange={(e) => groupName(e.target.value)} />
           <input placeholder="Name" value={name} onChange={(e) => label(e.target.value)} />
@@ -282,11 +291,7 @@ export function Styles({ r }: { r: Workspace }) {
             <Btn onClick={() => r.takePreset(p)}>
               {p.set} · {p.name}
             </Btn>
-            <Btn
-              label="Umbenennen"
-              icon={PenLine}
-              onClick={() => r.write({ ...p, name: prompt('Name', p.name) || p.name })}
-            />
+            <Btn label="Umbenennen" icon={PenLine} onClick={() => edit(p)} />
             <Btn
               label="Favorit"
               icon={Star}

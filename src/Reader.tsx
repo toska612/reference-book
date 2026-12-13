@@ -390,7 +390,10 @@ export function Reader(props: ReaderProps) {
               icon={Archive}
               onClick={() => {
                 close()
-                r.backup()
+                void r
+                  .local()
+                  .then(() => r.backup())
+                  .catch(alertError)
               }}
             >
               ZIP-Sicherung
@@ -751,7 +754,7 @@ function Speech({ r }: { r: Workspace }) {
   }, [])
   const speak = async (all: boolean) =>
     readAloud(
-      await r.allText(all ? r.pages.slice(r.pages.indexOf(r.v.page)) : [r.v.page]),
+      await r.allText(all ? r.pages.slice(r.pages.indexOf(r.v.page)) : [r.v.page], all ? r.v.y : 0),
       voice === 'System' ? '' : voice,
     )
   return (
@@ -760,7 +763,7 @@ function Speech({ r }: { r: Workspace }) {
         <Field label="Stimme" value={voice} set={set} options={['System', ...new Set(list)]} />
         {r.selectedText && <Btn onClick={() => readAloud(r.selectedText!.text, voice)}>Auswahl</Btn>}
         <Btn onClick={() => speak(false)}>Aktuelle Seite</Btn>
-        <Btn onClick={() => speak(true)}>Ab aktueller Seite</Btn>
+        <Btn onClick={() => speak(true)}>Ab aktueller Position</Btn>
         <div className="row wrap">
           <Btn icon={Pause} onClick={() => speech('pause')}>
             Pause

@@ -115,6 +115,8 @@ export function Document({ r }: { r: Workspace }) {
   ])
   const current = scene.entries.find((e) => e.boxes.some((b) => b.n === v.page)) || scene.entries[0]
   const z = current?.z || 1
+  const zoomRef = useRef(z)
+  zoomRef.current = z
   useLayoutEffect(() => {
     r.reportScale(z)
   }, [z])
@@ -164,7 +166,7 @@ export function Document({ r }: { r: Workspace }) {
     function begin(e: TouchEvent) {
       if (e.touches.length === 2) {
         start = distance(e.touches)
-        base = z
+        base = zoomRef.current
         last = (e.touches[0].clientY + e.touches[1].clientY) / 2
       }
     }
@@ -180,7 +182,8 @@ export function Document({ r }: { r: Workspace }) {
     function wheel(e: WheelEvent) {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault()
-        r.zoom(z * Math.exp(-e.deltaY * 0.008))
+        zoomRef.current = clamp(zoomRef.current * Math.exp(-e.deltaY * 0.008), 0.08, 6)
+        r.zoom(zoomRef.current)
       }
     }
     el.addEventListener('touchstart', begin, { passive: true })
@@ -271,8 +274,13 @@ export function SheetPane({ r }: { r: Workspace }) {
         <input
           aria-label="Blatttitel"
           className="title"
-          value={sheet.name}
-          onChange={(e) => void r.write({ ...sheet, name: e.target.value })}
+          key={sheet.id}
+          defaultValue={sheet.name}
+          onBlur={(e) => {
+            const name = e.target.value.trim() || sheet.name
+            e.target.value = name
+            if (name !== sheet.name) void r.write({ ...sheet, name }).catch(alertError)
+          }}
         />
         <Btn
           label={big ? 'Verkleinern' : 'Vergrößern'}

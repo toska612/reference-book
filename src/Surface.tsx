@@ -333,8 +333,15 @@ export function Surface({
     }
     if (read && !selectable) return
     const d: Drag = { pointer: e.pointerId, start: a, points: [a] }
-    if (hand || (touch && !selectable && !['sticker', 'comment', 'text', 'free'].includes(tool))) {
+    if (
+      hand ||
+      (touch && !m && tool === 'select') ||
+      (touch &&
+        !selectable &&
+        !['sticker', 'comment', 'text', 'free', 'area', 'table', 'zoom', 'ocr', 'lens'].includes(tool))
+    ) {
       if (hand && touch) return
+      if (tool === 'select') r.select('')
       d.pan = { x: e.clientX, y: e.clientY }
     } else if (selectable) {
       r.select(m?.id || '')
@@ -464,7 +471,8 @@ export function Surface({
         r.choose('read')
         return
       }
-      const data = slice(await raster(p, 3), box, s)
+      r.choose('read')
+      const data = slice(await raster(p, 3, config), box, s)
       if (tool === 'ocr') {
         r.notice('Ausschnitt wird lokal erkannt …')
         const found = await recognize(data, v.language, box)
@@ -477,7 +485,6 @@ export function Surface({
           box,
           text: extract(words?.filter((w) => inside(w, box)) || [], tool === 'table'),
         })
-      r.choose('read')
       return
     }
     if (['underline', 'wave', 'strike', 'marker'].includes(tool)) {
@@ -674,12 +681,18 @@ export function Surface({
 export function SheetInput({ r, sheet }: { r: Workspace; sheet: Item<Sheet> }) {
   const [text, set] = useState(sheet.text),
     latest = useRef(sheet),
+    base = useRef(r.live.find((h) => h.key === sheet.id)?.versions[0].clock),
     dirty = useRef(false)
   latest.current = { ...sheet, text }
   function flush() {
     if (dirty.current) {
       dirty.current = false
-      r.write(latest.current).catch(alertError)
+      r.write(latest.current, base.current)
+        .then((v) => (base.current = v.clock))
+        .catch((e) => {
+          dirty.current = true
+          alertError(e)
+        })
     }
   }
   useEffect(() => {

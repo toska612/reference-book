@@ -93,9 +93,12 @@ export function useReader(props: ReaderProps) {
     useLiveQuery(
       () =>
         db.heads
-          .where('kind')
-          .anyOf('mark', 'sheet', 'labels', 'toc', 'collection', 'sticker', 'preset', 'bookmark')
-          .filter((h) => h.book === id || h.book === '*')
+          .where('[book+kind]')
+          .anyOf([
+            ...['mark', 'sheet', 'labels', 'toc', 'collection', 'bookmark'].map((k) => [id, k]),
+            ['*', 'sticker'],
+            ['*', 'preset'],
+          ])
           .toArray(),
       [id],
     ) ?? defaults
@@ -396,14 +399,20 @@ export function useReader(props: ReaderProps) {
     setText(null)
     window.getSelection()?.removeAllRanges()
   }
-  async function allText(list: number[]) {
+  async function allText(list: number[], startY = 0) {
     const texts: string[] = []
-    for await (const p of readPages(id, list)) texts.push(extract(p.words))
+    for await (const p of readPages(id, list))
+      texts.push(
+        extract(startY && p.page === list[0] ? p.words.filter((w) => w.y + w.h >= startY) : p.words),
+      )
     return texts.join('\n\n')
   }
   const [forcePage, force] = useState(0)
   useEffect(() => {
-    if (v.paused && !forcePage) return
+    if (v.paused && !forcePage) {
+      setProgress((p) => ({ ...p, active: false, page: 0 }))
+      return
+    }
     const controller = new AbortController(),
       signal = controller.signal
     ;(async () => {
