@@ -1,0 +1,85 @@
+import type {Box,Chapter,IndexPage,Mapping,Word} from './model'
+import {db,pageKey} from './db'
+export const clean=(s:string)=>s.replace(/\u00ad/g,'').replace(/(\p{L})[-‐]\s*\n\s*(?=\p{Ll})/gu,'$1').replace(/\s+/g,' ').trim()
+export function extract(words:Word[],table=false){
+ let out='',prev:Word|undefined
+ for(const w of words){
+ if(prev)out+=w.line!==prev.line?'\n':table&&w.x-(prev.x+prev.w)>w.h?'\t':' '
+ out+=w.s;prev=w
+ }
+ return table?out:clean(out)
+}
+export const inside=(w:Box,b:Box)=>w.x+w.w/2>=b.x&&w.x+w.w/2<=b.x+b.w&&w.y+w.h/2>=b.y&&w.y+w.h/2<=b.y+b.h
+export function byLine(words:Word[]){
+ const lines=new Map<number,Word[]>()
+ for(const w of words){if(!lines.has(w.line))lines.set(w.line,[]);lines.get(w.line)!.push(w)}
+ return [...lines.values()]
+}
+export function bounds(ws:Box[]):Box{
+ const x=Math.min(...ws.map(w=>w.x)),y=Math.min(...ws.map(w=>w.y))
+ return {x,y,w:Math.max(...ws.map(w=>w.x+w.w))-x,h:Math.max(...ws.map(w=>w.y+w.h))-y}
+}
+export const defaultSearch={q:'',mode:'phrase',sensitive:false,from:false,scope:'book'}
+export type Query=typeof defaultSearch
+export type Hit={page:number;words:Word[];snippet:string}
+export function matches(index:IndexPage,q:Query):Hit[]{
+ const normal=(s:string)=>q.sensitive?s:s.toLocaleLowerCase('de')
+ const needle=normal(clean(q.q))
+ if(!needle)return []
+ const positions:number[]=[],ws=index.words
+ let text=''
+ for(const [i,w] of ws.entries()){
+ if(i&&ws[i-1].line!==w.line&&/[\p{L}][-‐]$/u.test(text)&&/^\p{Ll}/u.test(w.s)){
+ text=text.slice(0,-1);positions.pop()
+ }else if(i){text+=' ';positions.push(i)}
+ const word=normal(w.s.replace(/\u00ad/g,''))
+ text+=word;for(let j=0;j<word.length;j++)positions.push(i)
+ }
+ const terms=q.mode==='phrase'?[needle]:[...new Set(needle.split(' '))]
+ if(q.mode==='all'&&!terms.every(t=>text.includes(t)))return []
+ const hits=new Map<number,Hit>()
+ for(const term of terms){
+ let at=text.indexOf(term)
+ while(at>=0){
+ const start=positions[at],end=positions[at+term.length-1]+1
+ hits.set(start,{page:index.page,words:ws.slice(start,end),snippet:extract(ws.slice(Math.max(start-3,0),end+5))})
+ at=text.indexOf(term,at+term.length)
+ }
+ }
+ return [...hits.entries()].sort(([a],[b])=>a-b).map(([,h])=>h)
+}
+export async function* readPages(book:string,pages:number[]){
+ for(let i=0;i<pages.length;i+=18){
+ const batch=await db.pages.bulkGet(pages.slice(i,i+18).map(p=>pageKey(book,p)))
+ for(const row of batch)if(row)yield row
+ }
+}
+export function roman(n:number){
+ if(n<=0||n>3999)return String(n)
+ let s=''
+ for(const [v,k] of [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']] as const)while(n>=v){s+=k;n-=v}
+ return s
+}
+export function label(page:number,original:string[],maps:Mapping[]){
+ const m=maps.filter(a=>a.page<=page).sort((a,b)=>b.page-a.page)[0]
+ if(!m)return original[page-1]||String(page)
+ const n=m.first+page-m.page
+ return m.prefix+(m.format==='i'?roman(n).toLowerCase():m.format==='I'?roman(n):String(n))
+}
+export function chapterAt(toc:Chapter[],p:number,y=Infinity){
+ return toc.filter(t=>t.page<p||t.page===p&&(t.y||0)<=y).sort((a,b)=>a.page-b.page||(a.y||0)-(b.y||0)).at(-1)
+}
+export function suggestions(index:IndexPage,printed:boolean,lookup:(s:string)=>number){
+ const lines=byLine(index.words),heights=index.words.map(w=>w.h).sort((a,b)=>a-b),mid=heights[Math.floor(heights.length/2)]||12
+ const result:Chapter[]=[]
+ for(const line of lines){
+ const s=extract(line),h=Math.max(...line.map(w=>w.h))
+ if(!s||s.length>150)continue
+ const m=s.match(/^(.+?)(?:\s+|[.·…]{2,})\s*(\d+|[ivxlcdm]+)$/i)
+ const num=s.match(/^\d+(?:\.\d+)*\.?\s+/)
+ const depth=num?(num[0].match(/\.\d/g)||[]).length:0
+ if(printed&&m)result.push({name:m[1].replace(/[.·…\s]+$/,'').trim(),page:lookup(m[2]),depth})
+ else if(!printed&&s.length<92&&(h>mid*1.23||num||/^(Kapitel|Teil|Abschnitt)\s/i.test(s)))result.push({name:s,page:index.page,y:line[0].y,depth})
+ }
+ return result
+}

@@ -1,0 +1,226 @@
+import {useEffect,useMemo,useRef,useState} from 'react'
+import {useLiveQuery} from 'dexie-react-hooks'
+import {type Book,type Item,type View,type IndexPage,type Mark,type Sheet,type Sticker,type Bookmark,type Collection,type Value,type Box,type Point,type Tool,type Chapter,type Preset,type Style,type Panel,type Word,pagesOf,styleFor,uid,clamp} from './model'
+import {current,db,items,pageKey,save,valueOf,type Head,type Clock} from './db'
+import {chapterAt,defaultSearch,label,matches,readPages,type Hit,extract,bounds,byLine} from './text'
+import {type PDF,indexOne,stopOCR} from './pdf'
+import {stickerArt} from './art'
+import {alertError,pause,usePref,type Notice} from './ui'
+import {tablet,speech} from './native'
+
+type Change={id:string;old:Value|null;next:Value|null}
+type Location={page:number;y:number;collection:string}
+export type ModalName='view'|'more'|'styles'|'toc'|'labels'|'collection'|'ocr'|'print'|'speak'|'document'|'drive'|'settings'|'files'|'selection'|'tabs'|''
+export type ReaderProps={book:Item<Book>;pdf:PDF;initial:View;notice:Notice;home:()=>void;openFile:()=>void;status:string;cloud:()=>void;settings:()=>void;tabs:()=>void;close:()=>void;backup:()=>void}
+const defaults:Head[]=[]
+const builtin=stickerArt.map(([name,src,ratio],i):Item<Sticker>=>({kind:'sticker',name,src,ratio,id:'builtin'+i,set:'Coquette',favorite:false}))
+export function useReader(props:ReaderProps){
+ const {book,pdf,initial,notice}=props,id=book.id
+ const [v,setView]=useState(initial)
+ const update=(patch:Partial<View>)=>setView(prev=>({...prev,...patch}))
+ const live=useLiveQuery(()=>db.heads.where('kind').anyOf('mark','sheet','labels','toc','collection','sticker','preset','bookmark').filter(h=>h.book===id||h.book==='*').toArray(),[id])??defaults
+ const marks=useMemo(()=>items<Mark>(live,'mark'),[live])
+ const sheets=items<Sheet>(live,'sheet'),sheet=sheets.find(x=>x.id===v.sheet)
+ const collections=items<Collection>(live,'collection'),collection=collections.find(c=>c.id===v.collection)
+ const pages=useMemo(()=>collection?.pages||pagesOf(book.count),[collection?.pages,book.count])
+ const bookmarks=items<Bookmark>(live,'bookmark').sort((a,b)=>a.page-b.page||a.y-b.y)
+ const stickers=[...builtin.filter(s=>!live.some(x=>x.key===s.id)),...items<Sticker>(live,'sticker')]
+ const presets=items<Preset>(live,'preset').sort((a,b)=>a.order-b.order)
+ const own=items<Extract<Value,{kind:'toc'}>>(live,'toc')[0]?.items||[]
+ const maps=items<Extract<Value,{kind:'labels'}>>(live,'labels')[0]?.items||[]
+ const toc=own.length?own:book.outline
+ const chapter=chapterAt(toc,v.page)
+ const printed=(p:number)=>label(p,book.labels,maps)
+ const lookup=(t:string)=>pagesOf(book.count).find(n=>printed(n).toLowerCase()===t.trim().toLowerCase())||0
+ const [modal,dialog]=useState<ModalName>('')
+ const [tool,setTool]=useState<Tool>('read')
+ const [selected,select]=useState('')
+ const object=marks.find(m=>m.id===selected)
+ const [editing,edit]=useState('')
+ const [sticker,pick]=useState(stickers[0])
+ const [styles,storeStyles]=usePref<Partial<Record<Tool,Style>>>('styles',{})
+ const [repeat,setRepeat]=usePref('repeat',true),[distort,setDistort]=usePref('distort',false),[paper,setPaper]=usePref('paper','Punktiert')
+ const [noteSize,setNoteSize]=usePref('noteSize',16)
+ const [focus,setFocus]=useState(false),[presentation,present]=useState(false),[speed,scrollSpeed]=useState(0),[seconds,timer]=useState(0)
+ const [selectedText,setText]=useState<{page:number;words:Word[];text:string}|null>(null)
+ const [clip,setClip]=useState<{data:HTMLCanvasElement;page:number;text:string;box:Box}|null>(null)
+ const [candidate,addCandidate]=useState<Chapter>()
+ const [draft,setDraft]=useState<Item<Collection>>()
+ const [checked,check]=useState<number[]>([])
+ const [jump,setJump]=useState({page:v.page,y:v.y,seq:0,x:0})
+ const [progress,setProgress]=useState({done:0,scans:0,active:false,page:0})
+ const [query,search]=useState({...defaultSearch,scope:v.collection?'collection':'book'})
+ const [results,setResults]=useState<Hit[]>([])
+ const [hit,setHit]=useState(-1)
+ const [space,hold]=useState(false)
+ const [scale,reportScale]=useState(1)
+ const [zoomBox,setZoomBox]=useState<{page:number;box:Box}>()
+ const [source,setSource]=useState<'pdf'|'own'>(book.outline.length?'pdf':'own')
+ const [editingSheet,setEditingSheet]=useState(false)
+ const prev=useRef<Location[]>([]),next=useRef<Location[]>([])
+ const undo=useRef<Change[][]>([]),redo=useRef<Change[][]>([])
+ const copy=useRef<Mark>(null)
+ const view=useRef(v);view.current=v
+ const style=styles[tool]||styleFor(tool)
+ const changeStyle=(delta:Partial<Style>,which=tool)=>storeStyles(prev=>({...prev,[which]:{...styleFor(which),...prev[which],...delta}}))
+ const choose=(t:Tool)=>{setTool(t);select('');setText(null);setClip(null);if(!['read','hand'].includes(t))update({drawing:true})}
+ const panel=(name:Panel)=>{update({panel:name,side:true});dialog('')}
+ const local=()=>db.views.put({...view.current,id,visited:Date.now()})
+ useEffect(()=>{const t=setTimeout(()=>void local().catch(alertError),140);return ()=>clearTimeout(t)},[v])
+ useEffect(()=>{
+ const flush=()=>void local().catch(alertError)
+ window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',flush)
+ return ()=>{flush();window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',flush);speech('cancel');void stopOCR()}
+ },[])
+ useEffect(()=>{
+ const t=setTimeout(async()=>{
+ const pos=current(await db.heads.get(id+':pos'))
+ if(pos?.kind!=='position'||pos.page!==v.page||Math.abs(pos.y-v.y)>8)await save(id,id+':pos',{kind:'position',page:v.page,y:v.y})
+ },650)
+ return ()=>clearTimeout(t)
+ },[v.page,Math.round(v.y/8)])
+ function go(page:number,y=0,remember=true,scope=v.collection,x=0){
+ if(page<1||page>book.count)return
+ if(remember){prev.current.push({page:v.page,y:v.y,collection:v.collection});next.current=[]}
+ if(scope&&!collections.find(c=>c.id===scope)?.pages.includes(page))scope=''
+ update({page,y,collection:scope,...(tablet&&innerWidth<1100?{side:false}:{})})
+ setJump(j=>({page,y,seq:j.seq+1,x}))
+ }
+ function history(back:boolean){
+ const a=back?prev:next,b=back?next:prev,target=a.current.pop()
+ if(!target){notice('Keine weitere Position im Verlauf.');return}
+ b.current.push({page:v.page,y:v.y,collection:v.collection})
+ go(target.page,target.y,false,target.collection)
+ }
+ function step(delta:number){
+ const i=pages.indexOf(v.page),n=clamp(i+delta,0,pages.length-1)
+ go(pages[n],0,false)
+ }
+ function useCollection(c?:Item<Collection>){
+ search(old=>({...old,scope:c?'collection':'book'}))
+ go(c?.pages[0]||v.page,0,true,c?.id||'')
+ }
+ function setLayout(layout:View['layout']){update({layout,manual:true});dialog('')}
+ function zoom(z:View['zoom']){update({zoom:typeof z==='number'?clamp(z,.08,6):z})}
+ async function apply(changes:Change[],back=false){
+ await db.transaction('rw',[db.heads,db.pages,db.pending,db.files,db.views,db.state],async()=>{
+ for(const c of changes)await save(id,c.id,back?c.old:c.next)
+ })
+ }
+ async function commit(list:Item[],remove=false){
+ const changes=list.map(obj=>({id:obj.id,old:current(live.find(h=>h.key===obj.id)),next:remove?null:valueOf(obj)}))
+ await apply(changes)
+ undo.current.push(changes);if(undo.current.length>100)undo.current.shift()
+ redo.current=[]
+ }
+ async function revert(back=true){
+ const a=back?undo:redo,b=back?redo:undo
+ const list=a.current.pop();if(!list)return
+ await apply(list,back);b.current.push(list);select('');edit('')
+ }
+ function write(obj:Item,base?:Clock){return save(['sticker','preset'].includes(obj.kind)?'*':id,obj.id,valueOf(obj),false,base)}
+ function remove(obj:Item){select('');edit('');return commit([obj],true)}
+ function blank(tool:Tool,page:number,box:Box,sheet?:string):Item<Mark>{
+ return {kind:'mark',id:uid(),rotation:0,tool,page,sheet,...styleFor(tool),...styles[tool],...box}
+ }
+ async function place(m:Item<Mark>){
+ await commit([m])
+ if(['text','comment','free','sticker'].includes(m.tool)){choose('select');select(m.id);if(m.tool!=='sticker')edit(m.id)}
+ else if(!repeat)choose('read')
+ }
+ async function note(page=v.page,byChapter=false,img?:string,ratio=1){
+ const ch=byChapter?chapterAt(toc,page):undefined
+ const s:Item<Sheet>={id:uid(),kind:'sheet',page:ch?.page||page,paper,text:'',name:ch?.name||'Notizblatt · '+printed(page),chapter:ch?.name,size:noteSize}
+ await write(s)
+ if(img)await commit([{...blank('sticker',s.page,{x:40,y:70,w:Math.min(500,660*ratio),h:Math.min(500/ratio,660)},s.id),image:img}])
+ openSheet(s);setClip(null);dialog('')
+ }
+ function openSheet(s?:Item<Sheet>){update({sheet:s?.id||'',drawing:s?true:v.drawing});setEditingSheet(!!s);choose('read')}
+ function bookmark(toggle=false){
+ const exists=bookmarks.find(b=>b.page===v.page&&Math.abs(b.y-v.y)<5)
+ if(toggle&&exists)return remove(exists)
+ return write({id:uid(),kind:'bookmark',page:selectedText?.page||v.page,y:selectedText?.words[0]?.y??v.y,name:selectedText?.text.slice(0,60)||[chapter?.name,'S. '+printed(v.page)].filter(Boolean).join(' · '),color:'#9e4768'})
+ }
+ function newCollection(c?:Item<Collection>){setDraft(c||{kind:'collection',name:'',pages:checked.length?checked:[v.page],id:uid()});dialog('collection')}
+ function addHeading(depth:number){
+ const p=selectedText?.page||v.page
+ addCandidate({page:p,depth,name:selectedText?.text||'',y:selectedText?.words[0]?.y??v.y})
+ setText(null);dialog('toc')
+ }
+ function takePreset(p:Preset){choose(p.tool);changeStyle(p.style,p.tool);dialog('')}
+ function copyObject(){
+ if(object){copy.current=valueOf(object) as Mark;notice('Objekt kopiert.')}
+ else if(selectedText)void navigator.clipboard.writeText(selectedText.text).catch(alertError)
+ }
+ function pasteObject(){
+ const m=copy.current
+ if(m)void place({...m,id:uid(),x:m.x+12,y:m.y+12,page:sheet?.page||v.page,sheet:sheet?.id})
+ }
+ function picked(page:number,words:Word[],text=extract(words)){
+ if(!text)return
+ setText({page,words,text});setClip(null)
+ }
+ async function markup(t:Tool){
+ if(!selectedText)return
+ const {page,words}=selectedText
+ if(t==='comment'){
+ const p=words[0]||{x:60,y:70}
+ await place({...blank(t,page,{x:p.x,y:p.y,w:24,h:24}),text:selectedText.text+'\n'})
+ }else if(words.length)await commit(byLine(words).map(line=>blank(t,page,bounds(line))))
+ setText(null);window.getSelection()?.removeAllRanges()
+ }
+ async function allText(list:number[]){
+ const texts:string[]=[]
+ for await(const p of readPages(id,list))texts.push(extract(p.words))
+ return texts.join('\n\n')
+ }
+ const [forcePage,force]=useState(0)
+ useEffect(()=>{
+ if(v.paused&&!forcePage)return
+ const controller=new AbortController(),signal=controller.signal
+ ;(async()=>{
+ let scans=0,done=0
+ const order=forcePage?[forcePage]:[...new Set([v.page,...pagesOf(book.count)])]
+ for(const n of order){
+ if(signal.aborted)return
+ setProgress({done,scans,active:true,page:n})
+ const existing=await db.pages.get(pageKey(id,n))
+ let idx=existing
+ if(!existing||forcePage||v.autoOCR&&!existing.words.length&&!existing.ocr){
+ const p=await pdf.getPage(n);if(signal.aborted)return
+ idx=await indexOne(id,p,v.autoOCR||forcePage?v.language:undefined,!!forcePage,signal)
+ if(Math.abs(view.current.page-n)>3)p.cleanup()
+ }
+ if(!idx?.words.length&&!idx?.ocr)scans++
+ done++
+ if(done%4===0)await pause(15)
+ }
+ if(!signal.aborted){setProgress({done,scans,active:false,page:0});if(forcePage)force(0)}
+ })().catch(e=>{if(!signal.aborted){alertError(e);update({paused:true});force(0)}})
+ return ()=>controller.abort()
+ },[id,v.paused,v.autoOCR,v.language,forcePage])
+ const searchPages=query.scope==='collection'?pages:pagesOf(book.count)
+ const searchKey=query.scope==='chapter'?chapter?.name:''
+ useEffect(()=>{
+ let cancel=false
+ const t=setTimeout(async()=>{
+ if(!query.q.trim()){setResults([]);return}
+ const list=searchPages.filter(n=>(!query.from||searchPages.indexOf(n)>=searchPages.indexOf(v.page))&&(query.scope!=='chapter'||chapterAt(toc,n)?.name===chapter?.name))
+ const found:Hit[]=[]
+ for await(const p of readPages(id,list)){
+ if(cancel)return
+ found.push(...matches(p,query))
+ }
+ if(!cancel)setResults(found)
+ },130)
+ return ()=>{cancel=true;clearTimeout(t)}
+ },[query,Math.floor(progress.done/10),progress.active,searchKey,v.collection,forcePage])
+ function gotoHit(i:number){
+ if(!results.length)return
+ const n=(i+results.length)%results.length,target=results[n]
+ setHit(n);go(target.page,Math.max(0,target.words[0].y-80))
+ }
+ return {...props,id,v,view,update,live,marks,sheets,sheet,bookmarks,collections,collection,pages,stickers,presets,own,maps,toc,chapter,printed,lookup,modal,dialog,tool,choose,selected,select,object,editing,edit,sticker,pick,style,changeStyle,repeat,setRepeat,distort,setDistort,paper,setPaper,noteSize,setNoteSize,focus,setFocus,presentation,present,speed,scrollSpeed,seconds,timer,selectedText,setText,clip,setClip,candidate,addCandidate,draft,newCollection,checked,check,jump,setJump,progress,query,search,results,hit,setHit,space,hold,scale,reportScale,zoomBox,setZoomBox,source,setSource,editingSheet,setEditingSheet,panel,local,go,history,step,useCollection,setLayout,zoom,commit,revert,write,remove,blank,place,note,openSheet,bookmark,addHeading,takePreset,copyObject,pasteObject,picked,markup,allText,force,gotoHit}
+}
+export type Workspace=ReturnType<typeof useReader>
+

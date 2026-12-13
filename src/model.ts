@@ -6,7 +6,7 @@ export type Chapter={name:string;page:number;depth:number;y?:number}
 export type Book={kind:'book';title:string;author:string;count:number;size:number;cover:string;outline:Chapter[];labels:string[];first:Size;scan:boolean}
 export const tools={read:'Lesen',hand:'Hand',select:'Auswahl',pen:'Stift',marker:'Textmarker',erase:'Radierer',underline:'Unterstreichen',wave:'Wellenlinie',strike:'Durchstreichen',line:'Linie',arrow:'Pfeil',rect:'Rechteck',ellipse:'Ellipse',polygon:'Polygon',text:'Textfeld',free:'Freitext',comment:'Kommentar',sticker:'Sticker',area:'Ausschnitt',table:'Tabelle',zoom:'Bereichszoom',lens:'Lupe',ocr:'OCR-Bereich'}
 export type Tool=keyof typeof tools
-export type Style={color:string;fill:string;width:number;alpha:number;font:string;size:number;align:'left'|'center'|'right';start:string;end:string;lock:boolean;pressure:boolean}
+export type Style={color:string;fill:string;width:number;alpha:number;font:string;size:number;align:'left'|'center'|'right';start:string;end:string;lock:boolean;usePressure:boolean}
 export type Mark=Box & Style & {kind:'mark';tool:Tool;page:number;sheet?:string;rotation:number;image?:string;points?:Point[];text?:string;author?:string}
 export type Sheet={kind:'sheet';name:string;page:number;paper:string;text:string;chapter?:string;size:number}
 export type Bookmark={kind:'bookmark';name:string;page:number;y:number;color:string}
@@ -22,7 +22,7 @@ export type Panel='toc'|'pages'|'notes'|'bookmarks'|'collections'|'search'|'stic
 export type View={layout:Layout;manual:boolean;zoom:number|'page'|'width'|'auto';gap:number;cols:number;rtl:boolean;rotate:number;continuous:boolean;crop:'off'|'auto'|'manual';edges:number[];filter:string;light:string;dark:string;bg:string;links:boolean;bars:boolean;controls:boolean;panel:Panel;side:boolean;sideWidth:number;sheetWidth:number;sheet:string;collection:string;page:number;y:number;visited:number;layers:string[];language:string;paused:boolean;autoOCR:boolean;drawing:boolean}
 export const fresh=(width:number,tablet:boolean,outline=false):View=>({layout:width>=1050?'cover':'single',manual:false,zoom:'width',gap:12,cols:tablet?Math.min(5,Math.max(2,Math.floor(width/240))):3,rtl:false,rotate:0,continuous:true,crop:'off',edges:[5,5,5,5],filter:'Original',light:'#fff9f6',dark:'#49323d',bg:'#f3ebe9',links:false,bars:true,controls:true,panel:outline?'toc':'pages',side:!tablet,sideWidth:260,sheetWidth:360,sheet:'',collection:'',page:1,y:0,visited:Date.now(),layers:[],language:'deu+eng',paused:false,autoOCR:false,drawing:false})
 export const colors=['#fa87ae','#b199e9','#79c8a9','#ffab79','#49323d','#9e4768']
-export const styleFor=(tool:Tool):Style=>({color:tool==='marker'?colors[0]:tool==='underline'?colors[5]:colors[4],fill:tool==='comment'?'#fce5eb':'transparent',width:1.5,alpha:tool==='marker'?.3:1,font:'Inter',size:16,align:'left',start:'none',end:tool==='arrow'?'arrow':'none',lock:false,pressure:false})
+export const styleFor=(tool:Tool):Style=>({color:tool==='marker'?colors[0]:tool==='underline'?colors[5]:colors[4],fill:tool==='comment'?'#fce5eb':'transparent',width:1.5,alpha:tool==='marker'?.3:1,font:'Inter',size:16,align:'left',start:'none',end:tool==='arrow'?'arrow':'none',lock:false,usePressure:false})
 export const uid=()=>crypto.randomUUID() as string
 export const pagesOf=(n:number)=>Array.from({length:n},(_,i)=>i+1)
 export function rows(pages:number[],layout:Layout,cols:number,rtl=false){

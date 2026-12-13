@@ -1,0 +1,240 @@
+import {memo,useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointer} from 'react'
+import {useLiveQuery} from 'dexie-react-hooks'
+import {NotebookPen,Check,X} from 'lucide-react'
+import {db,pageKey} from './db'
+import {geometry,rect,resize,manualCrop,clamp,type Point,type Box,type Item,type Mark,type Sheet,type Sticker,type Word,type Size,type View} from './model'
+import {A4,hits,markPath,paint,paper,prepare,rotated,sheetText,images} from './art'
+import {indexOne,render,type Page,type PDF,optional,raster,findCrop,slice,recognize,destination,size} from './pdf'
+import {inside,extract,byLine,bounds} from './text'
+import {external,tablet} from './native'
+import {alertError,Btn} from './ui'
+import type {Workspace} from './workspace'
+export function cropFor(v:View,s:Size,crop?:Box){return v.crop==='auto'?crop:v.crop==='manual'?manualCrop(s,v.edges):undefined}
+export const filters:Record<string,string>={Original:'none',Creme:'sepia(.26)',Blush:'sepia(.32) hue-rotate(293deg)',Dunkel:'invert(.9) hue-rotate(180deg)',Umkehr:'invert(1)',Schwarzweiß:'grayscale(1)',Kontrast:'contrast(1.6)',Eigene:'url(#eigene)'}
+export function Filter({v}:{v:View}){
+ const channel=(i:number)=>[v.dark,v.light].map(s=>parseInt(s.slice(i,i+2),16)/255).join(' ')
+ return <svg width="0" height="0" style={{position:'absolute'}}><filter id="eigene" colorInterpolationFilters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="table" tableValues={channel(1)}/><feFuncG type="table" tableValues={channel(3)}/><feFuncB type="table" tableValues={channel(5)}/></feComponentTransfer></filter></svg>
+}
+export function useNear(){
+ const ref=useRef<HTMLDivElement>(null),[near,set]=useState(false)
+ useEffect(()=>{const obs=new IntersectionObserver(([entry])=>set(entry.isIntersecting),{rootMargin:'650px 240px'});if(ref.current)obs.observe(ref.current);return ()=>obs.disconnect()},[])
+ return [ref,near] as const
+}
+export const PdfCanvas=memo(function PdfCanvas({p,z,config,filter='none'}:{p:Page;z:number;config?:ReturnType<PDF['getOptionalContentConfig']>;filter?:string}){
+ const ref=useRef<HTMLCanvasElement>(null)
+ useEffect(()=>{
+ const c=ref.current!
+ const task=render(p,c,z,config)
+ task.promise.catch(e=>{if(e.name!=='RenderingCancelledException')alertError(e)})
+ return ()=>{task.cancel();c.width=0}
+ },[p,z,config])
+ return <canvas className="under" style={{filter}} ref={ref}/>
+})
+export function Thumbnail({pdf,page}:{pdf:PDF;page:number}){
+ const [ref,near]=useNear(),[p,set]=useState<Page>()
+ useEffect(()=>{let on=true;if(near)pdf.getPage(page).then(a=>{if(on)set(a)}).catch(alertError)
+ return ()=>{on=false}},[near,page,pdf])
+ return <div ref={ref} className="thumb" style={{aspectRatio:p?size(p).w/size(p).h:595/842}}>{p&&near&&<PdfCanvas p={p} z={230/size(p).w}/>}</div>
+}
+const TextLayer=memo(function TextLayer({words}:{words:Word[]}){
+ const ref=useRef<HTMLDivElement>(null)
+ useLayoutEffect(()=>{const nodes=Array.from(ref.current!.children) as HTMLElement[]
+ const widths=nodes.map(n=>n.offsetWidth)
+ nodes.forEach((n,i)=>n.style.transform='rotate('+(words[i].angle||0)+'rad) scaleX('+words[i].w/Math.max(1,widths[i])+')')
+ },[words])
+ return <div className="words" ref={ref}>{words.map((w,i)=><span key={i} data-word={i} style={{left:w.x,top:w.y,height:w.h,fontSize:w.h,lineHeight:1}}>{w.s}{' '}</span>)}</div>
+})
+type Link={box:Box;url?:string;dest?:unknown;title?:string}
+function Links({p,r}:{p:Page;r:Workspace}){
+ const [links,set]=useState<Link[]>([])
+ useEffect(()=>{let on=true;const vp=p.getViewport({scale:1})
+ p.getAnnotations().then(list=>{if(on)set(list.filter(a=>a.subtype==='Link'&&(a.url||a.dest)).map(a=>{
+ const [x,y,u,v]=vp.convertToViewportRectangle(a.rect)
+ return {box:rect({x,y},{x:u,y:v}),url:a.url,dest:a.dest,title:a.titleObj?.str}
+ }))}).catch(alertError)
+ return ()=>{on=false}},[p])
+ return <>{links.map((a,i)=><button key={i} className={'pdf-link '+(r.v.links?'lit':'')} title={a.url||a.title||'PDF-Verweis'} style={boxStyle(a.box)} onClick={async()=>{if(a.url){if(confirm('Externen Link öffnen?\n'+a.url))external(a.url)}else{const d=await destination(r.pdf,a.dest);if(d)r.go(d.page,d.y)}}}/>)}</>
+}
+const boxStyle=(b:Box)=>({left:b.x,top:b.y,width:b.w,height:b.h})
+type Drag={start:Point;initial?:Item<Mark>;corner?:string;points:Point[];draft?:Item<Mark>;pan?:Point;pointer:number;touchSelect?:boolean}
+export function Surface({r,page,s,z,p,crop,sheet,config}:{r:Workspace;page:number;s:Size;z:number;p?:Page;crop?:Box;sheet?:Item<Sheet>;config?:ReturnType<PDF['getOptionalContentConfig']>}){
+ const {v,tool}=r
+ const ref=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null),drag=useRef<Drag|null>(null)
+ const [tmp,draft]=useState<Item<Mark>>(),[area,setArea]=useState<Box>(),[polygon,poly]=useState<Point[]>([]),[lens,setLens]=useState<{x:number;y:number;data:string}>()
+ const idx=useLiveQuery(()=>sheet?undefined:db.pages.get(pageKey(r.id,page)),[page,r.id,sheet?.id])
+ const words=idx?.words
+ const g=geometry(s,crop,sheet?0:v.rotate)
+ const marks=r.marks.filter(m=>m.page===page&&(m.sheet||'')===(sheet?.id||''))
+ const chosen=marks.find(m=>m.id===r.selected)
+ const active=tmp&&tmp.id===chosen?.id?tmp:chosen
+ const read=tool==='read'&&!r.space
+ const grid=!sheet&&v.layout==='grid'
+ const notes=r.sheets.filter(n=>n.page===page)
+ const textEdit=sheet&&r.editingSheet&&read
+ useEffect(()=>{if(!sheet&&p&&!idx&&!v.paused)indexOne(r.id,p).catch(alertError)},[p,!!idx,v.paused])
+ useEffect(()=>{drag.current=null;poly([]);draft(undefined);setArea(undefined);setLens(undefined)},[tool,r.space])
+ useLayoutEffect(()=>{
+ const c=canvas.current!,k=Math.min(z*devicePixelRatio,3,Math.sqrt(6000000/(s.w*s.h)))
+ const visible=tmp?[...marks.filter(m=>m.id!==tmp.id),tmp]:marks
+ let on=true
+ function draw(){
+ if(!on)return
+ c.width=s.w*k;c.height=s.h*k
+ const ctx=c.getContext('2d')!;ctx.scale(k,k)
+ if(sheet){paper(ctx,sheet,true);if(!textEdit)sheetText(ctx,sheet)}
+ for(const m of visible)paint(ctx,m)
+ }
+ if(visible.some(m=>m.image&&!images.has(m.image)))prepare(visible).then(draw).catch(alertError)
+ else draw()
+ return ()=>{on=false}
+ },[z,s.w,s.h,r.marks,tmp,textEdit,sheet?.paper,sheet?.text,sheet?.size])
+ function point(e:{clientX:number;clientY:number;pressure?:number}):Point{
+ const b=ref.current!.getBoundingClientRect(),a=g.toDoc((e.clientX-b.left)/z,(e.clientY-b.top)/z)
+ return {x:clamp(a.x,0,s.w),y:clamp(a.y,0,s.h),pressure:e.pressure}
+ }
+ function putSticker(st:Item<Sticker>,pos:Point){
+ const w=Math.min(s.w*.15,s.h*.9*st.ratio),h=w/st.ratio
+ void r.place({...r.blank('sticker',page,{x:clamp(pos.x-w/2,0,s.w-w),y:clamp(pos.y-h/2,0,s.h-h),w,h},sheet?.id),image:st.src})
+ }
+ function start(e:ReactPointer<HTMLDivElement>){
+ if(e.button!==0||grid||textEdit||(e.target as Element).closest('button,textarea'))return
+ const a=point(e),touch=e.pointerType==='touch'
+ if(!e.isPrimary){if(touch&&drag.current?.pan)drag.current=null;return}
+ const corner=(e.target as HTMLElement).dataset.corner
+ const m=corner?chosen:[...marks].reverse().find(m=>hits(a,m,4/z))
+ const hand=r.space||tool==='hand'
+ const selectable=tool==='select'||read&&m&&['comment','text','free','sticker'].includes(m.tool)
+ if(read&&!m){r.select('');r.setText(null);return}
+ if(read&&!selectable)return
+ const d:Drag={pointer:e.pointerId,start:a,points:[a]}
+ if(hand||touch&&!selectable&&!['sticker','comment','text','free'].includes(tool)){
+ if(hand&&touch)return
+ d.pan={x:e.clientX,y:e.clientY}
+ }else if(selectable){
+ r.select(m?.id||'')
+ if(!m)return
+ if(m.tool==='comment'||(read&&m.tool!=='sticker'))r.edit(m.id)
+ if(!corner&&r.selected!==m.id){if(read&&m.tool==='sticker')r.choose('select');r.select(m.id);return}
+ d.initial=m;d.corner=corner
+ }else if(tool==='sticker'){putSticker(r.sticker,a);return}
+ else if(['comment','text','free'].includes(tool)){
+ const w=tool==='comment'?26:Math.min(200,s.w),h=tool==='comment'?26:68
+ void r.place({...r.blank(tool,page,{x:Math.min(a.x,s.w-w),y:Math.min(a.y,s.h-h),w,h},sheet?.id),text:''});return
+ }else if(tool==='polygon'){
+ const points=[...polygon,a];poly(points);draft(markPath(points,r.blank(tool,page,{x:0,y:0,w:1,h:1},sheet?.id)));return
+ }else if(tool==='erase'){if(m?.tool==='pen')void r.remove(m)}
+ drag.current=d;e.currentTarget.setPointerCapture(e.pointerId);e.preventDefault()
+ }
+ function move(e:ReactPointer<HTMLDivElement>){
+ const d=drag.current
+ if(!d||d.pointer!==e.pointerId)return
+ if(d.pan){
+ const scroller=ref.current?.closest('.document,.sheetBody')
+ scroller?.scrollBy(d.pan.x-e.clientX,d.pan.y-e.clientY);d.pan={x:e.clientX,y:e.clientY};return
+ }
+ let a=point(e)
+ const b=d.start,m=d.initial
+ if(m){
+ if(d.corner){
+ const local=rotated(a,m,-m.rotation)
+ const box=resize(m,local,d.corner,m.tool==='sticker'?!r.distort:m.lock)
+ const center=rotated({x:box.x+box.w/2,y:box.y+box.h/2},m,m.rotation)
+ d.draft={...m,...box,x:center.x-box.w/2,y:center.y-box.h/2}
+ }else d.draft={...m,x:clamp(m.x+a.x-b.x,0,Math.max(0,s.w-m.w)),y:clamp(m.y+a.y-b.y,0,Math.max(0,s.h-m.h))}
+ }else if(tool==='erase'){
+ for(const n of marks)if(n.tool==='pen'&&hits(a,n,7/z)&&!d.points.some(q=>q.x===n.x&&q.y===n.y)){d.points.push({x:n.x,y:n.y});void r.remove(n)}
+ return
+ }else if(tool==='lens'){
+ const src=ref.current?.querySelector<HTMLCanvasElement>('.under')
+ if(src){const data=slice(src,{x:a.x-38/z,y:a.y-38/z,w:76/z,h:76/z},s).toDataURL();setLens({x:e.clientX,y:e.clientY,data})}
+ return
+ }else{
+ if((r.style.lock||e.shiftKey)&&['line','arrow','ellipse','rect'].includes(tool)){
+ const dx=a.x-b.x,dy=a.y-b.y,l=Math.hypot(dx,dy),n=Math.max(Math.abs(dx),Math.abs(dy)),t=Math.round(Math.atan2(dy,dx)*4/Math.PI)*Math.PI/4
+ a=['line','arrow'].includes(tool)?{x:b.x+l*Math.cos(t),y:b.y+l*Math.sin(t)}:{x:b.x+(Math.sign(dx)||1)*n,y:b.y+(Math.sign(dy)||1)*n}
+ }
+ const box=rect(b,a)
+ if(['area','zoom','table','ocr'].includes(tool)){setArea(box);return}
+ if(tool==='pen'){
+ const samples=e.nativeEvent.getCoalescedEvents?.()||[]
+ for(const sample of samples)d.points.push(point(sample))
+ d.points.push(a)
+ }
+ const seed=r.blank(tool,page,box,sheet?.id)
+ d.draft=['pen','line','arrow'].includes(tool)?markPath(tool==='pen'?d.points:[b,a],seed):seed
+ }
+ draft(d.draft)
+ }
+ async function finish(e:ReactPointer<HTMLDivElement>){
+ const d=drag.current
+ if(!d||d.pointer!==e.pointerId)return
+ drag.current=null;draft(undefined);setArea(undefined);setLens(undefined)
+ if(d.pan)return
+ if(d.initial){if(d.draft)await r.commit([d.draft]);return}
+ const box=rect(d.start,point(e))
+ if(['area','table','zoom','ocr'].includes(tool)&&p&&box.w>2&&box.h>2){
+ if(tool==='zoom'){r.setZoomBox({page,box});r.choose('read');return}
+ const data=slice(await raster(p,3),box,s)
+ if(tool==='ocr'){
+ r.notice('Ausschnitt wird lokal erkannt …')
+ const found=await recognize(data,v.language,box)
+ if(found.length)r.picked(page,found);else r.notice('Kein Text erkannt.')
+ }else r.setClip({data,page,box,text:extract(words?.filter(w=>inside(w,box))||[],tool==='table')})
+ r.choose('read');return
+ }
+ if(['underline','wave','strike','marker'].includes(tool)){
+ const overlap=words?.filter(w=>inside(w,{...box,y:box.y-6,h:box.h+12}))
+ if(overlap?.length){await r.commit(byLine(overlap).map(line=>r.blank(tool,page,bounds(line),sheet?.id)));if(!r.repeat)r.choose('read');return}
+ }
+ if(d.draft)await r.place(d.draft)
+ else if(tool==='pen')await r.place(markPath([d.start],r.blank(tool,page,{...d.start,w:1,h:1},sheet?.id)))
+ }
+ function selection(){
+ const sel=window.getSelection()
+ if(!read||!sel?.rangeCount||sel.isCollapsed||!words||!ref.current||!ref.current.contains(sel.anchorNode))return
+ const range=sel.getRangeAt(0)
+ const chosen=[...ref.current.querySelectorAll('span[data-word]')].flatMap((n,i)=>range.intersectsNode(n)?[words[i]]:[])
+ const text=sel.toString().trim()
+ if(chosen.length)r.picked(page,chosen,chosen.length===1?text:extract(chosen))
+ }
+ useEffect(()=>{if(!read||sheet)return
+ let t:ReturnType<typeof setTimeout>
+ const fn=()=>{clearTimeout(t);t=setTimeout(selection,180)}
+ document.addEventListener('selectionchange',fn)
+ return ()=>{document.removeEventListener('selectionchange',fn);clearTimeout(t)}
+ },[read,words])
+ const hitsHere=r.results.filter(h=>h.page===page)
+ const transform='matrix('+g.matrix.join(',')+')'
+ return <div ref={ref} className={'surface '+(read?'reading ':'')+(grid?'overview ':'')+(r.space||tool==='hand'?'panning':'')} data-page={sheet?undefined:page} data-sheet={sheet?.id} style={{width:g.w*z,height:g.h*z,touchAction:read||tool==='hand'||grid?'pan-x pan-y':'none'}}
+ onPointerDown={start} onPointerMove={move} onPointerUp={e=>void finish(e).catch(alertError)}
+ onPointerCancel={()=>{drag.current=null;draft(undefined);setArea(undefined);setLens(undefined)}}
+ onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const st=r.stickers.find(t=>t.id===e.dataTransfer.getData('text/buch-sticker'));if(st)putSticker(st,point(e))}}
+ onDoubleClick={()=>{if(chosen&&['text','free','comment'].includes(chosen.tool))r.edit(chosen.id)}}
+ onContextMenu={e=>{if(!textEdit&&r.object){e.preventDefault();r.dialog('styles')}}}
+ onClick={()=>{if(grid){r.setLayout('single');r.go(page)}}}>
+ <div className="layer" style={{width:s.w,height:s.h,transform:'scale('+z+') '+transform}}>
+ {p&&<PdfCanvas p={p} z={z*devicePixelRatio} config={config} filter={filters[v.filter]}/>}
+ <canvas className="overlay" ref={canvas}/>
+ {!grid&&!sheet&&hitsHere.flatMap((h,i)=>h.words.map((w,j)=><div key={i+'-'+j} className={'hit '+(r.results[r.hit]===h?'target':'')} style={boxStyle(w)}/>))}
+ {read&&words&&!grid&&<TextLayer words={words}/>}
+ {read&&p&&!grid&&<Links p={p} r={r}/>}
+ {textEdit&&<SheetInput r={r} sheet={sheet}/>}
+ {area&&<div className="crop" style={boxStyle(area)}/>}
+ {active&&<div className="selection" data-testid="selected" style={{...boxStyle(active),transform:'rotate('+active.rotation+'deg)',outlineWidth:1.6/z}}>
+ {['tl','tr','bl','br'].map(k=><div key={k} className={'handle '+k} data-corner={k} style={{width:(tablet?44:23)/z,height:(tablet?44:23)/z}}/>)}</div>}
+ </div>
+ {grid&&<button className="gridPick" aria-pressed={r.checked.includes(page)} aria-label={'Seite '+page+' auswählen'} onClick={e=>{e.stopPropagation();r.check(a=>a.includes(page)?a.filter(n=>n!==page):[...a,page])}}>{r.checked.includes(page)?<Check/>:r.printed(page)}</button>}
+ {!grid&&notes.length>0&&!sheet&&<Btn className="noteBadge" label="Notizblatt öffnen" icon={NotebookPen} onClick={()=>notes.length===1?r.openSheet(notes[0]):r.panel('notes')}>{notes.length}</Btn>}
+ {polygon.length>0&&<div className="floating polygon"><Btn disabled={polygon.length<3} icon={Check} onClick={()=>{if(tmp)void r.place(tmp);poly([]);draft(undefined)}}>Schließen</Btn><Btn label="Abbrechen" icon={X} onClick={()=>{poly([]);draft(undefined)}}/></div>}
+ {lens&&<img className="lens" alt="Lupe" src={lens.data} style={{left:lens.x-96,top:lens.y-205}}/>}
+ </div>
+}
+export function SheetInput({r,sheet}:{r:Workspace;sheet:Item<Sheet>}){
+ const [text,set]=useState(sheet.text),latest=useRef(sheet),dirty=useRef(false)
+ latest.current={...sheet,text}
+ function flush(){if(dirty.current){dirty.current=false;r.write(latest.current).catch(alertError)}}
+ useEffect(()=>{const t=setTimeout(flush,280);return ()=>clearTimeout(t)},[text])
+ useEffect(()=>{const cb=()=>flush();window.addEventListener('flush',cb);document.addEventListener('visibilitychange',cb);return ()=>{cb();window.removeEventListener('flush',cb);document.removeEventListener('visibilitychange',cb)}},[])
+ return <textarea className="sheetInput" aria-label="Notizblatt-Text" value={text} style={{fontSize:sheet.size}} onChange={e=>{dirty.current=true;set(e.target.value)}} onBlur={flush}/>
+}
+

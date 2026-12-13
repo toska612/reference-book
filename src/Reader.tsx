@@ -1,0 +1,205 @@
+import {useEffect,useState,useRef} from 'react'
+import {BookOpen,NotebookPen,LayoutGrid,PanelLeft,ChevronLeft,ChevronRight,ChevronsLeft,ChevronsRight,Search,Bookmark,Printer,MoreHorizontal,X,Plus,Minus,ArrowLeft,ArrowRight,PenLine,Files,FolderOpen,Save,ScanText,Settings,Volume2,View,Pause,Play,Square,Expand,Presentation,RotateCw,RotateCcw,Library,Archive,ImageDown,Cloud,Undo2,Redo2,Focus,FileText,Ellipsis,Check,ArrowUpRight,Layers} from 'lucide-react'
+import {type Workspace,type ReaderProps,useReader} from './workspace'
+import {Btn,Bow,Field,Slider,Check as Toggle,Modal,usePref,alertError} from './ui'
+import {Document,SheetPane} from './Document'
+import {filters} from './Surface'
+import {Sidebar,TocDialog,CollectionDialog,LabelDialog} from './Sidebar'
+import {Toolbar,Context,Styles,ToolsMenu} from './Tools'
+import {type View as ViewData,type Layout,clamp} from './model'
+import {tablet,readAloud,output,png,speech,android,call} from './native'
+import {save,valueOf} from './db'
+import {raster,optional} from './pdf'
+import {PrintDialog} from './Print'
+
+const layouts={single:'Einzelseite',double:'Doppelseite',cover:'Erste Seite einzeln',grid:'Raster'}
+const keyDefaults={open:'o',search:'f',next:'g',save:'s',print:'p',undo:'z',copy:'c',paste:'v',bookmark:'b',plus:'+',minus:'-',fit:'0'}
+export function KeySettings(){
+ const [keys,set]=usePref('keys',keyDefaults)
+ return <details><summary>Tastaturkürzel</summary><p>Mit ⌘ oder Strg kombinieren. Die Umschalttaste kehrt Suche und Rückgängig um.</p>
+ {Object.entries(keys).map(([k,key],i)=><label className="field" key={k}>{['Öffnen','Suche','Nächster Treffer','Speichern','Drucken','Rückgängig','Kopieren','Einfügen','Lesezeichen','Vergrößern','Verkleinern','Einpassen'][i]}<input maxLength={1} value={key} onChange={e=>set({...keys,[k]:e.target.value.toLowerCase()})}/></label>)}
+ <Btn onClick={()=>set(keyDefaults)}>Zurücksetzen</Btn></details>
+}
+export function Reader(props:ReaderProps){
+ const r=useReader(props),{v,dialog,modal,update}=r
+ const [keys]=usePref('keys',keyDefaults)
+ const close=()=>dialog('')
+ const normal=()=>{r.setFocus(false);r.present(false);r.timer(0);r.scrollSpeed(0);if(document.fullscreenElement)void document.exitFullscreen()}
+ const store=async()=>{window.dispatchEvent(new Event('flush'));await r.local();r.notice('Lokal gespeichert.')}
+ useEffect(()=>{
+ const down=(e:KeyboardEvent)=>{
+ if((e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable=true]')||document.querySelector('dialog[open]'))return
+ const k=e.key.toLowerCase()
+ if(e.metaKey||e.ctrlKey){
+ if(k===keys.open)r.openFile()
+ else if(k===keys.search)r.panel('search')
+ else if(k===keys.next)r.gotoHit(r.hit<0?(e.shiftKey?-1:0):r.hit+(e.shiftKey?-1:1))
+ else if(k===keys.save)void store()
+ else if(k===keys.print)dialog('print')
+ else if(k===keys.undo)void r.revert(!e.shiftKey)
+ else if(k===keys.bookmark)void r.bookmark(true)
+ else if(k===keys.copy){if(!r.selectedText&&!r.object)return;r.copyObject()}
+ else if(k===keys.paste)r.pasteObject()
+ else if(k===keys.plus||k==='=')r.zoom(r.scale*1.15)
+ else if(k===keys.minus)r.zoom(r.scale/1.15)
+ else if(k===keys.fit)r.zoom('page')
+ else return
+ }else if(e.altKey&&e.code.startsWith('Digit')){
+ const p=r.presets.filter(x=>x.favorite)[Number(e.code.slice(5))-1];if(p)r.takePreset(p)
+ }else if(k==='escape'){
+ if(r.presentation||r.focus)normal()
+ else{r.edit('');r.choose('read');r.setClip(null);r.setText(null);getSelection()?.removeAllRanges()}
+ }else if(k===' '){r.hold(true)}
+ else if(k==='arrowright'||k==='pagedown')r.step(v.rtl?-1:1)
+ else if(k==='arrowleft'||k==='pageup')r.step(v.rtl?1:-1)
+ else if(k==='home')r.go(r.pages[0])
+ else if(k==='end')r.go(r.pages.at(-1)!)
+ else if((k==='delete'||k==='backspace')&&r.object)void r.remove(r.object)
+ else return
+ e.preventDefault()
+ }
+ const up=(e:KeyboardEvent)=>{if(e.key===' ')r.hold(false)}
+ const blur=()=>r.hold(false)
+ window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur)
+ return ()=>{window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur)}
+ })
+ useEffect(()=>{if(!r.presentation||!r.seconds)return
+ const t=setTimeout(()=>{if(r.v.page===r.pages.at(-1))r.timer(0);else r.step(1)},r.seconds*1000)
+ return ()=>clearTimeout(t)
+ },[r.presentation,r.seconds,r.v.page])
+ const hidden=r.focus||r.presentation
+ return <div className={'reader '+(tablet?'tablet ':'')+(hidden?'focused':'')}>
+ {!hidden&&<>
+ <header className="mainbar strip">
+ <Btn label="Seitenleiste" icon={PanelLeft} active={v.side} onClick={()=>update({side:!v.side})}/>
+ <Btn label="Bibliothek" icon={Library} onClick={r.home}/><Bow size={32}/>
+ <Btn className="docTitle" label="Geöffnete Bücher" onClick={r.tabs}>{r.book.title}</Btn>
+ <Btn label="Dokument schließen" className="desktop" icon={X} onClick={r.close}/>
+ <i/>
+ <Btn icon={BookOpen} label="Lesen" active={!r.sheet&&v.layout!=='grid'} onClick={()=>{r.openSheet();r.choose('read');update({drawing:false,...(v.layout==='grid'?{layout:'single'}:{})})}}><span>Lesen</span></Btn>
+ <Btn icon={NotebookPen} label="Schreiben" active={!!r.sheet} onClick={()=>{const s=r.sheets.find(s=>s.page===v.page);if(s)r.openSheet(s);else void r.note()}}><span>Schreiben</span></Btn>
+ <Btn icon={LayoutGrid} label="Überblick" active={v.layout==='grid'} onClick={()=>r.setLayout(v.layout==='grid'?'single':'grid')}/>
+ <i/>
+ <Btn icon={Bookmark} label="Lesezeichen hinzufügen" active={r.bookmarks.some(b=>b.page===v.page)} onClick={()=>r.bookmark()}/>
+ <Btn icon={Search} label="Suchen" onClick={()=>r.panel('search')}/>
+ <Btn icon={PenLine} label="Zeichenwerkzeuge" active={v.drawing} onClick={()=>{if(v.drawing)r.choose('read');update({drawing:!v.drawing})}}/>
+ <Btn icon={View} label="Ansicht" onClick={()=>dialog('view')}/>
+ <Btn icon={Printer} label="Drucken und Export" onClick={()=>dialog('print')}/>
+ <Btn icon={MoreHorizontal} label="Menü" onClick={()=>dialog('more')}/>
+ </header>
+ {v.drawing&&!tablet&&<Toolbar r={r}/>}
+ {(r.collection||v.layout==='grid')&&<div className="subbar strip">
+ {r.collection&&<Btn icon={Layers} onClick={()=>r.useCollection()}>{r.collection.name} · Zum Original</Btn>}
+ {v.layout==='grid'&&<><Slider label="Spalten" min={1} max={8} value={v.cols} set={cols=>update({cols})}/><Btn icon={Plus} onClick={()=>r.newCollection()}>{r.checked.length} ausgewählt · Sammlung</Btn></>}
+ </div>}
+ </>}
+ <div className="readingArea">
+ {v.side&&!hidden&&<Sidebar r={r}/>}
+ <Document r={r}/>
+ {r.sheet&&!hidden&&<SheetPane r={r} key={r.sheet.id}/>}
+ </div>
+ {v.controls&&!hidden&&<Footer r={r}/>}
+ {v.drawing&&tablet&&!hidden&&<Toolbar r={r}/>}
+ {hidden&&<div className="context floating row"><Btn icon={ChevronLeft} label="Zurück" onClick={()=>r.step(-1)}/>{r.printed(v.page)}<Btn icon={ChevronRight} label="Weiter" onClick={()=>r.step(1)}/>{r.presentation&&<Btn label="Automatik" icon={r.seconds?Pause:Play} onClick={()=>r.timer(r.seconds?0:5)}/>}<Btn icon={X} onClick={normal}>Beenden</Btn></div>}
+ {!hidden&&<Context r={r}/>}
+ {modal==='selection'&&<ToolsMenu r={r}/>}
+ {modal==='styles'&&<Styles r={r}/>}
+ {modal==='view'&&<ViewDialog r={r}/>}
+ {modal==='toc'&&<TocDialog r={r}/>}
+ {modal==='labels'&&<LabelDialog r={r}/>}
+ {modal==='collection'&&<CollectionDialog r={r}/>}
+ {modal==='ocr'&&<OCR r={r}/>}
+ {modal==='print'&&<PrintDialog r={r}/>}
+ {modal==='speak'&&<Speech r={r}/>}
+ {modal==='document'&&<Modal title="Dokumenteigenschaften" close={close}><div className="form"><label>Bibliothekstitel<input defaultValue={r.book.title} onBlur={e=>{if(e.target.value.trim())void save(r.id,r.id,{...valueOf(r.book) as typeof r.book,title:e.target.value.trim()})}}/></label><p>{r.book.author||'Autor unbekannt'} · {r.book.count} Seiten · {(r.book.size/1048576).toFixed(2)} MB</p><Btn onClick={()=>dialog('labels')}>Seitennummerierung</Btn></div></Modal>}
+ {modal==='more'&&<Modal title={r.book.title} close={close}><div className="menu">
+ <Btn icon={FolderOpen} kbd={'⌘'+keys.open} onClick={()=>{close();r.openFile()}}>PDF öffnen</Btn>
+ <Btn icon={Files} onClick={()=>{close();r.tabs()}}>Dokumente & Verlauf</Btn>
+ <Btn icon={Save} kbd={'⌘'+keys.save} onClick={()=>{close();void store()}}>Lokal speichern</Btn>
+ <Btn icon={Printer} kbd={'⌘'+keys.print} onClick={()=>dialog('print')}>Speichern unter / Drucken</Btn>
+ <Btn icon={Archive} onClick={()=>{close();r.backup()}}>ZIP-Sicherung</Btn>
+ <Btn icon={ImageDown} onClick={async()=>{const p=await r.pdf.getPage(v.page);await output(await png(await raster(p,2)),'Seite-'+v.page+'.png')}}>Originalseite als PNG</Btn>
+ <Btn icon={FileText} onClick={()=>dialog('document')}>Eigenschaften</Btn>
+ <Btn icon={ScanText} onClick={()=>dialog('ocr')}>Lokale OCR</Btn>
+ <Btn icon={Search} kbd={'⌘'+keys.search} onClick={()=>r.panel('search')}>Buch durchsuchen</Btn>
+ <Btn icon={ArrowRight} kbd={'⌘'+keys.next} onClick={()=>{close();r.gotoHit(r.hit+1)}}>Nächster Treffer</Btn>
+ <Btn icon={PenLine} onClick={()=>dialog('selection')}>Werkzeuge & Auswahl</Btn>
+ <Btn icon={Bookmark} kbd={'⌘'+keys.bookmark} onClick={()=>{close();void r.bookmark(true)}}>Lesezeichen</Btn>
+ <Btn icon={Volume2} onClick={()=>dialog('speak')}>Vorlesen</Btn>
+ <Btn icon={View} onClick={()=>dialog('view')}>Ansicht</Btn>
+ <Btn icon={Undo2} kbd={'⌘'+keys.undo} onClick={()=>{close();void r.revert()}}>Rückgängig</Btn>
+ <Btn icon={Redo2} kbd={'⇧⌘'+keys.undo} onClick={()=>{close();void r.revert(false)}}>Wiederholen</Btn>
+ <Btn icon={Cloud} onClick={()=>{close();r.cloud()}}>Google Drive</Btn>
+ <Btn icon={Settings} onClick={()=>{close();r.settings()}}>Einstellungen</Btn></div></Modal>}
+ </div>
+}
+function Footer({r}:{r:Workspace}){
+ const {v}=r
+ const [val,set]=useState(r.printed(v.page))
+ useEffect(()=>set(r.printed(v.page)),[v.page,r.printed(v.page)])
+ function jump(){const p=r.lookup(val)||Number(val);if(p>=1&&p<=r.book.count)r.go(p);else{set(r.printed(v.page));r.notice('Seite nicht gefunden.')}}
+ return <footer className="strip">
+ <Btn icon={Cloud} label={r.status} onClick={r.cloud}><span>{r.status}</span></Btn>
+ {(r.progress.active||r.progress.scans>0||v.paused)&&<Btn icon={ScanText} onClick={()=>r.dialog('ocr')}>{r.progress.active?r.progress.done+'/'+r.book.count:'OCR'}</Btn>}
+ <i/>
+ <Btn icon={ArrowLeft} label="Zurück im Verlauf" onClick={()=>r.history(true)}/><Btn icon={ArrowRight} label="Vor im Verlauf" onClick={()=>r.history(false)}/>
+ <b className="split"/>
+ <Btn icon={ChevronsLeft} label="Anfang" onClick={()=>r.go(r.pages[0])}/>
+ <Btn icon={ChevronLeft} label="Vorherige Seite" onClick={()=>r.step(-1)}/>
+ <input aria-label="Buchseite" value={val} onChange={e=>set(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){jump();e.currentTarget.blur()}}}/>
+ <small>PDF {v.page} / {r.book.count}</small>
+ <Btn icon={ChevronRight} label="Nächste Seite" onClick={()=>r.step(1)}/>
+ <Btn icon={ChevronsRight} label="Ende" onClick={()=>r.go(r.pages.at(-1)!)}/>
+ <i/><Btn label="Verkleinern" icon={Minus} onClick={()=>r.zoom(r.scale/1.15)}/><Btn label="Zoom" onClick={()=>r.dialog('view')}>{Math.round(r.scale*100)} %</Btn><Btn label="Vergrößern" icon={Plus} onClick={()=>r.zoom(r.scale*1.15)}/>
+ </footer>
+}
+function ViewDialog({r}:{r:Workspace}){
+ const {v,update}=r
+ const [groups,set]=useState<{id:string;name:string;visible:boolean}[]>([])
+ useEffect(()=>{optional(r.pdf,v).then(config=>set(Array.from(config,([id,g])=>({id,name:g.name,visible:g.visible}))))},[v.layers])
+ const turn=(d:number)=>update({rotate:(v.rotate+d+360)%360})
+ const close=()=>r.dialog('')
+ return <Modal title="Ansicht" close={close}><div className="form">
+ <Field label="Layout" value={v.layout} options={layouts} set={layout=>update({layout:layout as Layout,manual:true})}/>
+ <Toggle label="Durchgehend scrollen" on={v.continuous} set={continuous=>update({continuous})}/>
+ <Slider label="Seitenabstand" value={v.gap} max={60} set={gap=>update({gap})}/>
+ <Field label="Zoom" options={{width:'Seitenbreite',page:'Ganze Seite',auto:'Automatisch','1':'100 %',...(typeof v.zoom==='number'&&v.zoom!==1?{[v.zoom]:Math.round(v.zoom*100)+' %'}:{})}} value={String(v.zoom)} set={z=>r.zoom(+z||z as ViewData['zoom'])}/>
+ <div className="row wrap"><Btn icon={RotateCcw} label="Links drehen" onClick={()=>turn(-90)}/><Btn onClick={()=>update({rotate:0})}>{v.rotate}° · Zurücksetzen</Btn><Btn label="Rechts drehen" icon={RotateCw} onClick={()=>turn(90)}/></div>
+ <Toggle label="Rechts nach links" on={v.rtl} set={rtl=>update({rtl})}/>
+ <Field label="Randbeschnitt" options={{off:'Aus',auto:'Automatisch',manual:'Manuell'}} value={v.crop} set={crop=>update({crop:crop as ViewData['crop']})}/>
+ {v.crop==='manual'&&v.edges.map((a,i)=><Slider key={i} label={['Links %','Oben %','Rechts %','Unten %'][i]} value={a} max={45} set={n=>update({edges:v.edges.map((e,j)=>i===j?n:e)})}/>)}
+ <Field label="Lesefilter" value={v.filter} options={Object.keys(filters)} set={filter=>update({filter})}/>
+ {v.filter==='Eigene'&&<div className="row">Papier<input type="color" value={v.light} onChange={e=>update({light:e.target.value})}/>Text<input type="color" value={v.dark} onChange={e=>update({dark:e.target.value})}/></div>}
+ <label className="field">Hintergrund<input type="color" value={v.bg} onChange={e=>update({bg:e.target.value})}/></label>
+ <Btn onClick={()=>update({filter:'Original',bg:'#f3ebe9',rotate:0,crop:'off'})}>Originaldarstellung</Btn>
+ <Toggle label="Links hervorheben" on={v.links} set={links=>update({links})}/>
+ {groups.map(g=><Toggle key={g.id} label={'Ebene · '+g.name} on={g.visible} set={()=>update({layers:v.layers.includes(g.id)?v.layers.filter(a=>a!==g.id):[...v.layers,g.id]})}/>)}
+ <Toggle label="Scrollleisten" on={v.bars} set={bars=>update({bars})}/>
+ <Toggle label="Seitensteuerung" on={v.controls} set={controls=>update({controls})}/>
+ <Slider label="Automatisch scrollen · px/s" value={r.speed} set={r.scrollSpeed}/>
+ <Slider label="Präsentation · Sekunden (0 manuell)" value={r.seconds} max={60} set={r.timer}/>
+ <div className="row wrap"><Btn icon={Expand} onClick={()=>{close();if(document.fullscreenElement)document.exitFullscreen();else if(android)void call('fullscreen');else void document.documentElement.requestFullscreen()}}>Vollbild</Btn><Btn icon={Focus} onClick={()=>{close();r.setFocus(true)}}>Fokus</Btn><Btn icon={Presentation} onClick={()=>{close();r.present(true)}}>Präsentation</Btn></div>
+ <Btn className="primary" icon={Check} onClick={close}>Fertig</Btn></div></Modal>
+}
+function OCR({r}:{r:Workspace}){
+ const {v,update,progress:p}=r
+ return <Modal title="Text und lokale OCR" close={()=>r.dialog('')}><div className="form">
+ <p>{r.book.scan?'Das Buch scheint ein Bildscan zu sein. ':''}{p.done} von {r.book.count} Seiten geprüft. {p.scans} ohne eingebetteten Text. {p.active?'In Arbeit · PDF-Seite '+p.page:v.paused?'Pausiert':''}</p>
+ <progress max={r.book.count} value={p.done}/>
+ <Field label="Sprache" value={v.language} options={{'deu+eng':'Deutsch und Englisch',deu:'Deutsch',eng:'Englisch'}} set={language=>update({language})}/>
+ <Btn className="primary" onClick={()=>{update({autoOCR:true,paused:false});r.dialog('')}}>Fehlende Texte erkennen</Btn>
+ <Btn onClick={()=>{r.force(v.page);r.dialog('')}}>Aktuelle Seite neu erkennen</Btn>
+ <Btn onClick={()=>update({paused:!v.paused})}>{v.paused?'Fortsetzen':'Nach dieser Seite pausieren'}</Btn>
+ <Btn onClick={()=>{update({autoOCR:false,paused:true});r.force(0)}}>Abbrechen und Ergebnisse behalten</Btn>
+ <Btn onClick={()=>{r.choose('ocr');r.dialog('')}}>OCR-Bereich auswählen</Btn>
+ </div></Modal>
+}
+function Speech({r}:{r:Workspace}){
+ const [voice,set]=usePref('voice','System'),[list,voices]=useState<string[]>([])
+ useEffect(()=>{if(android)call('voices').then(s=>voices(JSON.parse(s)));else voices(window.speechSynthesis?.getVoices().filter(v=>v.localService).map(v=>v.name)||[])},[])
+ const speak=async(all:boolean)=>readAloud(await r.allText(all?r.pages.slice(r.pages.indexOf(r.v.page)):[r.v.page]),voice==='System'?'':voice)
+ return <Modal title="Vorlesen" close={()=>r.dialog('')}><div className="form"><Field label="Stimme" value={voice} set={set} options={['System',...new Set(list)]}/>
+ {r.selectedText&&<Btn onClick={()=>readAloud(r.selectedText!.text,voice)}>Auswahl</Btn>}
+ <Btn onClick={()=>speak(false)}>Aktuelle Seite</Btn><Btn onClick={()=>speak(true)}>Ab aktueller Seite</Btn>
+ <div className="row wrap"><Btn icon={Pause} onClick={()=>speech('pause')}>Pause</Btn><Btn icon={Play} onClick={()=>speech('resume')}>Weiter</Btn><Btn icon={Square} onClick={()=>speech('cancel')}>Stopp</Btn></div></div></Modal>
+}
