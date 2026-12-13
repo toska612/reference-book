@@ -43,7 +43,7 @@ if (process.argv.includes('--package') || smoke) {
       '-volname',
       productName,
       '-srcfolder',
-      app,
+      output,
       'release/' + productName + '-' + process.arch + '.dmg',
     ])
   }
