@@ -1,0 +1,75 @@
+name: Buch-App bauen
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build.yml"
+      - "src/**"
+      - "public/**"
+      - "scripts/**"
+      - "android/**"
+      - "mac/**"
+      - "package*.json"
+      - "index.html"
+      - "tsconfig.json"
+      - "vite.config.ts"
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    if: github.event.repository.private == false
+    name: macOS · ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run package:mac
+      - run: hdiutil verify release/*.dmg
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Buch-App-${{ runner.arch }}
+          path: release/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    if: github.event.repository.private == false
+    name: Android und Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm test
+      - run: npm run android
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Buch-App-Android-Test
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
