@@ -1,0 +1,53 @@
+{
+  "name": "buch-app",
+  "productName": "Buch-App",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "mac/main.cjs",
+  "scripts": {
+    "assets": "node scripts/assets.mjs",
+    "dev": "npm run assets && vite --port 3000",
+    "check": "tsc --noEmit",
+    "build": "npm run assets && npm run check && vite build",
+    "test": "vitest run tests/unit",
+    "e2e": "playwright test",
+    "mac": "npm run build && node scripts/mac.mjs && electron .",
+    "package:mac": "npm run build && node scripts/mac.mjs && electron-builder --mac --publish never",
+    "android": "npm run build && cd android && ./gradlew assembleDebug",
+    "samples": "node scripts/samples.mjs",
+    "pretest": "npm run samples"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/lora": "^5.3.1",
+    "@noble/hashes": "^2.5.0",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "@tesseract.js-data/deu": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
+    "fflate": "^0.8.4",
+    "lucide-react": "^1.91.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^5.7.284",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "fake-indexeddb": "^6.2.9",
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
