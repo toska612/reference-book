@@ -248,7 +248,9 @@ test('Ausschnitt, Tabellenübernahme, Bereichs-OCR und wiederholter Trackpad-Zoo
   await drag(p, surface, 45 * z, 349 * z, 345 * z, 82 * z)
   await p.context().grantPermissions(['clipboard-write', 'clipboard-read'])
   await btn(p, 'Text / Tabelle kopieren').click()
-  expect(await p.evaluate(() => navigator.clipboard.readText())).toBe('Rose\tRot\nRose\tRot')
+  // Die Windows-Zwischenablage liefert CRLF. Tabellenzellen und Zeilen bleiben exakt geprüft.
+  const table = await p.evaluate(() => navigator.clipboard.readText())
+  expect(table.replace(/\r\n/g, '\n')).toBe('Rose\tRot\nRose\tRot')
   await btn(p, 'Schließen').click()
   await btn(p, 'Ausschnitt').click()
   await drag(p, surface, 40 * z, 55 * z, 355 * z, 138 * z)
