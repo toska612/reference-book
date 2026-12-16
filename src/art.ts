@@ -2,12 +2,6 @@ import type { Mark, Point, Box, Sheet } from './model'
 import { bitmap } from './native'
 export const A4 = { w: 595, h: 842 }
 export const papers = ['Punktiert', 'Liniert', 'Kariert', 'Blanko']
-export const stickerArt = [
-  ['Schleife', '/bow.png', 120 / 92],
-  ['Herzsiegel', '/heart.svg', 1],
-  ['Lesezeichen', '/ribbon.svg', 0.6],
-  ['Blüte', '/flower.svg', 1],
-] as const
 export function paper(g: CanvasRenderingContext2D, s: Sheet, screen: boolean, neutral = false) {
   g.fillStyle = screen ? '#fffaf1' : '#fff'
   g.fillRect(0, 0, 595, 842)

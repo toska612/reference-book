@@ -1,14 +1,16 @@
 import { z } from 'zod'
 import { db, hash, integrate, transaction, type Local, type Revision } from './db'
 import { tools } from './model'
+import { builtinStickers } from './stickers'
 
 const number = z.number().finite(),
   str = z.string(),
   page = number.int().min(1),
   key = str.min(1).max(256)
 const original = str.regex(/^[0-9a-f]{64}$/)
-const image = str.regex(
-  /^(?:data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+|\/(?:bow\.png|heart\.svg|flower\.svg|ribbon\.svg))$/,
+const stickerPaths = new Set(builtinStickers.map((s) => s.src))
+const image = str.refine(
+  (src) => stickerPaths.has(src) || /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(src),
 )
 const chapter = z.object({ name: str, page, depth: number, y: number.optional() })
 const point = { x: number, y: number },

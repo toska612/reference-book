@@ -37,7 +37,7 @@ import {
   byLine,
 } from './text'
 import { type PDF, indexOne, stopOCR } from './pdf'
-import { stickerArt } from './art'
+import { builtinStickers } from './stickers'
 import { alertError, pause, usePref, type Notice } from './ui'
 import { tablet, speech } from './native'
 
@@ -77,15 +77,6 @@ export type ReaderProps = {
   backup: () => void
 }
 const defaults: Head[] = []
-const builtin = stickerArt.map(([name, src, ratio], i): Item<Sticker> => ({
-  kind: 'sticker',
-  name,
-  src,
-  ratio,
-  id: 'builtin' + i,
-  set: 'Coquette',
-  favorite: false,
-}))
 export function useReader(props: ReaderProps) {
   const { book, pdf, initial, notice } = props,
     id = book.id
@@ -114,7 +105,7 @@ export function useReader(props: ReaderProps) {
   const pageBookmarks = bookmarks.filter((b) => b.page === v.page)
   const [bookmarkIds, setBookmarkIds] = useState<string[]>([])
   const stickers = [
-    ...builtin.filter((s) => !live.some((x) => x.key === s.id)),
+    ...builtinStickers.filter((s) => !live.some((x) => x.key === s.id)),
     ...items<Sticker>(live, 'sticker'),
   ]
   const presets = items<Preset>(live, 'preset').sort((a, b) => a.order - b.order)

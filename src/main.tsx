@@ -62,16 +62,10 @@ const navigation = {
 }
 function LibraryArt() {
   return (
-    <svg className="books" viewBox="0 -88 450 402" aria-hidden="true" focusable="false">
+    <svg className="books" viewBox="0 -65 450 379" aria-hidden="true" focusable="false">
       <image href="/books.svg" width="450" height="330" />
       <ellipse cx="237" cy="94" rx="97" ry="9" fill="#995360" opacity=".14" />
       <image href="/parrotlets.webp" x="96" y="-62" width="282" height="171" />
-      <path
-        d="M225-52C219-58 209-64 214-70Q219-75 225-68Q231-75 236-70C241-64 231-58 225-52Z"
-        fill="#f3b3c9"
-        stroke="#b65c7d"
-        strokeWidth="1.6"
-      />
     </svg>
   )
 }

@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { db, save, current, hash, merge, type Revision, integrate, transaction } from '../../src/db'
-import { archive, restore } from '../../src/archive'
+import { archive, restore, revisions } from '../../src/archive'
+import { builtinStickers } from '../../src/stickers'
 import { reconcile, Drive, type Remote } from '../../src/sync'
 import {
   styleFor,
@@ -54,6 +55,21 @@ beforeEach(async () => {
   await reset()
   await db.files.put({ id, blob: file })
   await save(id, id, book)
+})
+test('sticker paths in backups and sync stay limited to the shipped catalog and embedded images', async () => {
+  expect(new Set(builtinStickers.map((s) => s.id)).size).toBe(builtinStickers.length)
+  expect(builtinStickers.find((s) => s.id === 'builtin0')?.src).toBe('/bow.png')
+  const first = builtinStickers[0]
+  const saved = await save('*', first.id, first)
+  for (const sticker of builtinStickers) {
+    const revision = { ...saved, key: sticker.id, value: sticker }
+    expect(revisions([revision])[0].value).toMatchObject({ src: sticker.src, set: sticker.set })
+  }
+  const embedded = { ...first, src: 'data:image/webp;base64,QQ==' }
+  expect(revisions([{ ...saved, value: embedded }])[0].value).toMatchObject({ src: embedded.src })
+  for (const src of ['/birds/unknown.webp', '/birds/../bow.png', 'https://example.org/image.webp']) {
+    expect(() => revisions([{ ...saved, value: { ...first, src } }])).toThrow()
+  }
 })
 test('keeps unsent changes and resumes after disconnection, transfers PDF once', async () => {
   const files = new Map<string, Blob>()

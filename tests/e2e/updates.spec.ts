@@ -105,6 +105,85 @@ test('Bücherstapel und Vogelpaar bleiben nach dem Import und beim Suchen sichtb
   await btn(p, 'Weiterlesen').click()
   await expect(p.locator('.reader')).toBeVisible()
 })
+test('Vogelsticker auf Buch und Blatt und ihr Favoritenstatus überstehen eine ZIP-Sicherung', async ({
+  page: p,
+  browser,
+}) => {
+  await load(p)
+  await btn(p, 'Zeichenwerkzeuge').click()
+  await btn(p, 'Sticker').click()
+  const search = p.getByPlaceholder('Sticker durchsuchen …')
+  const icons = p.locator('.stickers img')
+  await search.fill('Vögel')
+  await expect(icons).toHaveCount(6)
+  await search.clear()
+  await field(p, 'Set').selectOption('Vögel')
+  await expect(icons).toHaveCount(6)
+  await icons.evaluateAll((images) =>
+    Promise.all(images.map((img) => (img as HTMLImageElement).decode())),
+  )
+  await btn(p, 'Lesestunde').click()
+  await paper(p).click({ position: { x: 180, y: 220 } })
+  await count(p, 'mark', 1)
+  await btn(p, 'Auswahl aufheben').click()
+  await btn(p, 'Schreiben').click()
+  await btn(p, 'Sticker').click()
+  await field(p, 'Set').selectOption('Vögel')
+  const flower = btn(p, 'Blumengruß')
+  await flower.locator('..').getByRole('button', { name: 'Favorit', exact: true }).click()
+  await count(p, 'sticker', 1)
+  await flower.click()
+  await p.locator('.sheetPane .surface').click({ position: { x: 120, y: 175 } })
+  await count(p, 'mark', 2)
+  await btn(p, 'Auswahl aufheben').click()
+  const before = await marks(p)
+  const book = before.find((m) => !m.sheet)!
+  const sheet = before.find((m) => m.sheet)!
+  expect(book).toMatchObject({ tool: 'sticker', image: '/birds/read.webp' })
+  expect(book.w / book.h).toBeCloseTo(1.5)
+  expect(sheet).toMatchObject({ tool: 'sticker', image: '/birds/mint.webp' })
+  expect(sheet.w / sheet.h).toBeCloseTo(1)
+  await btn(p, 'Blatt schließen').click()
+  await btn(p, 'Menü').click()
+  const zip = await download(p, 'ZIP-Sicherung')
+  const clean = await browser.newPage()
+  await clean.goto('/')
+  await field(clean, 'Sicherungsdatei').setInputFiles(zip)
+  await expect(clean.locator('.reader')).toBeVisible()
+  expect(await marks(clean)).toEqual(before)
+  await btn(clean, 'Sticker').click()
+  await field(clean, 'Set').selectOption('Favoriten')
+  await expect(clean.locator('.stickers img')).toHaveCount(1)
+  await expect(btn(clean, 'Blumengruß')).toBeVisible()
+  const notes = await report(clean, true)
+  expect(notes.text).toContain('Zeichnungen und Markierungen')
+  expect(notes.count).toBe(3)
+  await clean.close()
+})
+test('Im Hochformat ist die unterste Stickerreihe auch über dem Notizblatt antippbar', async ({
+  browser,
+}) => {
+  const p = await browser.newPage({
+    viewport: { width: 820, height: 1180 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  await load(p)
+  await btn(p, 'Schreiben').tap()
+  await field(p, 'Notizblatt-Text').fill('Meine Vögel')
+  await btn(p, 'Sticker').tap()
+  await field(p, 'Set').selectOption('Vögel')
+  await btn(p, 'Bleistift').tap()
+  await expect(p.locator('.sidebar')).toBeHidden()
+  await p.locator('.sheetPane .surface').tap({ position: { x: 150, y: 180 } })
+  await count(p, 'mark', 1)
+  expect((await marks(p))[0]).toMatchObject({
+    sheet: expect.any(String),
+    image: '/birds/blue.webp',
+  })
+  await expect.poll(async () => (await stored(p, 'sheet'))[0].text).toBe('Meine Vögel')
+  await p.close()
+})
 test('Farbwechsel, direktes Umfärben, Export, ZIP und Löschen einzelner Textmarker', async ({
   page: p,
   browser,

@@ -577,7 +577,7 @@ function Stickers({ r, filter }: Props) {
         {r.stickers
           .filter(
             (s) =>
-              contains(s.name, filter) &&
+              contains(s.name + ' ' + s.set, filter) &&
               (set === 'Alle' || s.set === set || (set === 'Favoriten' && s.favorite)),
           )
           .map((s) => (
@@ -590,7 +590,7 @@ function Stickers({ r, filter }: Props) {
                 onClick={() => {
                   r.pick(s)
                   r.choose('sticker')
-                  if (tablet) r.update({ side: false })
+                  if (tablet || innerWidth <= 920) r.update({ side: false })
                 }}
               >
                 <img src={s.src} alt={s.name} />

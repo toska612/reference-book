@@ -737,6 +737,10 @@ footer.strip small {
   right: auto;
   left: -6px;
 }
+.sidebar:has(.stickers) {
+  /* Die Motivauswahl bleibt auch über einem aufgeklappten Notizblatt bedienbar. */
+  z-index: 4;
+}
 .stickers {
   display: grid;
   grid-template-columns: 1fr 1fr;
