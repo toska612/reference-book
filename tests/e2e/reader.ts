@@ -36,6 +36,18 @@ async function pageNo(p: Page, n: number) {
   await field(p, 'Buchseite').press('Enter')
   await expect(p.locator('.surface[data-page="' + n + '"]')).toBeInViewport()
 }
+export async function collect(p: Page, name: string, pages: number[]) {
+  await pageNo(p, pages[0])
+  await btn(p, 'Sammlungen').click()
+  await btn(p, 'Neue Sammlung').click()
+  await field(p, 'Name der Sammlung').fill(name)
+  for (const n of pages.slice(1)) {
+    await pageNo(p, n)
+    await btn(p, 'Diese Seite hinzufügen').click()
+  }
+  await btn(p, 'Sammlung öffnen').click()
+  await expect(btn(p, name + ' · Zum Original')).toBeVisible()
+}
 async function layout(page: Page, value: string) {
   await btn(page, 'Ansicht').click()
   await field(page, 'Layout').selectOption(value)

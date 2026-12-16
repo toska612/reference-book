@@ -42,7 +42,11 @@ Der Schriftzug wechselt in Bibliothek und Buchansicht mit dem App-Design zwische
 
 ### Seiten für ein Thema sammeln
 
-Über den [Stift neben der Sammlung](docs/Sammlung.png) kannst du **Diese Seite hinzufügen**, PDF-Seiten und Bereiche wie `2, 5, 7-9` eingeben oder einzelne Seiten mit **×** herausnehmen. **Speichern** lässt die Buchstelle offen. **Sammlung öffnen** speichert ebenfalls und beginnt auf der ersten enthaltenen Seite.
+Klicke links unter **Sammlungen** auf den [Stift neben dem Namen](docs/Sammlung.png). Rechts neben der Liste öffnet sich die Bearbeitung. Du kannst im Buch weiterblättern, Text markieren und zeichnen. Auf einem [schmalen Tablet](docs/Sammlung-Tablet.png) nimmt die Karte den Platz der Liste ein. Die Symbole für Seiten, Notizen und Lesezeichen bleiben am Rand erreichbar. In sehr schmalen Fenstern liegt die Karte unter der Buchseite.
+
+- **Diese Seite hinzufügen** übernimmt die gerade angezeigte Seite. Bei einer Doppelseite kannst du die gewünschte Seite direkt antippen. Im **Überblick** lassen sich mehrere Seiten über die Auswahlknöpfe hinzufügen oder herausnehmen.
+- Klicke in der Karte auf eine **Seitenzahl**, um die Buchstelle zu sehen. Das **×** neben der Zahl nimmt die Seite aus der Sammlung. Die Anmerkungen im Buch bleiben erhalten.
+- **Speichern** lässt die Buchstelle offen. **Sammlung öffnen** speichert und beginnt auf der ersten enthaltenen Seite. Das **×** oben an der Karte schließt die Bearbeitung ohne Speichern. Der Papierkorb fragt vor dem Löschen der Sammlung nach.
 
 Jede Seite kommt einmal vor, in der Reihenfolge des Originalbuchs. Das gilt auch für bestehende Sammlungen und für die Auswahl im **Überblick**. Wenn du etwa die Seiten 12, 3 und 8 hinzufügst, blätterst du von 3 zu 8 und dann zu 12. **Zum Original** führt dich mit denselben Anmerkungen zurück zur Buchstelle.
 

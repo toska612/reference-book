@@ -77,11 +77,11 @@ export function Document({ r }: { r: Workspace }) {
         order.findIndex((row) => row.includes(v.page)),
       )
   const margins = layout !== 'grid' && !r.presentation
-  const withSheet = !!r.sheet && !r.focus && !r.presentation
-  const fitSheet = withSheet && !r.zoomPastFit
+  const split = (!!r.sheet || !!r.draft) && !r.focus && !r.presentation
+  const fitSplit = split && !r.zoomPastFit
   useLayoutEffect(() => {
     r.setZoomPastFit(false)
-  }, [screen.w, withSheet, v.sheet, layout, v.rotate, v.crop, v.edges])
+  }, [screen.w, split, v.sheet, layout, v.rotate, v.crop, v.edges])
   const scene = useMemo(() => {
     const margin = layout === 'grid' ? 20 : margins ? commentGutter + 4 : 16,
       available = Math.max(50, screen.w - margin * 2 - 12 * (cols - 1)),
@@ -106,8 +106,8 @@ export function Document({ r }: { r: Workspace }) {
               : typeof v.zoom === 'number'
                 ? v.zoom
                 : fit
-      // Fit the complete row next to the sheet without overwriting the saved reading zoom.
-      const z = fitSheet ? Math.min(fit, requested) : requested
+      // Fit the complete row beside an editor without overwriting the saved reading zoom.
+      const z = fitSplit ? Math.min(fit, requested) : requested
       const h = max * z,
         width = total * z + 12 * (row.length - 1)
       const entry = { boxes, z, y, h, width }
@@ -123,7 +123,7 @@ export function Document({ r }: { r: Workspace }) {
     screen.h,
     continuous,
     singleIndex,
-    fitSheet,
+    fitSplit,
     v.zoom,
     v.rotate,
     v.crop,
@@ -139,11 +139,11 @@ export function Document({ r }: { r: Workspace }) {
     r.reportScale(z)
   }, [z])
   useEffect(() => {
-    if (!v.manual && screen.w > 0 && !r.card && !withSheet)
+    if (!v.manual && screen.w > 0 && !r.card && !split)
       r.update({
         layout: screen.w >= 1050 && (!tablet || innerWidth > innerHeight) ? 'cover' : 'single',
       })
-  }, [screen.w, v.manual, withSheet])
+  }, [screen.w, v.manual, split])
   const ignoring = useRef(false)
   useLayoutEffect(() => {
     const el = ref.current

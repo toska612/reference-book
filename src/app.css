@@ -710,41 +710,190 @@ footer.strip small {
 .collectionAdd:disabled {
   opacity: 1;
 }
-.collectionPage {
+.bookColumns {
+  display: contents;
+}
+.bookColumns.withCollection {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  container: book / inline-size;
+}
+.bookColumns.withCollection > .sidebar {
+  position: relative;
+  box-shadow: none;
+  max-width: calc(100cqi - 680px);
+}
+.collectionPane {
+  flex: none;
+  width: clamp(302px, 22cqi, 350px);
+  padding: 14px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
   background: var(--soft);
-  padding: 8px 10px 8px 14px;
+  border-right: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.collectionCard {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: linear-gradient(180deg, var(--blush), var(--paper) 84px);
+  box-shadow: 0 5px 16px #55253a0b;
+  gap: 16px;
+}
+.collectionHeading {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+  gap: 6px;
+}
+.collectionHeading h2 {
+  font-size: 21px;
+}
+.collectionCard label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.collectionCard input {
+  color: var(--ink);
+  font-size: 14px;
+}
+.collectionPage {
+  display: grid;
+  gap: 6px;
+  background: var(--soft);
+  padding: 12px;
   border-radius: 14px;
+  text-align: center;
   color: var(--rose);
+  overflow-wrap: anywhere;
 }
 .collectionPage button {
   background: var(--blush);
   min-height: 44px;
+  padding-inline: 8px;
 }
 .collectionPage button:disabled {
-  background: none;
+  background: transparent;
   opacity: 1;
 }
+.collectionContents h3 {
+  font-size: 18px;
+  margin-bottom: 10px;
+}
 .collectionPages {
-  max-height: 24dvh;
+  max-height: 28dvh;
   overflow: auto;
-  gap: 6px;
+  gap: 7px;
+  padding: 3px;
+  margin: -3px;
+  scrollbar-width: thin;
 }
-.collectionPages button {
+.collectionChip {
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
   border: 1px solid var(--line);
-  min-height: 44px;
-  font-variant-numeric: tabular-nums;
+  background: var(--white);
+  max-width: 100%;
 }
-.collectionPages svg {
+.collectionChip.current {
+  background: var(--blush);
+  border-color: var(--rose);
   color: var(--rose);
 }
+.collectionChip button {
+  font-variant-numeric: tabular-nums;
+  min-width: 40px;
+  min-height: 44px;
+  padding: 6px 9px;
+}
+.collectionChip button.icon {
+  min-width: 34px;
+  color: var(--muted);
+}
+.collectionChip button.icon svg {
+  width: 15px;
+}
 .collectionActions {
-  margin-top: 6px;
+  display: grid;
+  gap: 6px;
   padding-top: 14px;
   border-top: 1px solid var(--line);
 }
-@media (max-width: 470px) {
-  .collectionActions .primary {
-    flex-basis: 100%;
+.collectionActions .row {
+  justify-content: space-between;
+  gap: 4px;
+}
+.collectionActions .row button:not(.icon) {
+  flex: 1;
+  padding-inline: 6px;
+}
+/* Use the list's column for the editor, keeping the navigation icons accessible. */
+@container book (max-width: 949px) {
+  .bookColumns.withCollection > .sidebar.collectionList {
+    position: relative;
+    width: auto !important;
+    min-width: 0;
+    padding: 10px 6px;
+    box-shadow: none;
+  }
+  .collectionList > :not(.strip) {
+    display: none;
+  }
+  .collectionList > .strip {
+    flex-direction: column;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    overflow: auto;
+    max-height: 100%;
+  }
+  .bookColumns.withCollection > .sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    max-width: 85%;
+    box-shadow: var(--shadow);
+  }
+  .collectionPane {
+    width: clamp(266px, 35cqi, 302px);
+    padding: 10px 8px;
+  }
+  .collectionCard {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 660px) {
+  .bookColumns.withCollection {
+    flex-direction: column;
+  }
+  .bookColumns.withCollection > .sidebar.collectionList {
+    height: auto;
+    padding: 2px 6px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    max-width: 100%;
+  }
+  .bookColumns.withCollection > .collectionList > .strip {
+    flex-direction: row;
+  }
+  .collectionPane {
+    order: 1;
+    width: 100%;
+    max-height: 46%;
+    border-top: 1px solid var(--line);
+    border-right: none;
+  }
+  .collectionCard {
+    gap: 10px;
+    padding: 8px 12px;
+  }
+  .collectionPage {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
   }
 }
 .result {
@@ -1063,10 +1212,13 @@ button.pageBadge {
 }
 @media (min-width: 921px) {
   /* Keep room for the open book even with both dividers pulled towards it. */
-  .readingArea:has(> .sheetPane:not(.big)) > .sidebar {
+  .readingArea:has(> .sheetPane:not(.big)) .bookColumns:not(.withCollection) > .sidebar {
     max-width: calc(100% - 660px);
   }
-  .readingArea:has(> .sheetPane:not(.big)) > .document {
+  .readingArea:has(> .sheetPane:not(.big)) .bookColumns.withCollection {
+    min-width: min(660px, 100% - 300px);
+  }
+  .readingArea:has(> .sheetPane:not(.big)) .bookColumns:not(.withCollection) > .document {
     flex: 1 0 360px;
   }
   .sheetPane:not(.big) {

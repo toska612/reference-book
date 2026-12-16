@@ -1,17 +1,12 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { btn, field, load, drag, stored, pageNo, layout, download, report } from './reader'
+import { btn, field, load, drag, stored, pageNo, layout, download, report, collect } from './reader'
 test('Anmerkung in geordneter Sammlung bleibt nach Layoutwechsel und Neustart erhalten', async ({
   page: p,
 }) => {
   await load(p)
-  await btn(p, 'Sammlungen').click()
-  await btn(p, 'Neue Sammlung').click()
-  await p.getByPlaceholder('Name der Sammlung').fill('Prüfung')
-  await field(p, 'PDF-Seiten').fill('2, 5, 7')
-  await btn(p, 'Sammlung öffnen').click()
-  await expect(btn(p, 'Prüfung · Zum Original')).toBeVisible()
+  await collect(p, 'Prüfung', [2, 5, 7])
   await expect(field(p, 'Buchseite')).toHaveValue('2')
   await pageNo(p, 5)
   await btn(p, 'Bearbeiten').click()

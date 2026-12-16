@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { btn, field, load, pageNo, stored } from './reader'
+import { btn, drag, field, layout, load, pageNo, stored } from './reader'
 
 test('Beide Notizblocksymbole schließen das Blatt und bewahren auch den letzten Text', async ({
   page: p,
@@ -118,38 +118,52 @@ test('Am Seitenrand ein einzelnes oder ausgewähltes Lesezeichen umbenennen', as
   await expect(p.getByRole('radio', { name: /Botanik/ })).toBeVisible()
 })
 
-test('Seiten im Dialog und per Plus sammeln, ohne die Lesestelle zu verlieren', async ({ page: p }) => {
+test('Beim Blättern im Seitenbereich und per Plus sammeln, ohne die Lesestelle zu verlieren', async ({
+  page: p,
+}) => {
   await load(p)
   await btn(p, 'Sammlungen').click()
   await pageNo(p, 7)
   await btn(p, 'Neue Sammlung').click()
   await p.getByPlaceholder('Name der Sammlung').fill('Pflanzen')
-  const pages = field(p, 'PDF-Seiten')
+  const pane = p.getByRole('complementary', { name: 'Seitensammlung' })
   const save = btn(p, 'Speichern')
   const edit = btn(p, 'Sammlung bearbeiten · Pflanzen')
-  const chips = p.locator('.collectionPages button')
+  const chips = pane.locator('.collectionChip')
   const list = async () => (await stored(p, 'collection'))[0]?.pages
-  await expect(pages).toHaveValue('7')
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await expect(field(p, 'PDF-Seiten')).toHaveCount(0)
+  await expect(chips).toHaveText(['7'])
   await expect(btn(p, 'Bereits enthalten')).toBeDisabled()
-  await pages.fill('7, 5, 2, 5')
+  for (const n of [5, 2]) {
+    await pageNo(p, n)
+    await btn(p, 'Diese Seite hinzufügen').click()
+  }
+  await btn(p, 'Zu Seite 7').click()
+  await expect(field(p, 'Buchseite')).toHaveValue('7')
+  await expect(btn(p, 'Zu Seite 7')).toHaveAttribute('aria-current', 'page')
   await expect(chips).toHaveText(['2', '5', '7'])
   await save.click()
-  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await expect(pane).toHaveCount(0)
   await expect.poll(list).toEqual([2, 5, 7])
   await expect(field(p, 'Buchseite')).toHaveValue('7')
   await expect(btn(p, 'Pflanzen · Zum Original')).toHaveCount(0)
 
   await pageNo(p, 4)
   await edit.click()
-  await pages.fill('7, 5, 2, 19')
-  await expect(save).toBeDisabled()
-  await expect(btn(p, 'Diese Seite hinzufügen')).toBeDisabled()
-  await pages.fill('7, 5, 2')
+  await expect(pane).toBeVisible()
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  const sidebar = (await p.locator('.sidebar').boundingBox())!
+  const editBox = (await pane.boundingBox())!
+  const book = (await p.locator('.document').boundingBox())!
+  expect(editBox.x).toBeCloseTo(sidebar.x + sidebar.width)
+  expect(book.x).toBeGreaterThanOrEqual(editBox.x + editBox.width)
+  await expect(field(p, 'PDF-Seiten')).toHaveCount(0)
   await btn(p, 'Diese Seite hinzufügen').click()
   await expect(btn(p, 'Bereits enthalten')).toBeDisabled()
-  await expect(pages).toHaveValue('2, 4, 5, 7')
+  await expect(chips).toHaveText(['2', '4', '5', '7'])
   await save.click()
-  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await expect(pane).toHaveCount(0)
   await expect.poll(list).toEqual([2, 4, 5, 7])
   await expect(field(p, 'Buchseite')).toHaveValue('4')
   await expect(btn(p, 'Seite 4 ist in „Pflanzen“ enthalten')).toBeDisabled()
@@ -190,8 +204,106 @@ test('Umgekehrt ausgewählte Seiten aus dem Überblick folgen der Buchreihenfolg
   await btn(p, 'Sammlungen').click()
   await btn(p, 'Neue Sammlung').click()
   await p.getByPlaceholder('Name der Sammlung').fill('Raster')
-  await expect(field(p, 'PDF-Seiten')).toHaveValue('1, 4, 6')
+  const chips = p.locator('.collectionChip')
+  await expect(chips).toHaveText(['1', '4', '6'])
+  await btn(p, 'Seite 6 auswählen').click()
+  await expect(chips).toHaveText(['1', '4'])
+  await btn(p, 'Seite 5 auswählen').click()
+  await expect(chips).toHaveText(['1', '4', '5'])
   await btn(p, 'Sammlung öffnen').click()
   await expect(field(p, 'Buchseite')).toHaveValue('1')
-  await expect.poll(() => stored(p, 'collection')).toMatchObject([{ pages: [1, 4, 6] }])
+  await expect.poll(() => stored(p, 'collection')).toMatchObject([{ pages: [1, 4, 5] }])
+})
+
+test('Bei offener Sammlung PDF bearbeiten, zweite Seite wählen und den Entwurf separat schließen', async ({
+  page: p,
+}) => {
+  await load(p)
+  await layout(p, 'double')
+  await btn(p, 'Sammlungen').click()
+  await btn(p, 'Neue Sammlung').click()
+  const name = field(p, 'Name der Sammlung')
+  const pane = p.locator('.collectionPane')
+  const save = btn(p, 'Speichern')
+  const edit = btn(p, 'Sammlung bearbeiten · Wiese')
+  await name.fill('Wiese')
+  await save.click()
+  await expect(pane).toHaveCount(0)
+  await btn(p, 'Vergrößern').click()
+  await edit.click()
+  const excess = () => p.locator('.document').evaluate((el) => el.scrollWidth - el.clientWidth)
+  await expect.poll(excess).toBe(0)
+  await name.fill('Neuer Name')
+  await btn(p, 'Bearbeiten').click()
+  await btn(p, 'Stift').click()
+  const right = p.locator('.document [data-page="2"]')
+  await drag(p, right, 70, 95, 85, 40)
+  await expect.poll(() => stored(p, 'mark')).toMatchObject([{ page: 2, tool: 'pen' }])
+  await expect(pane.locator('.collectionPage strong')).toHaveText('Seite 2')
+  await btn(p, 'Seite 2 zu „Wiese“ hinzufügen').click()
+  await expect(btn(p, 'Bereits enthalten')).toBeDisabled()
+  await expect(pane.locator('.collectionChip')).toHaveText(['1', '2'])
+  await expect(name).toHaveValue('Neuer Name')
+  await btn(p, 'Sammlungsbearbeitung schließen').click()
+  await expect(pane).toHaveCount(0)
+  expect(await stored(p, 'collection')).toMatchObject([{ name: 'Wiese', pages: [1] }])
+  await expect.poll(excess).toBeGreaterThan(0)
+  await edit.click()
+  await btn(p, 'Seite 1 aus der Sammlung entfernen').click()
+  await expect(save).toBeDisabled()
+  await btn(p, 'Diese Seite hinzufügen').click()
+  await name.fill('Wiesenklee')
+  await save.click()
+  await expect(pane).toHaveCount(0)
+  await expect.poll(() => stored(p, 'collection')).toMatchObject([{ name: 'Wiesenklee', pages: [2] }])
+  await btn(p, 'Sammlung bearbeiten · Wiesenklee').click()
+  await btn(p, 'Sammlung löschen').click()
+  await btn(p, 'Abbrechen').click()
+  await expect(name).toHaveValue('Wiesenklee')
+  await btn(p, 'Sammlung löschen').click()
+  await btn(p, 'Ja, löschen').click()
+  await expect.poll(() => stored(p, 'collection')).toEqual([])
+  expect(await stored(p, 'mark')).toMatchObject([{ page: 2, tool: 'pen' }])
+})
+
+test('Tablet im Hochformat behält beim Blättern Platz für die Sammlung und die PDF', async ({
+  browser,
+}) => {
+  const p = await browser.newPage({
+    viewport: { width: 820, height: 1180 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  await load(p)
+  await btn(p, 'Seitenleiste').tap()
+  await btn(p, 'Sammlungen').tap()
+  await btn(p, 'Neue Sammlung').tap()
+  await field(p, 'Name der Sammlung').fill('Blüten')
+  await btn(p, 'Speichern').tap()
+  await btn(p, 'Sammlung bearbeiten · Blüten').tap()
+  const pane = p.locator('.collectionPane')
+  await expect(pane).toBeVisible()
+  await expect(p.locator('.sidebar .sideList')).toBeHidden()
+  await expect(btn(p, 'Sammlungen')).toBeVisible()
+  await btn(p, 'Lesezeichen').tap()
+  await expect(btn(p, 'Position merken')).toBeVisible()
+  await btn(p, 'Sammlungen').tap()
+  await expect(pane).toBeVisible()
+  const box = (await pane.boundingBox())!
+  const pdf = (await p.locator('.document').boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(pdf.x)
+  expect(pdf.width).toBeGreaterThan(420)
+  await btn(p, 'Nächste Seite').tap()
+  await expect(pane.locator('.collectionPage strong')).toHaveText('Seite 2')
+  await btn(p, 'Diese Seite hinzufügen').tap()
+  await btn(p, 'Zu Seite 1').tap()
+  await expect(field(p, 'Buchseite')).toHaveValue('1')
+  await expect(btn(p, 'Sammlungen')).toBeVisible()
+  await p.setViewportSize({ width: 390, height: 780 })
+  await expect.poll(async () => (await pane.boundingBox())!.y).toBeGreaterThan(300)
+  const small = (await p.locator('.document').boundingBox())!
+  expect(small.y + small.height).toBeLessThanOrEqual((await pane.boundingBox())!.y + 1)
+  await btn(p, 'Speichern').tap()
+  await expect.poll(() => stored(p, 'collection')).toMatchObject([{ name: 'Blüten', pages: [1, 2] }])
+  await p.close()
 })

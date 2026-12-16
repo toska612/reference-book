@@ -53,7 +53,6 @@ export type ModalName =
   | 'styles'
   | 'toc'
   | 'labels'
-  | 'collection'
   | 'ocr'
   | 'print'
   | 'speak'
@@ -156,7 +155,11 @@ export function useReader(props: ReaderProps) {
     box: Box
   } | null>(null)
   const [candidate, addCandidate] = useState<Chapter>()
-  const [draft, setDraft] = useState<Item<Collection>>()
+  const [draft, setDraft] = useState<{
+    source?: Item<Collection>
+    name: string
+    pages: number[]
+  }>()
   const [checked, check] = useState<number[]>([])
   const [jump, setJump] = useState({ page: v.page, y: v.y, seq: 0, x: 0 })
   const [progress, setProgress] = useState({ done: 0, scans: 0, active: false, page: 0 })
@@ -225,7 +228,13 @@ export function useReader(props: ReaderProps) {
       next.current = []
     }
     if (scope && !collections.find((c) => c.id === scope)?.pages.includes(page)) scope = ''
-    update({ page, y, collection: scope, ...(tablet && innerWidth < 1100 ? { side: false } : {}) })
+    const keepCollectionBar = draft && v.panel === 'collections'
+    update({
+      page,
+      y,
+      collection: scope,
+      ...(tablet && innerWidth < 1100 && !keepCollectionBar ? { side: false } : {}),
+    })
     setJump((j) => ({ page, y, seq: j.seq + 1, x }))
   }
   function history(back: boolean) {
@@ -254,7 +263,7 @@ export function useReader(props: ReaderProps) {
   }
   function zoom(z: View['zoom']) {
     // Explicit zoom gestures may enlarge the book until the next split or layout change.
-    setZoomPastFit(!!view.current.sheet && typeof z === 'number')
+    setZoomPastFit((!!view.current.sheet || !!draft) && typeof z === 'number')
     update({ zoom: typeof z === 'number' ? clamp(z, 0.08, 6) : z })
   }
   async function apply(changes: Change[], back = false) {
@@ -406,15 +415,18 @@ export function useReader(props: ReaderProps) {
     })
   }
   function newCollection(c?: Item<Collection>) {
-    setDraft(
-      c || {
-        kind: 'collection',
-        name: '',
-        pages: checked.length ? collectionPages(checked) : [v.page],
-        id: uid(),
-      },
-    )
-    dialog('collection')
+    setDraft({
+      source: c,
+      name: c?.name ?? '',
+      pages: c?.pages ?? (checked.length ? collectionPages(checked) : [v.page]),
+    })
+  }
+  function togglePage(page: number) {
+    const toggle = (pages: number[]) =>
+      pages.includes(page) ? pages.filter((n) => n !== page) : [...pages, page]
+    if (draft) {
+      setDraft((d) => d && { ...d, pages: collectionPages(toggle(d.pages)) })
+    } else check(toggle)
   }
   function addHeading(depth: number) {
     const p = selectedText?.page || v.page
@@ -636,8 +648,10 @@ export function useReader(props: ReaderProps) {
     candidate,
     addCandidate,
     draft,
+    setDraft,
     newCollection,
-    checked,
+    togglePage,
+    checked: draft?.pages ?? checked,
     check,
     jump,
     setJump,

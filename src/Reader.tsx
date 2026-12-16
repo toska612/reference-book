@@ -54,7 +54,7 @@ import { Btn, Bow, Wordmark, Field, Slider, Check as Toggle, Modal, usePref, ale
 import { BookmarkRemoval } from './BookmarkRemoval'
 import { Document, SheetPane } from './Document'
 import { filters } from './Surface'
-import { Sidebar, TocDialog, CollectionDialog, LabelDialog } from './Sidebar'
+import { Sidebar, TocDialog, CollectionPane, LabelDialog } from './Sidebar'
 import { Toolbar, Context, Styles, ToolsMenu, CommentPane } from './Tools'
 import { type View as ViewData, type Layout, clamp } from './model'
 import { tablet, readAloud, output, png, speech, android, call } from './native'
@@ -304,9 +304,13 @@ export function Reader(props: ReaderProps) {
                     value={v.cols}
                     set={(cols) => update({ cols })}
                   />
-                  <Btn icon={Plus} onClick={() => r.newCollection()}>
-                    {r.checked.length} ausgewählt · Sammlung
-                  </Btn>
+                  {r.draft ? (
+                    <small>{r.checked.length} für die Sammlung ausgewählt</small>
+                  ) : (
+                    <Btn icon={Plus} onClick={() => r.newCollection()}>
+                      {r.checked.length} ausgewählt · Sammlung
+                    </Btn>
+                  )}
                 </>
               )}
             </div>
@@ -315,8 +319,11 @@ export function Reader(props: ReaderProps) {
       )}
       <div className="desk">
         <div className="readingArea">
-          {v.side && !hidden && <Sidebar r={r} />}
-          <Document r={r} />
+          <div className={'bookColumns' + (r.draft && !hidden ? ' withCollection' : '')}>
+            {v.side && !hidden && <Sidebar r={r} />}
+            {r.draft && !hidden && <CollectionPane r={r} />}
+            <Document r={r} />
+          </div>
           {r.sheet && !hidden && <SheetPane r={r} key={r.sheet.id} />}
         </div>
         <CommentPane r={r} />
@@ -395,7 +402,6 @@ export function Reader(props: ReaderProps) {
       )}
       {modal === 'toc' && <TocDialog r={r} />}
       {modal === 'labels' && <LabelDialog r={r} />}
-      {modal === 'collection' && <CollectionDialog r={r} />}
       {modal === 'ocr' && <OCR r={r} />}
       {modal === 'print' && <PrintDialog r={r} />}
       {modal === 'speak' && <Speech r={r} />}

@@ -720,7 +720,7 @@ export function Surface({
           aria-label={'Seite ' + page + ' auswählen'}
           onClick={(e) => {
             e.stopPropagation()
-            r.check((a) => (a.includes(page) ? a.filter((n) => n !== page) : [...a, page]))
+            r.togglePage(page)
           }}
         >
           {r.checked.includes(page) ? <Check /> : r.printed(page)}

@@ -23,7 +23,7 @@ import {
   Check,
 } from 'lucide-react'
 import type { Workspace } from './workspace'
-import { Btn, Check as Toggle, Field, Grip, Modal, Rename, alertError } from './ui'
+import { Bow, Btn, Check as Toggle, Field, Grip, Modal, Rename, alertError } from './ui'
 import { Thumbnail } from './Surface'
 import { save } from './db'
 import { chapterAt, readPages, suggestions } from './text'
@@ -69,7 +69,10 @@ export function Sidebar({ r }: { r: Workspace }) {
       list.current?.querySelector('.current')?.scrollIntoView({ block: 'nearest' })
   }, [v.page, panel])
   return (
-    <aside className="sidebar" style={{ width: Math.min(v.sideWidth, innerWidth * 0.91) }}>
+    <aside
+      className={'sidebar' + (panel === 'collections' ? ' collectionList' : '')}
+      style={{ width: Math.min(v.sideWidth, innerWidth * 0.91) }}
+    >
       <div className="strip">
         {(Object.keys(panels) as Panel[]).slice(0, 5).map((k) => (
           <Btn
@@ -133,7 +136,7 @@ export function Sidebar({ r }: { r: Workspace }) {
         {panel === 'notes' && <Notes r={r} filter={filter} />}
         {panel === 'collections' && (
           <>
-            <Btn className="primary" icon={Plus} onClick={() => r.newCollection()}>
+            <Btn className="primary" icon={Plus} disabled={!!r.draft} onClick={() => r.newCollection()}>
               Neue Sammlung
             </Btn>
             <Btn active={!r.collection} icon={CornerUpLeft} onClick={() => r.useCollection()}>
@@ -145,12 +148,14 @@ export function Sidebar({ r }: { r: Workspace }) {
             {r.collections
               .filter((c) => contains(c.name, filter))
               .map((c) => {
-                const included = c.pages.includes(v.page)
+                const editing = r.draft?.source?.id === c.id
+                const pages = editing ? r.draft!.pages : c.pages
+                const included = pages.includes(v.page)
                 const page = 'Seite ' + r.printed(v.page)
                 return (
                   <div key={c.id} className="line">
                     <Btn active={r.collection?.id === c.id} onClick={() => r.useCollection(c)}>
-                      {c.name} · {c.pages.length}
+                      {c.name} · {pages.length}
                     </Btn>
                     <Btn
                       className="collectionAdd"
@@ -162,6 +167,7 @@ export function Sidebar({ r }: { r: Workspace }) {
                       icon={included ? Check : Plus}
                       disabled={included}
                       onClick={() => {
+                        if (editing) return r.togglePage(v.page)
                         void r
                           .write({ ...c, pages: collectionPages([...c.pages, v.page]) })
                           .then(() => r.notice(page + ' zu „' + c.name + '“ hinzugefügt.'))
@@ -171,7 +177,10 @@ export function Sidebar({ r }: { r: Workspace }) {
                     <Btn
                       label={'Sammlung bearbeiten · ' + c.name}
                       icon={Pencil}
-                      onClick={() => r.newCollection(c)}
+                      active={editing}
+                      aria-expanded={editing}
+                      disabled={!!r.draft && !editing}
+                      onClick={() => (editing ? r.setDraft(undefined) : r.newCollection(c))}
                     />
                   </div>
                 )
@@ -644,33 +653,26 @@ function Stickers({ r, filter }: Props) {
     </>
   )
 }
-export function CollectionDialog({ r }: { r: Workspace }) {
-  const d = r.draft!,
-    [name, set] = useState(d.name),
-    [input, change] = useState(d.pages.join(', ')),
-    [saving, busy] = useState(false)
-  const close = () => r.dialog('')
+export function CollectionPane({ r }: { r: Workspace }) {
+  const draft = r.draft!
+  const { source, name, pages } = draft
+  const [saving, busy] = useState(false)
+  const [deleting, confirmDelete] = useState(false)
+  const close = () => r.setDraft(undefined)
   const page = r.v.page
   const pageLabel = (n: number) =>
     r.printed(n) === String(n) ? 'Seite ' + n : 'Seite ' + r.printed(n) + ' · PDF ' + n
-  let list: number[] = [],
-    error = ''
-  try {
-    if (input.trim()) list = collectionPages(range(input, r.book.count))
-  } catch (e) {
-    error = (e as Error).message
-  }
-  const included = list.includes(page)
-  const canSave = !!name.trim() && list.length > 0 && !saving
+  const included = pages.includes(page)
+  const canSave = !!name.trim() && pages.length > 0 && !saving
   async function saveCollection(open: boolean) {
     if (!canSave) return
     busy(true)
-    const c = { ...d, name: name.trim(), pages: list }
+    const c = { kind: 'collection' as const, id: source?.id ?? uid(), name: name.trim(), pages }
     try {
       await r.write(c)
-      if (!d.name) r.check([])
-      if (open || (r.collection?.id === c.id && !included)) {
-        const first = list[0]
+      if (!source) r.check([])
+      if (open || (r.view.current.collection === c.id && !pages.includes(r.view.current.page))) {
+        const first = pages[0]
         r.update({ collection: c.id, page: first, y: 0, ...(open ? { layout: 'single' } : {}) })
         r.setJump((j) => ({ page: first, y: 0, seq: j.seq + 1, x: 0 }))
         if (open) r.search({ ...r.query, scope: 'collection' })
@@ -682,84 +684,122 @@ export function CollectionDialog({ r }: { r: Workspace }) {
       alertError(e)
     }
   }
+  async function removeCollection() {
+    if (!source || saving) return
+    busy(true)
+    try {
+      await r.remove(source)
+      if (r.view.current.collection === source.id) r.useCollection()
+      close()
+    } catch (e) {
+      busy(false)
+      alertError(e)
+    }
+  }
   return (
-    <Modal title="Seitensammlung" close={close}>
-      <div className="form">
+    <aside
+      className="collectionPane"
+      aria-label="Seitensammlung"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        e.stopPropagation()
+        if (deleting) confirmDelete(false)
+        else if (!saving) close()
+      }}
+    >
+      <div className="collectionCard form">
+        <div className="row collectionHeading">
+          <Bow size={32} />
+          <h2>{source ? 'Sammlung' : 'Neue Sammlung'}</h2>
+          <i />
+          <Btn label="Sammlungsbearbeitung schließen" icon={X} disabled={saving} onClick={close} />
+        </div>
         <label>
           Name der Sammlung
-          <input placeholder="Name der Sammlung" value={name} onChange={(e) => set(e.target.value)} />
+          <input
+            placeholder="Name der Sammlung"
+            value={name}
+            autoFocus={!source && !tablet}
+            disabled={saving}
+            onChange={(e) => r.setDraft({ ...draft, name: e.target.value })}
+          />
         </label>
-        <div className="row wrap collectionPage">
-          <strong>{pageLabel(page)}</strong>
-          <i />
+        <div className="collectionPage">
+          <strong aria-live="polite">{pageLabel(page)}</strong>
           <Btn
             icon={included ? Check : Plus}
-            disabled={included || !!error}
-            onClick={() => change(collectionPages([...list, page]).join(', '))}
+            disabled={included || saving}
+            onClick={() => r.togglePage(page)}
           >
             {included ? 'Bereits enthalten' : 'Diese Seite hinzufügen'}
           </Btn>
         </div>
-        <label>
-          PDF-Seiten und Bereiche
-          <input
-            aria-label="PDF-Seiten"
-            placeholder="1, 3-5, 9"
-            value={input}
-            aria-invalid={!!error}
-            onChange={(e) => change(e.target.value)}
-          />
-        </label>
-        {error ? (
-          <div role="alert">{error}</div>
-        ) : list.length ? (
-          <>
-            <small aria-live="polite">
-              {list.length === 1 ? '1 Seite' : list.length + ' Seiten'} · In Buchreihenfolge
-            </small>
+        <div className="collectionContents">
+          <h3 aria-live="polite">{pages.length === 1 ? '1 Seite' : pages.length + ' Seiten'}</h3>
+          {pages.length ? (
             <div className="row wrap collectionPages">
-              {list.map((n) => (
-                <Btn
-                  key={n}
-                  label={pageLabel(n) + ' aus der Sammlung entfernen'}
-                  onClick={() => change(list.filter((x) => x !== n).join(', '))}
-                >
-                  {r.printed(n)} <X size={14} />
-                </Btn>
+              {pages.map((n) => (
+                <div key={n} className={'collectionChip' + (page === n ? ' current' : '')}>
+                  <Btn
+                    label={'Zu ' + pageLabel(n)}
+                    aria-current={page === n ? 'page' : undefined}
+                    onClick={() => r.go(n)}
+                  >
+                    {r.printed(n)}
+                  </Btn>
+                  <Btn
+                    label={pageLabel(n) + ' aus der Sammlung entfernen'}
+                    disabled={saving}
+                    icon={X}
+                    onClick={() => r.togglePage(n)}
+                  />
+                </div>
               ))}
             </div>
-          </>
-        ) : (
-          <small>Füge mindestens eine Seite hinzu.</small>
-        )}
-        <div className="row wrap collectionActions">
-          {d.name && (
-            <Btn
-              label="Sammlung löschen"
-              icon={Trash2}
-              disabled={saving}
-              onClick={() => {
-                if (r.collection?.id === d.id) r.useCollection()
-                void r.remove(d)
-                close()
-              }}
-            />
+          ) : (
+            <small>Füge mindestens eine Seite hinzu.</small>
           )}
-          <i />
-          <Btn icon={Layers} disabled={!canSave} onClick={() => saveCollection(true)}>
-            Sammlung öffnen
-          </Btn>
-          <Btn
-            className="primary"
-            icon={Check}
-            disabled={!canSave}
-            onClick={() => saveCollection(false)}
-          >
-            Speichern
-          </Btn>
+        </div>
+        <div className="collectionActions">
+          {deleting ? (
+            <>
+              <strong>Sammlung löschen?</strong>
+              <small>Die Buchseiten und Anmerkungen bleiben erhalten.</small>
+              <div className="row wrap">
+                <Btn onClick={() => confirmDelete(false)}>Abbrechen</Btn>
+                <Btn className="primary" disabled={saving} onClick={removeCollection}>
+                  Ja, löschen
+                </Btn>
+              </div>
+            </>
+          ) : (
+            <>
+              <Btn
+                className="primary"
+                icon={Check}
+                disabled={!canSave}
+                onClick={() => saveCollection(false)}
+              >
+                Speichern
+              </Btn>
+              <div className="row">
+                <Btn icon={Layers} disabled={!canSave} onClick={() => saveCollection(true)}>
+                  Sammlung öffnen
+                </Btn>
+                {source && (
+                  <Btn
+                    label="Sammlung löschen"
+                    icon={Trash2}
+                    disabled={saving}
+                    onClick={() => confirmDelete(true)}
+                  />
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
-    </Modal>
+    </aside>
   )
 }
 export function LabelDialog({ r }: { r: Workspace }) {

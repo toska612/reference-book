@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { btn, field, load, drag, stored, pageNo, layout, download, report } from './reader'
+import { btn, field, load, drag, stored, pageNo, layout, download, report, collect } from './reader'
 import { type Mark } from '../../src/model'
 
 const paper = (p: Page, n = 1) => p.locator('.surface[data-page="' + n + '"]')
@@ -33,14 +33,6 @@ async function point(p: Page, m: Mark, center = true) {
 async function clickMark(p: Page, m: Mark) {
   const pos = await point(p, m)
   await p.mouse.click(pos.x, pos.y)
-}
-async function collection(p: Page) {
-  await btn(p, 'Sammlungen').click()
-  await btn(p, 'Neue Sammlung').click()
-  await p.getByPlaceholder('Name der Sammlung').fill('Lernen')
-  await field(p, 'PDF-Seiten').fill('2, 3')
-  await btn(p, 'Sammlung öffnen').click()
-  await expect(btn(p, 'Lernen · Zum Original')).toBeVisible()
 }
 test('Anzeigename, Sonderzeichen und ursprünglicher Buchtitel', async ({ page: p }) => {
   await p.goto('/')
@@ -349,7 +341,7 @@ test('Lesezeichensymbol, Abbruch, Auswahl, Liste und Texteingabe in einer Sammlu
   page: p,
 }) => {
   await load(p)
-  await collection(p)
+  await collect(p, 'Lernen', [2, 3])
   await btn(p, 'Lesezeichen hinzufügen').click()
   await expect(toggle(p)).toHaveAttribute('aria-pressed', 'true')
   await toggle(p).click()
@@ -407,7 +399,7 @@ test('Radierer löscht im normalen Fenster und in gedrehter Doppelseite mit Samm
   await btn(p, 'Wiederholen').click()
   await count(p, 'mark', 0)
   await btn(p, 'Rückgängig').click()
-  await collection(p)
+  await collect(p, 'Lernen', [2, 3])
   await layout(p, 'double')
   await btn(p, 'Scananzeige').click()
   await btn(p, 'Rechts drehen').click()
