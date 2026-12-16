@@ -77,6 +77,11 @@ export function Document({ r }: { r: Workspace }) {
         order.findIndex((row) => row.includes(v.page)),
       )
   const margins = layout !== 'grid' && !r.presentation
+  const withSheet = !!r.sheet && !r.focus && !r.presentation
+  const fitSheet = withSheet && !r.zoomPastFit
+  useLayoutEffect(() => {
+    r.setZoomPastFit(false)
+  }, [screen.w, withSheet, v.sheet, layout, v.rotate, v.crop, v.edges])
   const scene = useMemo(() => {
     const margin = layout === 'grid' ? 20 : margins ? commentGutter + 4 : 16,
       available = Math.max(50, screen.w - margin * 2 - 12 * (cols - 1)),
@@ -91,7 +96,7 @@ export function Document({ r }: { r: Workspace }) {
       const total = boxes.reduce((a, b) => a + b.g.w, 0),
         max = Math.max(...boxes.map((b) => b.g.h), 1)
       const fit = available / Math.max(1, (total * cols) / Math.max(1, boxes.length))
-      const z =
+      const requested =
         layout === 'grid'
           ? fit
           : r.presentation || v.zoom === 'page'
@@ -101,6 +106,8 @@ export function Document({ r }: { r: Workspace }) {
               : typeof v.zoom === 'number'
                 ? v.zoom
                 : fit
+      // Fit the complete row next to the sheet without overwriting the saved reading zoom.
+      const z = fitSheet ? Math.min(fit, requested) : requested
       const h = max * z,
         width = total * z + 12 * (row.length - 1)
       const entry = { boxes, z, y, h, width }
@@ -116,6 +123,7 @@ export function Document({ r }: { r: Workspace }) {
     screen.h,
     continuous,
     singleIndex,
+    fitSheet,
     v.zoom,
     v.rotate,
     v.crop,
@@ -131,11 +139,11 @@ export function Document({ r }: { r: Workspace }) {
     r.reportScale(z)
   }, [z])
   useEffect(() => {
-    if (!v.manual && screen.w > 0 && !r.card)
+    if (!v.manual && screen.w > 0 && !r.card && !withSheet)
       r.update({
         layout: screen.w >= 1050 && (!tablet || innerWidth > innerHeight) ? 'cover' : 'single',
       })
-  }, [screen.w, v.manual])
+  }, [screen.w, v.manual, withSheet])
   const ignoring = useRef(false)
   useLayoutEffect(() => {
     const el = ref.current
@@ -311,13 +319,30 @@ export function Document({ r }: { r: Workspace }) {
 }
 export function SheetPane({ r }: { r: Workspace }) {
   const sheet = r.sheet!,
+    pane = useRef<HTMLElement>(null),
     [big, enlarge] = useState(false),
     [ref, screen] = useSize<HTMLDivElement>()
   const [settings, show] = useState(false)
-  const w = Math.min(r.v.sheetWidth, innerWidth * 0.7)
+  const stacked = innerWidth <= 920
   return (
-    <aside className={'sheetPane ' + (big ? 'big' : '')} style={{ width: w }}>
-      <Grip resize={(dx) => r.update({ sheetWidth: clamp(w - dx, 300, innerWidth * 0.7) })} />
+    <aside
+      ref={pane}
+      className={'sheetPane ' + (big ? 'big' : '')}
+      style={{ width: r.v.sheetWidth, height: stacked ? r.v.sheetHeightPercent + '%' : undefined }}
+    >
+      {!big && (
+        <Grip
+          horizontal={stacked}
+          resize={(delta) => {
+            const el = pane.current!
+            const { width, height } = el.getBoundingClientRect()
+            if (stacked) {
+              const percent = ((height - delta) * 100) / el.parentElement!.clientHeight
+              r.update({ sheetHeightPercent: clamp(percent, 30, 75) })
+            } else r.update({ sheetWidth: clamp(width - delta, 300, innerWidth * 0.7) })
+          }}
+        />
+      )}
       <div className="row">
         <Btn label="Papier und Schrift" icon={Type} active={settings} onClick={() => show(!settings)} />
         <input
@@ -332,7 +357,7 @@ export function SheetPane({ r }: { r: Workspace }) {
           }}
         />
         <Btn
-          label={big ? 'Verkleinern' : 'Vergrößern'}
+          label={big ? 'Notizblatt verkleinern' : 'Notizblatt vergrößern'}
           icon={big ? Minimize2 : Maximize2}
           onClick={() => enlarge(!big)}
         />

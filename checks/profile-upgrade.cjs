@@ -94,7 +94,7 @@ async function run(previous) {
       await p.locator('.marginComment').click()
       await expect(field('Notiztext')).toHaveValue('Meine bisherige Notiz')
       await btn('Kommentar schließen').click()
-      await btn('Schreiben').click()
+      await btn('Notizblatt').click()
       await expect(field('Notizblatt-Text')).toHaveValue('Altes Blatt')
     }
     const state = await snapshot(p)

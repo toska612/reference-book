@@ -14,7 +14,7 @@ test('Anmerkung in geordneter Sammlung bleibt nach Layoutwechsel und Neustart er
   await expect(btn(p, 'Prüfung · Zum Original')).toBeVisible()
   await expect(field(p, 'Buchseite')).toHaveValue('2')
   await pageNo(p, 5)
-  await btn(p, 'Zeichenwerkzeuge').click()
+  await btn(p, 'Bearbeiten').click()
   await btn(p, 'Stift').click()
   await drag(p, p.locator('.surface[data-page="5"]'), 130, 175, 95, 48)
   await expect.poll(async () => (await stored(p, 'mark')).length).toBe(1)
@@ -51,7 +51,7 @@ test('Anmerkung in geordneter Sammlung bleibt nach Layoutwechsel und Neustart er
 })
 test('Import, proportionales Ziehen, Verschieben, Drehen und Rückgängig', async ({ page: p }) => {
   await load(p)
-  await btn(p, 'Zeichenwerkzeuge').click()
+  await btn(p, 'Bearbeiten').click()
   await btn(p, 'Sticker').click()
   await p.locator('input[accept="image/*"]').setInputFiles('test-results/samples/Siegel.png')
   await btn(p, 'Siegel').click()
@@ -80,14 +80,14 @@ test('Lange Karte, verborgenes Blatt, gemeinsamer Bericht und ZIP auf frischem S
   browser,
 }) => {
   await load(p)
-  await btn(p, 'Zeichenwerkzeuge').click()
+  await btn(p, 'Bearbeiten').click()
   await btn(p, 'Kommentar').click()
   await p.locator('.surface[data-page="1"]').click({ position: { x: 164, y: 180 } })
   await field(p, 'Notiztext').fill(
     'Anfang der Karte\n' + 'Lange Notiz mit äöü und Zeilenwechsel.\n'.repeat(112) + 'KARTENENDE',
   )
   await btn(p, 'Kommentar schließen').click()
-  await btn(p, 'Schreiben').click()
+  await btn(p, 'Notizblatt').click()
   await field(p, 'Notizblatt-Text').fill('VERSTECKTES BLATT\nMerksatz für die Prüfung.')
   await btn(p, 'Blatt schließen').click()
   await expect(field(p, 'Notizblatt-Text')).toHaveCount(0)
@@ -105,7 +105,7 @@ test('Lange Karte, verborgenes Blatt, gemeinsamer Bericht und ZIP auf frischem S
   await clean.goto('/')
   await field(clean, 'Sicherungsdatei').setInputFiles(path)
   await expect(clean.locator('.reader')).toBeVisible()
-  await btn(clean, 'Schreiben').click()
+  await btn(clean, 'Notizblatt').click()
   await expect(field(clean, 'Notizblatt-Text')).toHaveValue(/VERSTECKTES/)
   await field(clean, 'Notizblatt-Text').fill('Weiterbearbeitet')
   await btn(clean, 'Blatt schließen').click()
@@ -192,7 +192,7 @@ for (const [width, height] of [
     const p = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true })
     await load(p)
     await expect(p.locator('.sidebar')).toHaveCount(0)
-    await btn(p, 'Zeichenwerkzeuge').tap()
+    await btn(p, 'Bearbeiten').tap()
     await btn(p, 'Stift').tap()
     const target = p.locator('[data-page="1"]')
     await target.tap({ position: { x: 120, y: 140 } })
@@ -222,7 +222,7 @@ for (const [width, height] of [
       y: stylus.y + 30,
     })
     await expect.poll(async () => (await stored(p, 'mark')).length).toBe(1)
-    await btn(p, 'Schreiben').tap()
+    await btn(p, 'Notizblatt').tap()
     await expect(field(p, 'Notizblatt-Text')).toBeVisible()
     const pane = (await p.locator('.sheetPane').boundingBox())!
     if (height > width) expect(pane.width).toBe(width)
@@ -240,7 +240,7 @@ test('Ausschnitt, Tabellenübernahme, Bereichs-OCR und wiederholter Trackpad-Zoo
   await pageNo(p, 4)
   const surface = p.locator('[data-page="4"]')
   await expect(surface.locator('.words')).toContainText('Rose')
-  await btn(p, 'Zeichenwerkzeuge').click()
+  await btn(p, 'Bearbeiten').click()
   await btn(p, 'Weitere Werkzeuge').click()
   await btn(p, 'Tabelle').click()
   const b = (await surface.boundingBox())!,
@@ -292,7 +292,7 @@ test('Langer Bildscan mit Textebene und Stickerbibliothek in einem zweiten Table
   const last = process.env.PAGES || '240'
   await expect(field(p, 'Buchseite')).toHaveValue(last)
   await expect(p.locator('[data-page="' + last + '"] .words')).toContainText('Beispielseite ' + last)
-  await btn(p, 'Zeichenwerkzeuge').click()
+  await btn(p, 'Bearbeiten').click()
   await btn(p, 'Sticker').click()
   await p.locator('input[accept="image/*"]').setInputFiles('test-results/samples/Siegel.png')
   await expect(btn(p, 'Siegel')).toBeVisible()

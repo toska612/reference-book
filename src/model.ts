@@ -144,6 +144,7 @@ export type View = {
   side: boolean
   sideWidth: number
   sheetWidth: number
+  sheetHeightPercent: number
   sheet: string
   collection: string
   page: number
@@ -179,6 +180,7 @@ export const fresh = (width: number, tablet: boolean, outline = false): View => 
   side: !tablet,
   sideWidth: 260,
   sheetWidth: 360,
+  sheetHeightPercent: 55,
   sheet: '',
   collection: '',
   page: 1,

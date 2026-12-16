@@ -7,7 +7,7 @@ import {
   type PointerEvent as ReactPointer,
 } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { NotebookPen, Check, X } from 'lucide-react'
+import { Bookmark, NotebookPen, Check, X } from 'lucide-react'
 import { db, pageKey } from './db'
 import {
   geometry,
@@ -269,6 +269,7 @@ export function Surface({
   const read = tool === 'read' && !r.space
   const grid = !sheet && v.layout === 'grid'
   const notes = r.sheets.filter((n) => n.page === page)
+  const bookmarks = sheet ? [] : r.bookmarks.filter((b) => b.page === page)
   const textEdit = sheet && r.editingSheet && read
   useEffect(() => {
     if (!sheet && p && !idx && !v.paused) indexOne(r.id, p).catch(alertError)
@@ -724,14 +725,36 @@ export function Surface({
           {r.checked.includes(page) ? <Check /> : r.printed(page)}
         </button>
       )}
+      {bookmarks.length > 0 && (
+        <Btn
+          className="pageBadge bookmarkBadge"
+          label={bookmarks.length + ' Lesezeichen auf Seite ' + r.printed(page) + ' · Entfernen'}
+          aria-haspopup="dialog"
+          onClick={(e) => {
+            e.stopPropagation()
+            r.confirmBookmark(bookmarks)
+          }}
+        >
+          <span>
+            <Bookmark />
+            <b>{bookmarks.length}</b>
+          </span>
+        </Btn>
+      )}
       {!grid && notes.length > 0 && !sheet && (
         <Btn
-          className="noteBadge"
+          className="pageBadge noteBadge"
           label="Notizblatt öffnen"
-          icon={NotebookPen}
-          onClick={() => (notes.length === 1 ? r.openSheet(notes[0]) : r.panel('notes'))}
+          onClick={() => {
+            if (page !== v.page) r.update({ page, y: 0 })
+            if (notes.length === 1) r.openSheet(notes[0])
+            else r.panel('notes')
+          }}
         >
-          {notes.length}
+          <span>
+            <NotebookPen />
+            <b>{notes.length}</b>
+          </span>
         </Btn>
       )}
       {polygon.length > 0 && (

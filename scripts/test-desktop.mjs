@@ -36,14 +36,14 @@ try {
   const words = p.locator('[data-page="2"] .words')
   await words.locator('span').first().waitFor()
   assert.match(await words.textContent(), /Blumen/i)
-  await button('Schreiben').click()
+  await button('Notizblatt').click()
   await p.getByLabel('Notizblatt-Text', { exact: true }).fill('Test mit lokaler Speicherung')
   await button('Blatt schließen').click()
   await button('Bibliothek').click()
   await p.reload()
   await button('Weiterlesen').click()
   await p.locator('.noteBadge').first().waitFor()
-  await button('Schreiben').click()
+  await button('Notizblatt').click()
   assert.equal(
     await p.getByLabel('Notizblatt-Text', { exact: true }).inputValue(),
     'Test mit lokaler Speicherung',

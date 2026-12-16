@@ -145,7 +145,11 @@ export function Sidebar({ r }: { r: Workspace }) {
                   <Btn active={r.collection?.id === c.id} onClick={() => r.useCollection(c)}>
                     {c.name} · {c.pages.length}
                   </Btn>
-                  <Btn label="Bearbeiten" icon={Pencil} onClick={() => r.newCollection(c)} />
+                  <Btn
+                    label={'Sammlung bearbeiten · ' + c.name}
+                    icon={Pencil}
+                    onClick={() => r.newCollection(c)}
+                  />
                 </div>
               ))}
             {!r.collections.length && (

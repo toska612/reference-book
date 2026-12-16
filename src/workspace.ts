@@ -161,6 +161,7 @@ export function useReader(props: ReaderProps) {
   const [hit, setHit] = useState(-1)
   const [space, hold] = useState(false)
   const [scale, reportScale] = useState(1)
+  const [zoomPastFit, setZoomPastFit] = useState(false)
   const [zoomBox, setZoomBox] = useState<{ page: number; box: Box }>()
   const [source, setSource] = useState<'pdf' | 'own'>(book.outline.length ? 'pdf' : 'own')
   const [editingSheet, setEditingSheet] = useState(false)
@@ -247,6 +248,8 @@ export function useReader(props: ReaderProps) {
     dialog('')
   }
   function zoom(z: View['zoom']) {
+    // Explicit zoom gestures may enlarge the book until the next split or layout change.
+    setZoomPastFit(!!view.current.sheet && typeof z === 'number')
     update({ zoom: typeof z === 'number' ? clamp(z, 0.08, 6) : z })
   }
   async function apply(changes: Change[], back = false) {
@@ -617,6 +620,8 @@ export function useReader(props: ReaderProps) {
     hold,
     scale,
     reportScale,
+    zoomPastFit,
+    setZoomPastFit,
     zoomBox,
     setZoomBox,
     source,

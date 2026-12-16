@@ -735,7 +735,13 @@ footer.strip small {
 }
 .sheetPane .grip {
   right: auto;
-  left: -6px;
+  left: 0;
+  width: 16px;
+}
+.sheetPane .grip:hover,
+.sheetPane .grip:active {
+  color: var(--rose);
+  background: var(--blush);
 }
 .sidebar:has(.stickers) {
   /* Die Motivauswahl bleibt auch über einem aufgeklappten Notizblatt bedienbar. */
@@ -911,8 +917,10 @@ footer.strip small {
 .overview {
   cursor: pointer;
 }
-.gridPick,
-.noteBadge {
+.surface[data-page] {
+  container-type: inline-size;
+}
+.gridPick {
   position: absolute;
   top: 6px;
   right: 6px;
@@ -922,12 +930,69 @@ footer.strip small {
   box-shadow: 0 1px 5px #36132620;
 }
 .gridPick[aria-pressed='true'] {
-  background: #9e4768;
-  color: white;
+  background: var(--rose);
+  color: var(--paper);
+}
+button.pageBadge {
+  position: absolute;
+  top: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  align-items: flex-start;
+  background: transparent;
+  color: var(--rose);
+  touch-action: manipulation;
+}
+.bookmarkBadge {
+  left: clamp(2px, 1.5cqi, 10px);
+  justify-content: flex-start;
 }
 .noteBadge {
-  border-radius: 8px 8px 14px 14px;
-  opacity: 0.94;
+  right: clamp(2px, 1.5cqi, 10px);
+  justify-content: flex-end;
+}
+.pageBadge > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding-inline: clamp(5px, 1.5cqi, 10px);
+  height: clamp(20px, 6cqi, 42px);
+  color: var(--rose);
+  background: var(--blush);
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 1px 4px #36132620;
+}
+.pageBadge svg {
+  width: clamp(14px, 3.6cqi, 19px);
+  height: auto;
+  stroke-width: 1.75;
+}
+.pageBadge b {
+  font-size: clamp(12px, 2.4cqi, 14px);
+  font-weight: 500;
+}
+.pageBadge:hover > span,
+.pageBadge:focus-visible > span {
+  background: var(--rose);
+  color: var(--paper);
+}
+@container (max-width: 325px) {
+  .pageBadge b {
+    display: none;
+  }
+}
+@container (max-width: 105px) {
+  .overview .bookmarkBadge,
+  .overview .gridPick {
+    min-width: 0;
+    width: calc(50% - 2px);
+    padding: 0;
+  }
+  .overview .gridPick {
+    right: 2px;
+  }
 }
 .lens {
   position: fixed;
@@ -944,7 +1009,20 @@ footer.strip small {
   border-left: 1px solid var(--line);
   padding: 12px;
   overflow: auto;
-  max-width: 80vw;
+  max-width: 70vw;
+}
+@media (min-width: 921px) {
+  /* Keep room for the open book even with both dividers pulled towards it. */
+  .readingArea:has(> .sheetPane:not(.big)) > .sidebar {
+    max-width: calc(100% - 660px);
+  }
+  .readingArea:has(> .sheetPane:not(.big)) > .document {
+    flex: 1 0 360px;
+  }
+  .sheetPane:not(.big) {
+    flex-shrink: 1;
+    min-width: 300px;
+  }
 }
 .sheetPane.big {
   position: absolute;
@@ -1266,18 +1344,33 @@ pre {
     inset: 0 auto 0 0;
     box-shadow: var(--shadow);
   }
+  .readingArea {
+    flex-direction: column;
+  }
   .sheetPane:not(.big) {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
     width: 100% !important;
-    height: 55%;
+    padding-top: 44px;
     max-width: none;
     border-radius: 20px 20px 0 0;
     box-shadow: 0 -4px 20px #5725351f;
   }
   .sheetPane .grip {
+    cursor: row-resize;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 124px;
+    height: 44px;
+    border-radius: 0 0 14px 14px;
+  }
+  .sheetPane .grip::before {
+    content: '';
+    width: 54px;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--rose);
+    opacity: 0.55;
+  }
+  .sheetPane .grip svg {
     display: none;
   }
   .sheetPane .row {
@@ -1590,7 +1683,8 @@ pre {
 .context:has(.selectionInk) {
   width: min(800px, 94vw);
 }
-.bookmarkToggle.active svg {
+.bookmarkToggle.active svg,
+.bookmarkBadge svg {
   fill: currentColor;
 }
 .bookmarkChoices {

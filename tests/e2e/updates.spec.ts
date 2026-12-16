@@ -110,7 +110,7 @@ test('Vogelsticker auf Buch und Blatt und ihr Favoritenstatus überstehen eine Z
   browser,
 }) => {
   await load(p)
-  await btn(p, 'Zeichenwerkzeuge').click()
+  await btn(p, 'Bearbeiten').click()
   await btn(p, 'Sticker').click()
   const search = p.getByPlaceholder('Sticker durchsuchen …')
   const icons = p.locator('.stickers img')
@@ -126,7 +126,7 @@ test('Vogelsticker auf Buch und Blatt und ihr Favoritenstatus überstehen eine Z
   await paper(p).click({ position: { x: 180, y: 220 } })
   await count(p, 'mark', 1)
   await btn(p, 'Auswahl aufheben').click()
-  await btn(p, 'Schreiben').click()
+  await btn(p, 'Notizblatt').click()
   await btn(p, 'Sticker').click()
   await field(p, 'Set').selectOption('Vögel')
   const flower = btn(p, 'Blumengruß')
@@ -169,7 +169,7 @@ test('Im Hochformat ist die unterste Stickerreihe auch über dem Notizblatt anti
     hasTouch: true,
   })
   await load(p)
-  await btn(p, 'Schreiben').tap()
+  await btn(p, 'Notizblatt').tap()
   await field(p, 'Notizblatt-Text').fill('Meine Vögel')
   await btn(p, 'Sticker').tap()
   await field(p, 'Set').selectOption('Vögel')
@@ -207,7 +207,7 @@ test('Farbwechsel, direktes Umfärben, Export, ZIP und Löschen einzelner Textma
     second = list.find((m) => m !== first)!
   expect(first).toMatchObject({ color: '#b199e9', alpha: 0.3 })
   expect(second).toMatchObject({ color: '#f7d855', alpha: 0.35 })
-  await btn(p, 'Zeichenwerkzeuge').click()
+  await btn(p, 'Bearbeiten').click()
   await btn(p, 'Textmarker').click()
   await expect(btn(p, 'Buttergelb')).toHaveAttribute('aria-pressed', 'true')
   await btn(p, 'Auswahl').click()
@@ -398,7 +398,7 @@ test('Radierer löscht im normalen Fenster und in gedrehter Doppelseite mit Samm
   await btn(p, 'Markieren').click()
   await count(p, 'mark', 1)
   const [m] = await marks(p)
-  await btn(p, 'Zeichenwerkzeuge').click()
+  await btn(p, 'Bearbeiten').click()
   await btn(p, 'Radierer').click()
   await clickMark(p, m)
   await count(p, 'mark', 0)
@@ -439,7 +439,7 @@ test('Tablet · Gebündelte Randkarten im Hochformat, Touch und Stift auf dem Sc
   await pageNo(p, 2)
   const surface = paper(p, 2)
   await expect(word(p, 'Klee')).toBeVisible()
-  await btn(p, 'Zeichenwerkzeuge').tap()
+  await btn(p, 'Bearbeiten').tap()
   for (const [x, text] of [
     [225, 'Erste Karte'],
     [302, 'Zweite Karte'],
@@ -493,7 +493,7 @@ test('Radierzug entfernt nur getroffene Striche als einen rückgängig machbaren
   page: p,
 }) => {
   await load(p)
-  await btn(p, 'Zeichenwerkzeuge').click()
+  await btn(p, 'Bearbeiten').click()
   await btn(p, 'Stift').click()
   const surface = paper(p)
   for (const y of [195, 235, 290]) await drag(p, surface, 84, y, 190, 0)

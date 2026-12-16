@@ -56,7 +56,7 @@ async function profile(browser) {
   return page
 }
 async function sheet(p, text) {
-  await btn(p, 'Schreiben').click()
+  await btn(p, 'Notizblatt').click()
   const field = p.getByLabel('Notizblatt-Text')
   if (text !== 'Erste Fassung') await expect(field).toHaveValue('Erste Fassung')
   await field.fill(text)
@@ -87,7 +87,7 @@ async function sync(p, first = false) {
     await sync(c, true)
     await btn(c, 'Schließen').click()
     await btn(c, 'Weiterlesen').click()
-    await btn(c, 'Schreiben').waitFor()
+    await btn(c, 'Notizblatt').waitFor()
     await c.locator('[data-page="1"] .words').first().waitFor()
     await Promise.all([a, c].map((p) => p.context().setOffline(true)))
     await sheet(a, 'Stand A')
@@ -111,7 +111,7 @@ async function sync(p, first = false) {
     await sync(c)
     await sync(a)
     await btn(a, 'Schließen').click()
-    await btn(a, 'Schreiben').click()
+    await btn(a, 'Notizblatt').click()
     await expect(a.getByLabel('Notizblatt-Text')).toHaveValue('Stand B')
     const uploads = [...entries.values()].filter((f) => f.name.endsWith('.pdf')).length
     expect(uploads).toBe(1)

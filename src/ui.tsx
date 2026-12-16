@@ -196,21 +196,29 @@ export function Slider({
     </label>
   )
 }
-export function Grip({ resize }: { resize: (dx: number) => void }) {
+export function Grip({
+  resize,
+  horizontal = false,
+}: {
+  resize: (delta: number) => void
+  horizontal?: boolean
+}) {
   const start = useRef(0)
   return (
     <div
       className="grip"
       role="separator"
-      aria-label="Breite ändern"
+      aria-orientation={horizontal ? 'horizontal' : 'vertical'}
+      aria-label={horizontal ? 'Höhe ändern' : 'Breite ändern'}
       onPointerDown={(e) => {
-        start.current = e.clientX
+        start.current = horizontal ? e.clientY : e.clientX
         e.currentTarget.setPointerCapture(e.pointerId)
       }}
       onPointerMove={(e) => {
         if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-          resize(e.clientX - start.current)
-          start.current = e.clientX
+          const pos = horizontal ? e.clientY : e.clientX
+          resize(pos - start.current)
+          start.current = pos
         }
       }}
     >

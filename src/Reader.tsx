@@ -227,7 +227,7 @@ export function Reader(props: ReaderProps) {
             <Btn
               icon={BookOpen}
               label="Lesen"
-              active={!r.sheet && v.layout !== 'grid'}
+              active={!v.drawing && !r.sheet && v.layout !== 'grid'}
               onClick={() => {
                 r.openSheet()
                 r.choose('read')
@@ -237,16 +237,17 @@ export function Reader(props: ReaderProps) {
               <span>Lesen</span>
             </Btn>
             <Btn
-              icon={NotebookPen}
-              label="Schreiben"
-              active={!!r.sheet}
+              icon={PenLine}
+              label="Bearbeiten"
+              aria-description="Zeichenwerkzeuge ein- oder ausblenden"
+              aria-expanded={v.drawing}
+              active={v.drawing}
               onClick={() => {
-                const s = r.sheets.find((s) => s.page === v.page)
-                if (s) r.openSheet(s)
-                else void r.note()
+                if (v.drawing) r.choose('read')
+                update({ drawing: !v.drawing })
               }}
             >
-              <span>Schreiben</span>
+              <span>Bearbeiten</span>
             </Btn>
             <Btn
               icon={LayoutGrid}
@@ -262,16 +263,18 @@ export function Reader(props: ReaderProps) {
               active={!!r.pageBookmarks.length}
               onClick={() => r.bookmark(true)}
             />
-            <Btn icon={Search} label="Suchen" onClick={() => r.panel('search')} />
             <Btn
-              icon={PenLine}
-              label="Zeichenwerkzeuge"
-              active={v.drawing}
+              icon={NotebookPen}
+              label="Notizblatt"
+              aria-description="Notizblatt zur aktuellen Buchseite öffnen oder anlegen"
+              active={r.sheet?.page === v.page}
               onClick={() => {
-                if (v.drawing) r.choose('read')
-                update({ drawing: !v.drawing })
+                const s = r.sheet?.page === v.page ? r.sheet : r.sheets.find((s) => s.page === v.page)
+                if (s) r.openSheet(s)
+                else void r.note()
               }}
             />
+            <Btn icon={Search} label="Suchen" onClick={() => r.panel('search')} />
             <Btn icon={Scan} label="Scananzeige" onClick={() => dialog('scan')}>
               <span>Scan</span>
             </Btn>
@@ -587,13 +590,14 @@ function ScanHint() {
 }
 function ScanControls({ r }: { r: Workspace }) {
   const { v, update } = r
+  const fitted = r.sheet && !r.zoomPastFit && typeof v.zoom === 'number' && r.scale < v.zoom
   const turn = (d: number) => update({ rotate: (v.rotate + d + 360) % 360 })
   return (
     <>
       <Field
         label="Zoom"
         options={{
-          width: 'Seitenbreite',
+          width: fitted ? 'Seitenbreite · ' + Math.round(r.scale * 100) + ' %' : 'Seitenbreite',
           page: 'Ganze Seite',
           auto: 'Automatisch',
           '1': '100 %',
@@ -601,7 +605,7 @@ function ScanControls({ r }: { r: Workspace }) {
             ? { [v.zoom]: Math.round(v.zoom * 100) + ' %' }
             : {}),
         }}
-        value={String(v.zoom)}
+        value={fitted ? 'width' : String(v.zoom)}
         set={(z) => r.zoom(+z || (z as ViewData['zoom']))}
       />
       <div className="row wrap">
