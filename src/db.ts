@@ -1,7 +1,15 @@
 import Dexie, { type Table } from 'dexie'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex } from '@noble/hashes/utils.js'
-import { uid, type Book, type IndexPage, type Item, type Value, type View } from './model'
+import {
+  collectionPages,
+  uid,
+  type Book,
+  type IndexPage,
+  type Item,
+  type Value,
+  type View,
+} from './model'
 
 export type Clock = Record<string, number>
 export type Revision = {
@@ -66,7 +74,14 @@ export function merge(prior: Revision[], next: Revision) {
   )
 }
 export function items<T extends Value>(heads: Head[], kind: T['kind']): Item<T>[] {
-  return heads.filter((h) => h.kind === kind).map((h) => ({ ...(h.versions[0].value as T), id: h.key }))
+  return heads
+    .filter((h) => h.kind === kind)
+    .map((h) => {
+      const item = { ...(h.versions[0].value as T), id: h.key }
+      // Older backups and synced revisions may still contain manually ordered pages.
+      if (item.kind === 'collection') item.pages = collectionPages(item.pages)
+      return item
+    })
 }
 export function current(h?: Head) {
   return h?.versions[0]?.value ?? null

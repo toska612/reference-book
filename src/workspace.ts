@@ -20,6 +20,7 @@ import {
   type Panel,
   type Word,
   pagesOf,
+  collectionPages,
   styleFor,
   uid,
   clamp,
@@ -47,6 +48,7 @@ export type ModalName =
   | 'view'
   | 'scan'
   | 'bookmark'
+  | 'deleteSheet'
   | 'more'
   | 'styles'
   | 'toc'
@@ -98,7 +100,9 @@ export function useReader(props: ReaderProps) {
   const marks = useMemo(() => items<Mark>(live, 'mark'), [live])
   const sheets = items<Sheet>(live, 'sheet'),
     sheet = sheets.find((x) => x.id === v.sheet)
-  const collections = items<Collection>(live, 'collection'),
+  const [deleteSheetId, setDeleteSheetId] = useState('')
+  const sheetToDelete = sheets.find((s) => s.id === deleteSheetId)
+  const collections = useMemo(() => items<Collection>(live, 'collection'), [live]),
     collection = collections.find((c) => c.id === v.collection)
   const pages = useMemo(() => collection?.pages || pagesOf(book.count), [collection?.pages, book.count])
   const bookmarks = items<Bookmark>(live, 'bookmark').sort((a, b) => a.page - b.page || a.y - b.y)
@@ -164,7 +168,8 @@ export function useReader(props: ReaderProps) {
   const [zoomPastFit, setZoomPastFit] = useState(false)
   const [zoomBox, setZoomBox] = useState<{ page: number; box: Box }>()
   const [source, setSource] = useState<'pdf' | 'own'>(book.outline.length ? 'pdf' : 'own')
-  const [editingSheet, setEditingSheet] = useState(false)
+  const [editingSheet, setEditingSheet] = useState(!!initial.sheet)
+  const lastSheet = useRef(initial.sheet)
   const prev = useRef<Location[]>([]),
     next = useRef<Location[]>([])
   const undo = useRef<Change[][]>([]),
@@ -361,9 +366,26 @@ export function useReader(props: ReaderProps) {
     dialog('')
   }
   function openSheet(s?: Item<Sheet>) {
+    if (s) lastSheet.current = s.id
     update({ sheet: s?.id || '', drawing: s ? true : v.drawing })
     setEditingSheet(!!s)
     choose('read')
+  }
+  function toggleSheet() {
+    if (sheet) return openSheet()
+    const here = sheets.filter((s) => s.page === v.page)
+    if (here.length) openSheet(here.find((s) => s.id === lastSheet.current) ?? here[0])
+    else void note().catch(alertError)
+  }
+  function confirmSheetRemoval(s: Item<Sheet>) {
+    window.dispatchEvent(new Event('flush'))
+    setDeleteSheetId(s.id)
+    dialog('deleteSheet')
+  }
+  async function deleteSheet() {
+    if (!sheetToDelete) return
+    await commit([sheetToDelete, ...marks.filter((m) => m.sheet === sheetToDelete.id)], true)
+    if (view.current.sheet === sheetToDelete.id) openSheet()
   }
   function confirmBookmark(list: Item<Bookmark>[]) {
     setBookmarkIds(list.map((b) => b.id))
@@ -385,7 +407,12 @@ export function useReader(props: ReaderProps) {
   }
   function newCollection(c?: Item<Collection>) {
     setDraft(
-      c || { kind: 'collection', name: '', pages: checked.length ? checked : [v.page], id: uid() },
+      c || {
+        kind: 'collection',
+        name: '',
+        pages: checked.length ? collectionPages(checked) : [v.page],
+        id: uid(),
+      },
     )
     dialog('collection')
   }
@@ -505,7 +532,8 @@ export function useReader(props: ReaderProps) {
     return () => controller.abort()
   }, [id, v.paused, v.autoOCR, v.language, forcePage])
   const searchPages = query.scope === 'collection' ? pages : pagesOf(book.count)
-  const searchKey = query.scope === 'chapter' ? chapter?.name : ''
+  const searchKey =
+    query.scope === 'chapter' ? chapter?.name : query.scope === 'collection' ? pages.join(',') : ''
   useEffect(() => {
     let cancel = false
     const t = setTimeout(async () => {
@@ -547,6 +575,9 @@ export function useReader(props: ReaderProps) {
     marks,
     sheets,
     sheet,
+    sheetToDelete,
+    confirmSheetRemoval,
+    deleteSheet,
     bookmarks,
     pageBookmarks,
     bookmarkIds,
@@ -644,6 +675,7 @@ export function useReader(props: ReaderProps) {
     place,
     note,
     openSheet,
+    toggleSheet,
     bookmark,
     addHeading,
     takePreset,

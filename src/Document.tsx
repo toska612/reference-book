@@ -16,7 +16,7 @@ import { useSize, Btn, Grip, Field, Slider, alertError } from './ui'
 import { db, pageKey } from './db'
 import { tablet } from './native'
 import { A4, papers } from './art'
-import { MessageSquareText, X, Maximize2, Minimize2, Type, PenLine, Plus } from 'lucide-react'
+import { MessageSquareText, X, Maximize2, Minimize2, Type, PenLine, Plus, Trash2 } from 'lucide-react'
 type Info = Size & { crop?: Box }
 function LoadedPage({
   r,
@@ -356,6 +356,7 @@ export function SheetPane({ r }: { r: Workspace }) {
             if (name !== sheet.name) void r.write({ ...sheet, name }).catch(alertError)
           }}
         />
+        <Btn label="Notizblatt löschen" icon={Trash2} onClick={() => r.confirmSheetRemoval(sheet)} />
         <Btn
           label={big ? 'Notizblatt verkleinern' : 'Notizblatt vergrößern'}
           icon={big ? Minimize2 : Maximize2}

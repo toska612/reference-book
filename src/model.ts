@@ -286,6 +286,9 @@ export function manualCrop(s: Size, [l, t, r, b]: number[]): Box {
     h: ((100 - t - b) * s.h) / 100,
   }
 }
+export function collectionPages(pages: number[]) {
+  return [...new Set(pages)].sort((a, b) => a - b)
+}
 export function range(text: string, max: number) {
   const out = new Set<number>()
   for (const part of text.trim().split(/[,; ]+/)) {

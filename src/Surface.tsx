@@ -269,6 +269,7 @@ export function Surface({
   const read = tool === 'read' && !r.space
   const grid = !sheet && v.layout === 'grid'
   const notes = r.sheets.filter((n) => n.page === page)
+  const sheetOpen = r.sheet?.page === page
   const bookmarks = sheet ? [] : r.bookmarks.filter((b) => b.page === page)
   const textEdit = sheet && r.editingSheet && read
   useEffect(() => {
@@ -728,7 +729,12 @@ export function Surface({
       {bookmarks.length > 0 && (
         <Btn
           className="pageBadge bookmarkBadge"
-          label={bookmarks.length + ' Lesezeichen auf Seite ' + r.printed(page) + ' · Entfernen'}
+          label={
+            bookmarks.length +
+            ' Lesezeichen auf Seite ' +
+            r.printed(page) +
+            ' · Umbenennen oder entfernen'
+          }
           aria-haspopup="dialog"
           onClick={(e) => {
             e.stopPropagation()
@@ -744,8 +750,10 @@ export function Surface({
       {!grid && notes.length > 0 && !sheet && (
         <Btn
           className="pageBadge noteBadge"
-          label="Notizblatt öffnen"
+          label={sheetOpen ? 'Notizblatt schließen' : 'Notizblatt öffnen'}
+          aria-expanded={sheetOpen}
           onClick={() => {
+            if (sheetOpen) return r.openSheet()
             if (page !== v.page) r.update({ page, y: 0 })
             if (notes.length === 1) r.openSheet(notes[0])
             else r.panel('notes')

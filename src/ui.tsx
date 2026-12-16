@@ -204,8 +204,17 @@ export function Grip({
   horizontal?: boolean
 }) {
   const start = useRef(0)
+  const grip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // Resizing uses pointer capture. A native fling can otherwise consume the next tap.
+    const el = grip.current!
+    const preventScroll = (e: TouchEvent) => e.preventDefault()
+    el.addEventListener('touchstart', preventScroll, { passive: false })
+    return () => el.removeEventListener('touchstart', preventScroll)
+  }, [])
   return (
     <div
+      ref={grip}
       className="grip"
       role="separator"
       aria-orientation={horizontal ? 'horizontal' : 'vertical'}

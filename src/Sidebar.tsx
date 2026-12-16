@@ -32,6 +32,7 @@ import {
   uid,
   tools,
   range,
+  collectionPages,
   pagesOf,
   type Panel,
   type Chapter,
@@ -138,22 +139,48 @@ export function Sidebar({ r }: { r: Workspace }) {
             <Btn active={!r.collection} icon={CornerUpLeft} onClick={() => r.useCollection()}>
               Ganzes Buch
             </Btn>
+            {r.collections.length > 0 && (
+              <small className="collectionHint">Mit + fügst du Seite {r.printed(v.page)} hinzu.</small>
+            )}
             {r.collections
               .filter((c) => contains(c.name, filter))
-              .map((c) => (
-                <div key={c.id} className="line">
-                  <Btn active={r.collection?.id === c.id} onClick={() => r.useCollection(c)}>
-                    {c.name} · {c.pages.length}
-                  </Btn>
-                  <Btn
-                    label={'Sammlung bearbeiten · ' + c.name}
-                    icon={Pencil}
-                    onClick={() => r.newCollection(c)}
-                  />
-                </div>
-              ))}
+              .map((c) => {
+                const included = c.pages.includes(v.page)
+                const page = 'Seite ' + r.printed(v.page)
+                return (
+                  <div key={c.id} className="line">
+                    <Btn active={r.collection?.id === c.id} onClick={() => r.useCollection(c)}>
+                      {c.name} · {c.pages.length}
+                    </Btn>
+                    <Btn
+                      className="collectionAdd"
+                      label={
+                        included
+                          ? page + ' ist in „' + c.name + '“ enthalten'
+                          : page + ' zu „' + c.name + '“ hinzufügen'
+                      }
+                      icon={included ? Check : Plus}
+                      disabled={included}
+                      onClick={() => {
+                        void r
+                          .write({ ...c, pages: collectionPages([...c.pages, v.page]) })
+                          .then(() => r.notice(page + ' zu „' + c.name + '“ hinzugefügt.'))
+                          .catch(alertError)
+                      }}
+                    />
+                    <Btn
+                      label={'Sammlung bearbeiten · ' + c.name}
+                      icon={Pencil}
+                      onClick={() => r.newCollection(c)}
+                    />
+                  </div>
+                )
+              })}
             {!r.collections.length && (
-              <p>Im Überblick einzelne Seiten auswählen oder hier PDF-Seiten und Bereiche eingeben.</p>
+              <p>
+                Beginne mit der offenen Seite. Weitere Seiten kannst du später mit + hinzufügen oder im
+                Überblick auswählen.
+              </p>
             )}
           </>
         )}
@@ -333,8 +360,13 @@ function Bookmarks({ r, filter }: Props) {
             />
             <input
               aria-label="Umbenennen"
+              key={b.name}
               defaultValue={b.name}
-              onBlur={(e) => void r.write({ ...b, name: e.target.value || b.name })}
+              onBlur={(e) => {
+                const name = e.target.value.trim() || b.name
+                e.target.value = name
+                if (name !== b.name) void r.write({ ...b, name }).catch(alertError)
+              }}
             />
             <Btn
               label={'Lesezeichen entfernen · ' + b.name}
@@ -517,10 +549,7 @@ function Notes({ r, filter }: Props) {
                 icon={Trash2}
                 onClick={() => {
                   if (m.kind === 'mark') r.remove(m)
-                  else if (confirm('Blatt einschließlich aller Objekte löschen?')) {
-                    r.openSheet()
-                    void r.commit([m, ...r.marks.filter((x) => x.sheet === m.id)], true)
-                  }
+                  else r.confirmSheetRemoval(m)
                 }}
               />
             </div>
@@ -619,83 +648,114 @@ export function CollectionDialog({ r }: { r: Workspace }) {
   const d = r.draft!,
     [name, set] = useState(d.name),
     [input, change] = useState(d.pages.join(', ')),
-    [error, warn] = useState('')
+    [saving, busy] = useState(false)
   const close = () => r.dialog('')
-  let list: number[] = []
+  const page = r.v.page
+  const pageLabel = (n: number) =>
+    r.printed(n) === String(n) ? 'Seite ' + n : 'Seite ' + r.printed(n) + ' · PDF ' + n
+  let list: number[] = [],
+    error = ''
   try {
-    list = range(input, r.book.count)
-  } catch {}
-  function move(i: number, k: number) {
-    const a = [...list]
-    a.splice(k, 0, ...a.splice(i, 1))
-    change(a.join(', '))
+    if (input.trim()) list = collectionPages(range(input, r.book.count))
+  } catch (e) {
+    error = (e as Error).message
+  }
+  const included = list.includes(page)
+  const canSave = !!name.trim() && list.length > 0 && !saving
+  async function saveCollection(open: boolean) {
+    if (!canSave) return
+    busy(true)
+    const c = { ...d, name: name.trim(), pages: list }
+    try {
+      await r.write(c)
+      if (!d.name) r.check([])
+      if (open || (r.collection?.id === c.id && !included)) {
+        const first = list[0]
+        r.update({ collection: c.id, page: first, y: 0, ...(open ? { layout: 'single' } : {}) })
+        r.setJump((j) => ({ page: first, y: 0, seq: j.seq + 1, x: 0 }))
+        if (open) r.search({ ...r.query, scope: 'collection' })
+      }
+      if (!open) r.notice('„' + c.name + '“ gespeichert.')
+      close()
+    } catch (e) {
+      busy(false)
+      alertError(e)
+    }
   }
   return (
     <Modal title="Seitensammlung" close={close}>
       <div className="form">
-        <input placeholder="Name der Sammlung" value={name} onChange={(e) => set(e.target.value)} />
         <label>
-          PDF-Seiten in gewünschter Reihenfolge
+          Name der Sammlung
+          <input placeholder="Name der Sammlung" value={name} onChange={(e) => set(e.target.value)} />
+        </label>
+        <div className="row wrap collectionPage">
+          <strong>{pageLabel(page)}</strong>
+          <i />
+          <Btn
+            icon={included ? Check : Plus}
+            disabled={included || !!error}
+            onClick={() => change(collectionPages([...list, page]).join(', '))}
+          >
+            {included ? 'Bereits enthalten' : 'Diese Seite hinzufügen'}
+          </Btn>
+        </div>
+        <label>
+          PDF-Seiten und Bereiche
           <input
             aria-label="PDF-Seiten"
             placeholder="1, 3-5, 9"
             value={input}
+            aria-invalid={!!error}
             onChange={(e) => change(e.target.value)}
           />
         </label>
-        <div className="scrollList">
-          {list.map((n, i) => (
-            <div className="row" key={n}>
-              S. {r.printed(n)} · PDF {n}
-              <i />
-              <Btn label="Nach oben" icon={ArrowUp} disabled={!i} onClick={() => move(i, i - 1)} />
-              <Btn
-                label="Nach unten"
-                icon={ArrowDown}
-                disabled={i === list.length - 1}
-                onClick={() => move(i, i + 1)}
-              />
-              <Btn
-                label="Entfernen"
-                icon={X}
-                onClick={() => change(list.filter((x) => x !== n).join(', '))}
-              />
+        {error ? (
+          <div role="alert">{error}</div>
+        ) : list.length ? (
+          <>
+            <small aria-live="polite">
+              {list.length === 1 ? '1 Seite' : list.length + ' Seiten'} · In Buchreihenfolge
+            </small>
+            <div className="row wrap collectionPages">
+              {list.map((n) => (
+                <Btn
+                  key={n}
+                  label={pageLabel(n) + ' aus der Sammlung entfernen'}
+                  onClick={() => change(list.filter((x) => x !== n).join(', '))}
+                >
+                  {r.printed(n)} <X size={14} />
+                </Btn>
+              ))}
             </div>
-          ))}
-        </div>
-        {error && <p>{error}</p>}
-        <div className="row">
+          </>
+        ) : (
+          <small>Füge mindestens eine Seite hinzu.</small>
+        )}
+        <div className="row wrap collectionActions">
           {d.name && (
             <Btn
+              label="Sammlung löschen"
               icon={Trash2}
+              disabled={saving}
               onClick={() => {
                 if (r.collection?.id === d.id) r.useCollection()
                 void r.remove(d)
                 close()
               }}
-            >
-              Löschen
-            </Btn>
+            />
           )}
           <i />
-          <Btn
-            icon={Check}
-            className="primary"
-            onClick={async () => {
-              if (!name.trim() || !list.length) {
-                warn('Namen und gültige PDF-Seiten angeben.')
-                return
-              }
-              const c = { ...d, name, pages: list }
-              await r.write(c)
-              r.check([])
-              r.update({ collection: c.id, page: list[0], y: 0, layout: 'single' })
-              r.search({ ...r.query, scope: 'collection' })
-              r.setJump?.({ page: list[0], y: 0, seq: r.jump.seq + 1, x: 0 })
-              close()
-            }}
-          >
+          <Btn icon={Layers} disabled={!canSave} onClick={() => saveCollection(true)}>
             Sammlung öffnen
+          </Btn>
+          <Btn
+            className="primary"
+            icon={Check}
+            disabled={!canSave}
+            onClick={() => saveCollection(false)}
+          >
+            Speichern
           </Btn>
         </div>
       </div>

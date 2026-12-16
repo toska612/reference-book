@@ -23,7 +23,7 @@ import {
   FileText,
 } from 'lucide-react'
 import { BookmarkRemoval } from './BookmarkRemoval'
-import { db, save, items, current, type Local } from './db'
+import { db, save, items, current, valueOf, type Local } from './db'
 import {
   type Book,
   type Item,
@@ -518,6 +518,7 @@ function App() {
           bookmarks={items<BookmarkData>(entries, 'bookmark')}
           printed={String}
           close={() => confirmBookmark(undefined)}
+          rename={(b) => save(bookmark.book, b.id, valueOf(b))}
           remove={(b) => save(bookmark.book, b.id, null)}
         />
       )}

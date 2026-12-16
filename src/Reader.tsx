@@ -47,6 +47,7 @@ import {
   Check,
   ArrowUpRight,
   Layers,
+  Trash2,
 } from 'lucide-react'
 import { type Workspace, type ReaderProps, useReader } from './workspace'
 import { Btn, Bow, Wordmark, Field, Slider, Check as Toggle, Modal, usePref, alertError } from './ui'
@@ -259,6 +260,9 @@ export function Reader(props: ReaderProps) {
             <Btn
               icon={Bookmark}
               label={r.pageBookmarks.length ? 'Lesezeichen entfernen' : 'Lesezeichen hinzufügen'}
+              aria-description={
+                r.pageBookmarks.length ? 'Lesezeichen umbenennen oder entfernen' : undefined
+              }
               className="bookmarkToggle"
               active={!!r.pageBookmarks.length}
               onClick={() => r.bookmark(true)}
@@ -266,13 +270,14 @@ export function Reader(props: ReaderProps) {
             <Btn
               icon={NotebookPen}
               label="Notizblatt"
-              aria-description="Notizblatt zur aktuellen Buchseite öffnen oder anlegen"
-              active={r.sheet?.page === v.page}
-              onClick={() => {
-                const s = r.sheet?.page === v.page ? r.sheet : r.sheets.find((s) => s.page === v.page)
-                if (s) r.openSheet(s)
-                else void r.note()
-              }}
+              aria-description={
+                r.sheet
+                  ? 'Notizblatt schließen'
+                  : 'Notizblatt zur aktuellen Buchseite öffnen oder anlegen'
+              }
+              aria-expanded={!!r.sheet}
+              active={!!r.sheet}
+              onClick={r.toggleSheet}
             />
             <Btn icon={Search} label="Suchen" onClick={() => r.panel('search')} />
             <Btn icon={Scan} label="Scananzeige" onClick={() => dialog('scan')}>
@@ -355,8 +360,38 @@ export function Reader(props: ReaderProps) {
           ids={r.bookmarkIds}
           printed={r.printed}
           close={close}
+          rename={(b) => r.commit([b])}
           remove={r.remove}
         />
+      )}
+      {modal === 'deleteSheet' && (
+        <Modal title="Notizblatt löschen?" close={close}>
+          <div className="form">
+            {r.sheetToDelete ? (
+              <>
+                <strong className="itemName">{r.sheetToDelete.name}</strong>
+                <div>
+                  Der Text, die Zeichnungen und die Sticker auf diesem Blatt werden gelöscht. Die
+                  Buchseite und andere Notizblätter bleiben erhalten.
+                </div>
+              </>
+            ) : (
+              <p>Dieses Notizblatt wurde bereits gelöscht.</p>
+            )}
+            <div className="row wrap">
+              <Btn onClick={close}>Abbrechen</Btn>
+              <i />
+              <Btn
+                className="primary"
+                icon={Trash2}
+                disabled={!r.sheetToDelete}
+                onClick={() => void r.deleteSheet().then(close).catch(alertError)}
+              >
+                Ja, löschen
+              </Btn>
+            </div>
+          </div>
+        </Modal>
       )}
       {modal === 'toc' && <TocDialog r={r} />}
       {modal === 'labels' && <LabelDialog r={r} />}

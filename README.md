@@ -10,7 +10,7 @@ Persönliche Bibliothek für PDF-Bücher und Scans auf macOS und Android-Tablets
 
 Nach dem Import bleibt der Bücherstapel mit dem Vogelpaar neben [Zuletzt gelesen](docs/Zuletzt-gelesen.png) sichtbar, auch [im Dunkelmodus](docs/Zuletzt-gelesen-dunkel.png). Die Suche filtert die Liste **Alle Bücher**. Über **Weiterlesen** gelangst du jederzeit zurück zur letzten Lesestelle.
 
-Mit **Bearbeiten** neben **Lesen** blendest du die Zeichenleiste ein oder aus. Das Notizblocksymbol rechts neben dem Lesezeichen öffnet das Notizblatt zur aktuellen Buchseite oder legt das erste Blatt an.
+Mit **Bearbeiten** neben **Lesen** blendest du die Zeichenleiste ein oder aus. Das Notizblocksymbol rechts neben dem Lesezeichen öffnet das Blatt zur aktuellen Buchseite oder legt das erste Blatt an. Ein zweiter Klick schließt das Blatt und speichert den letzten Text.
 
 Unter **Bearbeiten → Sticker → Set → Vögel** findest du [sechs Vogelsticker für Buchseiten und Notizblätter](docs/Vogelsticker.png). Wähle ein Motiv und tippe auf die gewünschte Stelle. [Auf dem Tablet](docs/Vogelsticker-Tablet.png) klappt die Auswahl nach dem Antippen des Motivs wieder zu. Ziehe an einer Ecke, um die Größe zu ändern. Mit dem Stern speicherst du einen Favoriten.
 
@@ -26,7 +26,7 @@ Der Schriftzug wechselt in Bibliothek und Buchansicht mit dem App-Design zwische
 | Umfärben | Die vorhandene Markierung beim Lesen antippen oder mit **Auswahl** anklicken. Farbe oder Deckkraft ändern. Die zuletzt verwendete Einstellung gilt auch für neue Markierungen. **Auswahl aufheben** beendet die Bearbeitung. |
 | Radieren | **Bearbeiten → Radierer** wählen. Einen Strich oder eine Textmarkierung antippen oder darüberstreichen. Eine mehrzeilige Markierung aus einer gemeinsamen Auswahl wird als Ganzes entfernt. **Rückgängig** und **Wiederholen** behandeln einen Radierzug als einen Schritt. Alternativ ein Objekt auswählen und **Löschen** drücken. |
 | [Randkommentar](docs/Randkommentar.png) | Text auswählen und **Kommentieren** drücken oder mit dem Werkzeug **Kommentar** eine Stelle antippen. Die Karte speichert beim Schreiben und beim Schließen. Zum Öffnen die Sprechblase am Außenrand antippen. Eine Zahl bündelt mehrere Karten, die sich über nummerierte Schalter wechseln lassen. Auf [schmalen Tablets](docs/Randkarte-Tablet.png) öffnet sich die Karte unten. |
-| [Lesezeichen](docs/Lesezeichen.png) | Das leere Symbol in der Kopfzeile setzt ein Lesezeichen. Das gefüllte Symbol dort oder oben links auf der Buchseite öffnet die Rückfrage zum Entfernen. Bei mehreren Einträgen zuerst die gewünschte Stelle auswählen. **Ja, entfernen** löscht nur diesen Eintrag. **Abbrechen** behält alle Einträge. Weitere Stellen über **Lesezeichen → Position merken** hinzufügen. Am Mac funktioniert ⌘B, unter Windows Strg+B. |
+| [Lesezeichen](docs/Lesezeichen.png) | Das leere Symbol in der Kopfzeile setzt ein Lesezeichen. Klicke oben links auf der Seite auf das gefüllte Symbol und wähle bei mehreren Einträgen die gewünschte Stelle. Ändere den Namen und bestätige mit **Namen speichern** oder Enter. **Ja, entfernen** löscht den ausgewählten Eintrag. Während der Namensänderung ist das Löschen gesperrt. **Abbrechen** verwirft die Eingabe. Über **Lesezeichen → Position merken** kannst du weitere Stellen hinzufügen. Am Mac funktioniert ⌘B, unter Windows Strg+B. |
 | [Scananzeige](docs/Scananzeige.png) | Das Scan-Symbol in der Kopfzeile öffnet Zoom, Drehung, Beschnitt, Hell/Dunkel, Helligkeit und Kontrast. Die Ansicht wird pro Buch im Geräteprofil gespeichert. **Originaldarstellung** setzt die Anzeige zurück. OCR ergänzt die Textebene für Suche, Auswahl und Markierungen. Die sichtbare Schrift bleibt Teil der eingescannten Seite. |
 
 ![Tatsächliche Browseransicht mit sechs Markerfarben und zwei Kommentaren im Beispielbuch](docs/Marker.png)
@@ -37,8 +37,16 @@ Der Schriftzug wechselt in Bibliothek und Buchansicht mit dem App-Design zwische
 2. Bei einem Bildscan **Menü → Lokale OCR** öffnen. Sprache wählen und **Fehlende Texte erkennen** starten. Das Buch kann währenddessen offen bleiben. Pause und Fortsetzen sind im selben Dialog verfügbar. Deutsch und Englisch liegen im App-Paket. Bei einer schlechten Textebene hilft **Aktuelle Seite neu erkennen**.
 3. Unter **Inhalt → Seiten zuordnen** die Zählung einrichten. Beispiel für vier Seiten Vorspann und danach arabische Ziffern ab 1 ist eine Regel ab PDF-Seite 1 mit `i` und eine zweite ab PDF-Seite 5 mit `1`. Unten steht die gedruckte Seitenzahl neben der PDF-Position.
 4. Über **Inhalt → Erstellen & bearbeiten** die PDF-Seiten des gedruckten Verzeichnisses eingeben, Vorschläge prüfen und übernehmen. Alternativ eine Überschrift im Buch auswählen. Für Bildstellen gibt es das Werkzeug **OCR-Bereich**. Das eingebettete Verzeichnis bleibt separat zugänglich.
-5. Über das **Notizblocksymbol** rechts neben dem Lesezeichen ein Blatt zur aktuellen Seite öffnen. **Notizen** bietet auch Kapitelblätter. Mit **Text** in das Blatt schreiben, mit **Stift** zeichnen. Das Blatt lässt sich schließen und am kleinen Blattsymbol oben rechts auf der Seite wieder öffnen. Die Seitenzählung bleibt gleich.
-6. Im **Überblick** die Seiten am Auswahlknopf markieren oder unter **Sammlungen** eine Liste wie `2, 5, 7-9` angeben. Die Reihenfolge lässt sich verändern. **Zum Original** öffnet die entsprechende Buchstelle mit denselben Anmerkungen.
+5. Über das **Notizblocksymbol** ein Blatt zur aktuellen Seite öffnen. **Notizen** bietet auch Kapitelblätter. Mit **Text** schreiben, mit **Stift** zeichnen. Das kleine Symbol oben rechts auf der Buchseite öffnet und schließt das zugehörige Blatt. Der [Papierkorb im Blatt](docs/Notizblatt-loeschen.png) fragt vor dem Löschen nach. **Rückgängig** holt das Blatt samt Text, Zeichnungen und Stickern zurück.
+6. Unter **Sammlungen → Neue Sammlung** einen Namen eingeben und **Speichern** wählen. Die offene Seite ist bereits eingetragen. Beim Weiterlesen über das [Plus neben dem Sammlungsnamen](docs/Sammeln.png) weitere Seiten direkt speichern. Ein Häkchen zeigt bereits enthaltene Seiten an.
+
+### Seiten für ein Thema sammeln
+
+Über den [Stift neben der Sammlung](docs/Sammlung.png) kannst du **Diese Seite hinzufügen**, PDF-Seiten und Bereiche wie `2, 5, 7-9` eingeben oder einzelne Seiten mit **×** herausnehmen. **Speichern** lässt die Buchstelle offen. **Sammlung öffnen** speichert ebenfalls und beginnt auf der ersten enthaltenen Seite.
+
+Jede Seite kommt einmal vor, in der Reihenfolge des Originalbuchs. Das gilt auch für bestehende Sammlungen und für die Auswahl im **Überblick**. Wenn du etwa die Seiten 12, 3 und 8 hinzufügst, blätterst du von 3 zu 8 und dann zu 12. **Zum Original** führt dich mit denselben Anmerkungen zurück zur Buchstelle.
+
+### Buch und Notizblatt nebeneinander
 
 Die Leseansicht beginnt auf geeigneten breiten Flächen mit einer zentrierten Titelseite. **Ansicht** enthält Layout, Zoom, Drehung, Beschnitt, Leserichtung, Lesefarben, Fokus und Präsentation. Ein manuell gewähltes Layout bleibt beim Ändern der Fenstergröße erhalten. **Einstellungen** enthält dunkle Oberfläche, reduzierte Bewegung, Schriftgröße und Tastaturbelegung.
 

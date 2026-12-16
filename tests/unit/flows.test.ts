@@ -1,11 +1,23 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { db, save, current, hash, merge, type Revision, integrate, transaction } from '../../src/db'
+import {
+  db,
+  save,
+  items,
+  current,
+  hash,
+  merge,
+  type Revision,
+  integrate,
+  transaction,
+} from '../../src/db'
 import { archive, restore, revisions } from '../../src/archive'
 import { builtinStickers } from '../../src/stickers'
 import { reconcile, Drive, type Remote } from '../../src/sync'
 import {
   styleFor,
+  collectionPages,
+  type Collection,
   range,
   rows,
   resize,
@@ -181,6 +193,16 @@ test('phrase search keeps positions over hyphenation, table layout, printed TOC 
       (s) => Number(s) + 4,
     ),
   ).toMatchObject([{ name: 'Rosen', page: 6 }])
+})
+test('collections sort numerically without rewriting older revisions or changing general page ranges', async () => {
+  const parsed = range('10, 4-2, 4', 10)
+  expect(collectionPages(parsed)).toEqual([2, 3, 4, 10])
+  expect(parsed).toEqual([10, 4, 3, 2])
+  const value: Collection = { kind: 'collection', name: 'Ältere Sammlung', pages: [7, 3, 5, 3] }
+  await save(id, 'topic', value)
+  const head = await db.heads.get('topic')
+  expect(items<Collection>([head!], 'collection')[0].pages).toEqual([3, 5, 7])
+  expect(current(head)).toEqual(value)
 })
 test('four arrangements and four corner handles preserve original coordinates and ratio', () => {
   const pages = range('5, 1, 7-6', 8)
