@@ -21,10 +21,12 @@
 <use href="#book" transform="translate(42 126) rotate(-4 150 0)"/>
 <path d="M93 126L150 80L371 65L311 111Z" fill="#fff0e6" stroke="#a96c81" stroke-width="2"/><path d="M116 117L155 85L348 72L304 105Z" stroke="#d8959f"/>
 <path d="M180 119Q164 146 180 214L196 193L214 207Q197 159 210 117L264 73L235 74Z" fill="#fae5ec" stroke="#a75b76" stroke-width="2"/>
+<g transform="translate(49 74) scale(.74)">
 <path d="M200 119C95 61 118 19 155 43Q188 68 200 104Q229 27 271 35Q316 73 200 119Z" fill="#f0a9c1" stroke="#a04d67" stroke-width="2.2"/>
 <path d="M195 111Q103 62 151 58Q184 76 195 111M210 107C277 77 292 39 252 58Q226 77 210 107" fill="#c77794" stroke="#a04d67" stroke-width="1.5"/>
 <path d="M196 113Q111 106 86 165L109 157L116 176Q134 120 205 119Q284 163 275 219L296 198L316 204Q301 135 211 109" fill="#f6b8cd" stroke="#a04d67" stroke-width="2"/>
 <path d="M190 111Q129 115 105 145M214 116Q279 141 292 185" stroke="#ffdfeb" stroke-width="4" stroke-linecap="round"/>
 <circle cx="200" cy="110" r="15" fill="#f3bfd1" stroke="#a04d67" stroke-width="2"/><circle cx="201" cy="109" r="8" fill="#fff7df" stroke="#cf9769"/>
-<use href="#bloom" transform="translate(335 264)"/><use href="#bloom" transform="translate(376 274) scale(.68)"/><use href="#spark" x="331" y="39"/><use href="#spark" x="59" y="67"/><use href="#spark" x="416" y="193"/><use href="#spark" x="28" y="217"/>
+</g>
+<use href="#bloom" transform="translate(335 264)"/><use href="#bloom" transform="translate(376 274) scale(.68)"/><use href="#spark" x="366" y="21"/><use href="#spark" x="115" y="23"/><use href="#spark" x="416" y="193"/><use href="#spark" x="28" y="217"/>
 </svg>

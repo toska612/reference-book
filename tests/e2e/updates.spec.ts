@@ -68,6 +68,43 @@ test('Anzeigename, Sonderzeichen und ursprünglicher Buchtitel', async ({ page: 
   await expect(readerName).toHaveCSS('color', 'rgb(236, 156, 184)')
   await expect(readerName.locator('.star')).toHaveCSS('color', 'rgb(236, 156, 184)')
 })
+test('Bücherstapel und Vogelpaar bleiben nach dem Import und beim Suchen sichtbar', async ({
+  page: p,
+}) => {
+  await p.goto('/')
+  const art = p.locator('.library .books')
+  await expect(p.locator('.hero .books')).toBeVisible()
+  await expect(art).toHaveCSS('pointer-events', 'none')
+  const sources = await art
+    .locator('image')
+    .evaluateAll((images) => images.map((image) => image.getAttribute('href')))
+  expect(sources).toEqual(['/books.svg', '/parrotlets.webp'])
+  for (const src of sources) {
+    await p.evaluate(async (src) => {
+      const image = new Image()
+      image.src = src!
+      await image.decode()
+    }, src)
+  }
+  await field(p, 'PDF-Datei').setInputFiles('test-results/samples/Text.pdf')
+  await p.locator('.reader').waitFor()
+  await btn(p, 'Bibliothek').click()
+  await expect(p.locator('.recent .books')).toBeVisible()
+  await field(p, 'Bibliothek durchsuchen').fill('Kein Treffer')
+  await expect(p.locator('.cards .book')).toHaveCount(0)
+  for (const width of [1366, 820, 390]) {
+    await p.setViewportSize({ width, height: 900 })
+    await expect(art).toBeVisible()
+    const illustration = (await art.boundingBox())!
+    const button = (await btn(p, 'Weiterlesen').boundingBox())!
+    expect(illustration.x + illustration.width).toBeLessThanOrEqual(width)
+    expect(
+      button.x + button.width <= illustration.x || illustration.y + illustration.height <= button.y,
+    ).toBe(true)
+  }
+  await btn(p, 'Weiterlesen').click()
+  await expect(p.locator('.reader')).toBeVisible()
+})
 test('Farbwechsel, direktes Umfärben, Export, ZIP und Löschen einzelner Textmarker', async ({
   page: p,
   browser,

@@ -60,6 +60,21 @@ const navigation = {
   Lesezeichen: Bookmark,
   Notizen: NotebookPen,
 }
+function LibraryArt() {
+  return (
+    <svg className="books" viewBox="0 -88 450 402" aria-hidden="true" focusable="false">
+      <image href="/books.svg" width="450" height="330" />
+      <ellipse cx="237" cy="94" rx="97" ry="9" fill="#995360" opacity=".14" />
+      <image href="/parrotlets.webp" x="96" y="-62" width="282" height="171" />
+      <path
+        d="M225-52C219-58 209-64 214-70Q219-75 225-68Q231-75 236-70C241-64 231-58 225-52Z"
+        fill="#f3b3c9"
+        stroke="#b65c7d"
+        strokeWidth="1.6"
+      />
+    </svg>
+  )
+}
 function App() {
   const books =
     useLiveQuery(async () =>
@@ -380,7 +395,7 @@ function App() {
                         VSV VAk importieren
                       </Btn>
                     </div>
-                    <img src="/books.svg" alt="" className="books" />
+                    <LibraryArt />
                   </div>
                   <div className="row section">
                     <h2>Zuletzt gelesen</h2>
@@ -396,7 +411,7 @@ function App() {
                 </div>
               ) : (
                 <>
-                  {last && nav === 'Bibliothek' && !q && (
+                  {last && nav === 'Bibliothek' && (
                     <>
                       <h2>Zuletzt gelesen</h2>
                       <div className="recent">
@@ -415,8 +430,7 @@ function App() {
                             Weiterlesen
                           </Btn>
                         </div>
-                        <i />
-                        <Bow size={132} />
+                        <LibraryArt />
                       </div>
                     </>
                   )}

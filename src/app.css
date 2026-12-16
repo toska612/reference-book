@@ -430,7 +430,7 @@ main {
 }
 .books {
   width: 46%;
-  max-width: 460px;
+  max-width: 390px;
   filter: drop-shadow(0 7px 8px #97576d17);
 }
 .section {
@@ -465,6 +465,10 @@ main {
   margin-top: 22px;
   gap: 34px;
 }
+.recent .books {
+  width: min(32%, 246px);
+  margin: -12px 0 -12px auto;
+}
 .cover {
   width: 100%;
   height: auto;
@@ -479,7 +483,6 @@ main {
   height: 196px;
 }
 .recent > div {
-  max-width: 52%;
   min-width: 0;
 }
 .recent h2 {
@@ -1204,9 +1207,6 @@ pre {
     padding: 6px;
     min-width: 42px;
   }
-  .recent > .bow {
-    width: 74px;
-  }
   .hero {
     padding: 44px 30px;
     gap: 6px;
@@ -1287,9 +1287,6 @@ pre {
   .section h2 {
     font-size: 23px;
   }
-  .recent .bow {
-    display: none;
-  }
   .recent {
     padding: 26px;
     gap: 18px;
@@ -1335,11 +1332,15 @@ pre {
     padding: 22px 16px;
   }
   .recent .cover {
-    width: 34%;
+    width: min(24%, 108px);
     height: auto;
   }
-  .recent > div {
-    max-width: 62%;
+  .recent {
+    gap: 12px;
+    padding: 20px;
+  }
+  .recent .books {
+    width: 30%;
   }
   .recent h2,
   .section h2 {
@@ -1379,6 +1380,26 @@ pre {
   .cards {
     grid-template-columns: 1fr 1fr;
     gap: 4px;
+  }
+}
+@media (max-width: 500px) {
+  .recent {
+    display: grid;
+    grid-template-columns: 35% minmax(0, 1fr);
+    gap: 18px;
+  }
+  .recent .cover {
+    width: 100%;
+    max-height: 158px;
+  }
+  .recent .books {
+    grid-area: 1 / 2;
+    width: 100%;
+    max-width: 182px;
+    margin: 0 auto;
+  }
+  .recent > div {
+    grid-column: 1 / -1;
   }
 }
 
