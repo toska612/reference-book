@@ -44,7 +44,9 @@ Der Schriftzug wechselt in Bibliothek und Buchansicht mit dem App-Design zwische
 
 Klicke links unter **Sammlungen** auf den [Stift neben dem Namen](docs/Sammlung.png). Rechts neben der Liste öffnet sich die Bearbeitung. Du kannst im Buch weiterblättern, Text markieren und zeichnen. Auf einem [schmalen Tablet](docs/Sammlung-Tablet.png) nimmt die Karte den Platz der Liste ein. Die Symbole für Seiten, Notizen und Lesezeichen bleiben am Rand erreichbar. In sehr schmalen Fenstern liegt die Karte unter der Buchseite.
 
+- Unter dem Namen kannst du eine mehrzeilige **Beschreibung** ergänzen. Die Suche in der Seitenleiste und in der Bibliothek findet auch Wörter aus der Beschreibung.
 - **Diese Seite hinzufügen** übernimmt die gerade angezeigte Seite. Bei einer Doppelseite kannst du die gewünschte Seite direkt antippen. Im **Überblick** lassen sich mehrere Seiten über die Auswahlknöpfe hinzufügen oder herausnehmen.
+- Bei längeren Sammlungen kannst du durch die Seitenzahlen scrollen oder mit den Pfeilen neben der Seitenanzahl blättern. Deine Lesestelle bleibt dabei gleich. Wechselst du im Buch zu einer enthaltenen Seite, hebt die Liste ihre Nummer hervor.
 - Klicke in der Karte auf eine **Seitenzahl**, um die Buchstelle zu sehen. Das **×** neben der Zahl nimmt die Seite aus der Sammlung. Die Anmerkungen im Buch bleiben erhalten.
 - **Speichern** lässt die Buchstelle offen. **Sammlung öffnen** speichert und beginnt auf der ersten enthaltenen Seite. Das **×** oben an der Karte schließt die Bearbeitung ohne Speichern. Der Papierkorb fragt vor dem Löschen der Sammlung nach.
 

@@ -95,7 +95,7 @@ export type Preset = {
   order: number
   favorite: boolean
 }
-export type Collection = { kind: 'collection'; name: string; pages: number[] }
+export type Collection = { kind: 'collection'; name: string; description?: string; pages: number[] }
 export type Mapping = { page: number; first: number; format: string; prefix: string }
 export type IndexPage = Size & {
   id: string

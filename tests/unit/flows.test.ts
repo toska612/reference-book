@@ -299,7 +299,7 @@ test('Drive reports a full storage quota without consuming a pending edit', asyn
   expect(await db.pending.count()).toBe(2)
 })
 
-test('marker edits, comments and bookmark tombstones survive backup and two-way reconciliation', async () => {
+test('marker edits, comments, collection descriptions and bookmark tombstones survive backup and two-way reconciliation', async () => {
   const files = new Map<string, Blob>()
   const remote: Remote = {
     list: async () => Array.from(files.keys(), (name) => ({ name, id: name })),
@@ -333,16 +333,25 @@ test('marker edits, comments and bookmark tombstones survive backup and two-way 
   await save(id, 'second', other)
   await save(id, 'comment', note)
   await save(id, 'bookmark', { kind: 'bookmark', page: 2, y: 96, name: 'Stelle', color: '#abcdef' })
-  await save(id, 'collection', { kind: 'collection', name: 'Auswahl', pages: [2, 4] })
+  const topic: Collection = {
+    kind: 'collection',
+    name: 'Auswahl',
+    description: 'Blüten im Frühling\n& im Sommer',
+    pages: [2, 4],
+  }
+  await save(id, 'collection', topic)
   await reconcile(remote)
   const copy = await archive(id)
   await reset()
   device = 'tablet'
   await restore(copy)
+  expect(current(await db.heads.get('collection'))).toEqual(topic)
   expect(current(await db.heads.get('comment'))).toEqual(note)
   expect(current(await db.heads.get('first'))).toEqual(marker)
   const edited = { ...marker, color: '#475acc', alpha: 0.4 }
   await save(id, 'first', edited)
+  const revised = { ...topic, description: 'Neue Beobachtungen\nauf der Wiese' }
+  await save(id, 'collection', revised)
   await save(id, 'bookmark', null)
   await reconcile(remote)
   await reset()
@@ -352,7 +361,7 @@ test('marker edits, comments and bookmark tombstones survive backup and two-way 
   expect(current(await db.heads.get('first'))).toEqual(edited)
   expect(current(await db.heads.get('second'))).toEqual(other)
   expect(current(await db.heads.get('bookmark'))).toBeNull()
-  expect(current(await db.heads.get('collection'))).toMatchObject({ pages: [2, 4] })
+  expect(current(await db.heads.get('collection'))).toEqual(revised)
   expect(current(await db.heads.get('comment'))).toEqual(note)
   expect(await hash((await db.files.get(id))!.blob)).toBe(id)
 })

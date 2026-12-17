@@ -7,6 +7,7 @@ import {
   Layers,
   Search,
   Sticker as StickerIcon,
+  ChevronUp,
   ChevronDown,
   ChevronRight,
   ChevronLeft,
@@ -23,7 +24,7 @@ import {
   Check,
 } from 'lucide-react'
 import type { Workspace } from './workspace'
-import { Bow, Btn, Check as Toggle, Field, Grip, Modal, Rename, alertError } from './ui'
+import { Bow, Btn, Check as Toggle, Field, Grip, Modal, Rename, alertError, useSize } from './ui'
 import { Thumbnail } from './Surface'
 import { save } from './db'
 import { chapterAt, readPages, suggestions } from './text'
@@ -146,7 +147,7 @@ export function Sidebar({ r }: { r: Workspace }) {
               <small className="collectionHint">Mit + fügst du Seite {r.printed(v.page)} hinzu.</small>
             )}
             {r.collections
-              .filter((c) => contains(c.name, filter))
+              .filter((c) => contains(c.name, filter) || contains(c.description ?? '', filter))
               .map((c) => {
                 const editing = r.draft?.source?.id === c.id
                 const pages = editing ? r.draft!.pages : c.pages
@@ -653,21 +654,111 @@ function Stickers({ r, filter }: Props) {
     </>
   )
 }
+function collectionPageLabel(r: Workspace, page: number) {
+  const printed = r.printed(page)
+  return printed === String(page) ? 'Seite ' + page : 'Seite ' + printed + ' · PDF ' + page
+}
+function CollectionContents({ r, saving }: { r: Workspace; saving: boolean }) {
+  const { pages } = r.draft!
+  const page = r.v.page
+  const included = pages.includes(page)
+  const [list, size] = useSize<HTMLDivElement>()
+  const [above, setAbove] = useState(false)
+  const [below, setBelow] = useState(false)
+  const currentChip = useRef<HTMLDivElement>(null)
+  function measure() {
+    const el = list.current!
+    setAbove(el.scrollTop > 1)
+    setBelow(el.scrollHeight - el.clientHeight - el.scrollTop > 1)
+  }
+  useEffect(measure, [pages, size])
+  useEffect(() => {
+    // Keep the current number visible without scrolling the surrounding editor or PDF.
+    const chip = currentChip.current
+    if (!chip) return
+    const el = list.current!
+    const inset = parseFloat(getComputedStyle(el).paddingTop)
+    const bottom = chip.offsetTop + chip.offsetHeight + inset
+    if (chip.offsetTop - inset < el.scrollTop) el.scrollTop = chip.offsetTop - inset
+    else if (bottom > el.scrollTop + el.clientHeight) el.scrollTop = bottom - el.clientHeight
+  }, [page, included, size])
+  function scroll(direction: number) {
+    const el = list.current!
+    el.scrollBy(0, direction * el.clientHeight)
+  }
+  return (
+    <div className="collectionContents">
+      <div className="row collectionCount">
+        <h3 aria-live="polite">{pages.length === 1 ? '1 Seite' : pages.length + ' Seiten'}</h3>
+        {(above || below) && (
+          <>
+            <Btn
+              label="Vorherige Seitenzahlen anzeigen"
+              icon={ChevronUp}
+              disabled={!above}
+              onClick={() => scroll(-1)}
+            />
+            <Btn
+              label="Weitere Seitenzahlen anzeigen"
+              icon={ChevronDown}
+              disabled={!below}
+              onClick={() => scroll(1)}
+            />
+          </>
+        )}
+      </div>
+      <div
+        ref={list}
+        onScroll={measure}
+        className="row wrap collectionPages"
+        role="group"
+        aria-label="Seiten der Sammlung"
+      >
+        {pages.length === 0 && <small>Füge mindestens eine Seite hinzu.</small>}
+        {pages.map((n) => (
+          <div
+            key={n}
+            ref={page === n ? currentChip : null}
+            className={'collectionChip' + (page === n ? ' current' : '')}
+          >
+            <Btn
+              label={'Zu ' + collectionPageLabel(r, n)}
+              aria-current={page === n ? 'page' : undefined}
+              onClick={() => r.go(n)}
+            >
+              {r.printed(n)}
+            </Btn>
+            <Btn
+              label={collectionPageLabel(r, n) + ' aus der Sammlung entfernen'}
+              disabled={saving}
+              icon={X}
+              onClick={() => r.togglePage(n)}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 export function CollectionPane({ r }: { r: Workspace }) {
   const draft = r.draft!
-  const { source, name, pages } = draft
+  const { source, name, description, pages } = draft
   const [saving, busy] = useState(false)
   const [deleting, confirmDelete] = useState(false)
   const close = () => r.setDraft(undefined)
   const page = r.v.page
-  const pageLabel = (n: number) =>
-    r.printed(n) === String(n) ? 'Seite ' + n : 'Seite ' + r.printed(n) + ' · PDF ' + n
   const included = pages.includes(page)
   const canSave = !!name.trim() && pages.length > 0 && !saving
   async function saveCollection(open: boolean) {
     if (!canSave) return
     busy(true)
-    const c = { kind: 'collection' as const, id: source?.id ?? uid(), name: name.trim(), pages }
+    const c = {
+      kind: 'collection' as const,
+      id: source?.id ?? uid(),
+      name: name.trim(),
+      ...(description.trim() && { description: description.trim() }),
+      pages,
+    }
     try {
       await r.write(c)
       if (!source) r.check([])
@@ -724,8 +815,18 @@ export function CollectionPane({ r }: { r: Workspace }) {
             onChange={(e) => r.setDraft({ ...draft, name: e.target.value })}
           />
         </label>
+        <label>
+          Beschreibung
+          <textarea
+            rows={2}
+            placeholder="Thema oder Lernziel …"
+            value={description}
+            disabled={saving}
+            onChange={(e) => r.setDraft({ ...draft, description: e.target.value })}
+          />
+        </label>
         <div className="collectionPage">
-          <strong aria-live="polite">{pageLabel(page)}</strong>
+          <strong aria-live="polite">{collectionPageLabel(r, page)}</strong>
           <Btn
             icon={included ? Check : Plus}
             disabled={included || saving}
@@ -734,32 +835,7 @@ export function CollectionPane({ r }: { r: Workspace }) {
             {included ? 'Bereits enthalten' : 'Diese Seite hinzufügen'}
           </Btn>
         </div>
-        <div className="collectionContents">
-          <h3 aria-live="polite">{pages.length === 1 ? '1 Seite' : pages.length + ' Seiten'}</h3>
-          {pages.length ? (
-            <div className="row wrap collectionPages">
-              {pages.map((n) => (
-                <div key={n} className={'collectionChip' + (page === n ? ' current' : '')}>
-                  <Btn
-                    label={'Zu ' + pageLabel(n)}
-                    aria-current={page === n ? 'page' : undefined}
-                    onClick={() => r.go(n)}
-                  >
-                    {r.printed(n)}
-                  </Btn>
-                  <Btn
-                    label={pageLabel(n) + ' aus der Sammlung entfernen'}
-                    disabled={saving}
-                    icon={X}
-                    onClick={() => r.togglePage(n)}
-                  />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <small>Füge mindestens eine Seite hinzu.</small>
-          )}
-        </div>
+        <CollectionContents r={r} saving={saving} />
         <div className="collectionActions">
           {deleting ? (
             <>

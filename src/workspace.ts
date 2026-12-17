@@ -158,6 +158,7 @@ export function useReader(props: ReaderProps) {
   const [draft, setDraft] = useState<{
     source?: Item<Collection>
     name: string
+    description: string
     pages: number[]
   }>()
   const [checked, check] = useState<number[]>([])
@@ -418,6 +419,7 @@ export function useReader(props: ReaderProps) {
     setDraft({
       source: c,
       name: c?.name ?? '',
+      description: c?.description ?? '',
       pages: c?.pages ?? (checked.length ? collectionPages(checked) : [v.page]),
     })
   }

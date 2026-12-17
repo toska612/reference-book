@@ -78,7 +78,12 @@ const value = z.discriminatedUnion('kind', [
     chapter: str.optional(),
   }),
   z.object({ kind: z.literal('bookmark'), page, y: number, name: str, color: str }),
-  z.object({ kind: z.literal('collection'), name: str, pages: page.array().min(1) }),
+  z.object({
+    kind: z.literal('collection'),
+    name: str,
+    description: str.optional(),
+    pages: page.array().min(1),
+  }),
   z.object({
     kind: z.literal('sticker'),
     name: str,

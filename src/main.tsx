@@ -429,7 +429,13 @@ function App() {
                     </>
                   )}
                   <div className="row section">
-                    <h2>{nav === 'Bibliothek' ? 'Alle Bücher' : links.length + ' Einträge'}</h2>
+                    <h2>
+                      {nav === 'Bibliothek'
+                        ? 'Alle Bücher'
+                        : links.length === 1
+                          ? '1 Eintrag'
+                          : links.length + ' Einträge'}
+                    </h2>
                     <i />
                     <label className="searchbox">
                       <Search size={18} />
@@ -469,7 +475,9 @@ function App() {
                         const id = entries.find((x) => x.key === a.id)!.book,
                           b = books.find((b) => b.id === id)
                         const name = a.kind === 'mark' ? a.text || tools[a.tool] : a.name
-                        if (!b || !find(name + b.title + (a.kind === 'sheet' ? a.text : ''))) return null
+                        const description = a.kind === 'collection' ? a.description : undefined
+                        const detail = a.kind === 'sheet' ? a.text : description
+                        if (!b || !find([name, b.title, detail].join(' '))) return null
                         return (
                           <div key={a.id} className="row libraryEntry">
                             <Btn
@@ -490,6 +498,7 @@ function App() {
                               ) : (
                                 name.slice(0, 80)
                               )}
+                              {description && <span className="collectionSummary">{description}</span>}
                               <i />
                               <small>{b.title}</small>
                               <ChevronRight size={16} />

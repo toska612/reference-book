@@ -195,6 +195,87 @@ test('Beim Blättern im Seitenbereich und per Plus sammeln, ohne die Lesestelle 
   }
 })
 
+test('Beschreibungen bleiben beim Ergänzen erhalten und lassen sich suchen und leeren', async ({
+  page: p,
+}) => {
+  await load(p)
+  await btn(p, 'Sammlungen').click()
+  await btn(p, 'Neue Sammlung').click()
+  const description = p.getByRole('textbox', { name: 'Beschreibung', exact: true })
+  const edit = btn(p, 'Sammlung bearbeiten · Pflanzen')
+  const text = 'Klee und Gräser\nBlütezeit im Juni'
+  await field(p, 'Name der Sammlung').fill('Pflanzen')
+  await description.fill(text)
+  await description.press('ArrowRight')
+  await expect(field(p, 'Buchseite')).toHaveValue('1')
+  await btn(p, 'Speichern').click()
+  await pageNo(p, 3)
+  await btn(p, 'Seite 3 zu „Pflanzen“ hinzufügen').click()
+  await expect.poll(() => stored(p, 'collection')).toMatchObject([{ description: text, pages: [1, 3] }])
+  await btn(p, 'Bibliothek').click()
+  await p.reload()
+  await btn(p, 'Sammlungen').click()
+  await field(p, 'Bibliothek durchsuchen').fill('blütezeit')
+  await expect(p.locator('.collectionSummary')).toHaveText(text)
+  await p.locator('.libraryEntry button').click()
+  await expect(btn(p, 'Pflanzen · Zum Original')).toBeVisible()
+  await btn(p, 'Sammlungen').click()
+  await p.getByPlaceholder('Sammlungen durchsuchen …').fill('Gräser')
+  await edit.click()
+  await expect(description).toHaveValue(text)
+  await description.fill('Nur ein Entwurf')
+  await btn(p, 'Sammlungsbearbeitung schließen').click()
+  await edit.click()
+  await expect(description).toHaveValue(text)
+  await description.clear()
+  await btn(p, 'Speichern').click()
+  await expect(edit).toHaveCount(0)
+  await p.getByPlaceholder('Sammlungen durchsuchen …').clear()
+  await edit.click()
+  await expect(description).toHaveValue('')
+  await expect(p.locator('.collectionChip')).toHaveText(['1', '3'])
+})
+
+test('30 Seiten in einer kompakten Liste durchblättern und zur aktiven Seite springen', async ({
+  page: p,
+}) => {
+  await load(p, 'Lang')
+  await btn(p, 'Überblick').click()
+  await field(p, 'Spalten').fill('8')
+  for (let n = 1; n <= 30; n++) await btn(p, 'Seite ' + n + ' auswählen').click()
+  await btn(p, 'Sammlungen').click()
+  await btn(p, 'Neue Sammlung').click()
+  await field(p, 'Name der Sammlung').fill('Botanik')
+  await btn(p, 'Lesen').click()
+  await pageNo(p, 1)
+  const list = p.getByRole('group', { name: 'Seiten der Sammlung' })
+  const next = btn(p, 'Weitere Seitenzahlen anzeigen')
+  const prev = btn(p, 'Vorherige Seitenzahlen anzeigen')
+  await expect(list.locator('.collectionChip')).toHaveCount(30)
+  await expect(p.getByRole('heading', { name: '30 Seiten' })).toBeVisible()
+  await expect(prev).toBeDisabled()
+  await expect(next).toBeEnabled()
+  const box = (await list.boundingBox())!
+  expect(box.height).toBeLessThan(120)
+  await expect(btn(p, 'Speichern')).toBeInViewport({ ratio: 1 })
+  await next.click()
+  await expect(prev).toBeEnabled()
+  await expect(btn(p, 'Zu Seite 1')).not.toBeInViewport()
+  await expect(field(p, 'Buchseite')).toHaveValue('1')
+  await prev.click()
+  await expect(prev).toBeDisabled()
+  await pageNo(p, 30)
+  await expect(btn(p, 'Zu Seite 30')).toHaveAttribute('aria-current', 'page')
+  await expect(btn(p, 'Zu Seite 30')).toBeInViewport({ ratio: 1 })
+  await expect(next).toBeDisabled()
+  await btn(p, 'Seite 29 aus der Sammlung entfernen').click()
+  await btn(p, 'Zu Seite 28').click()
+  await expect(field(p, 'Buchseite')).toHaveValue('28')
+  await btn(p, 'Speichern').click()
+  const pages = Array.from({ length: 30 }, (_, i) => i + 1).filter((n) => n !== 29)
+  await expect.poll(() => stored(p, 'collection')).toMatchObject([{ pages }])
+})
+
 test('Umgekehrt ausgewählte Seiten aus dem Überblick folgen der Buchreihenfolge', async ({
   page: p,
 }) => {
@@ -284,6 +365,12 @@ test('Tablet im Hochformat behält beim Blättern Platz für die Sammlung und di
   const pane = p.locator('.collectionPane')
   await expect(pane).toBeVisible()
   await expect(p.locator('.sidebar .sideList')).toBeHidden()
+  for (const action of ['Zu Seite 1', 'Seite 1 aus der Sammlung entfernen']) {
+    const target = (await btn(p, action).boundingBox())!
+    expect(target.width).toBeGreaterThanOrEqual(44)
+    expect(target.height).toBeGreaterThanOrEqual(44)
+  }
+  await expect(btn(p, 'Weitere Seitenzahlen anzeigen')).toHaveCount(0)
   await expect(btn(p, 'Sammlungen')).toBeVisible()
   await btn(p, 'Lesezeichen').tap()
   await expect(btn(p, 'Position merken')).toBeVisible()

@@ -736,16 +736,16 @@ footer.strip small {
   scrollbar-width: thin;
 }
 .collectionCard {
-  padding: 12px 14px;
+  padding: 10px 14px;
   border: 1px solid var(--line);
   border-radius: 20px;
   background: linear-gradient(180deg, var(--blush), var(--paper) 84px);
   box-shadow: 0 5px 16px #55253a0b;
-  gap: 16px;
+  gap: 12px;
 }
 .collectionHeading {
   border-bottom: 1px solid var(--line);
-  padding-bottom: 8px;
+  padding-bottom: 6px;
   gap: 6px;
 }
 .collectionHeading h2 {
@@ -755,15 +755,20 @@ footer.strip small {
   font-size: 13px;
   color: var(--muted);
 }
-.collectionCard input {
+.collectionCard input,
+.collectionCard textarea {
+  width: 100%;
   color: var(--ink);
   font-size: 14px;
 }
+.collectionCard textarea {
+  max-height: 24dvh;
+}
 .collectionPage {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   background: var(--soft);
-  padding: 12px;
+  padding: 8px;
   border-radius: 14px;
   text-align: center;
   color: var(--rose);
@@ -778,22 +783,52 @@ footer.strip small {
   background: transparent;
   opacity: 1;
 }
-.collectionContents h3 {
-  font-size: 18px;
-  margin-bottom: 10px;
+.collectionCount {
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.collectionCount h3 {
+  flex: 1;
+  font-size: 16px;
+}
+.collectionCount button.icon {
+  min-width: 28px;
+  min-height: 26px;
+  height: auto;
+  background: var(--soft);
+  color: var(--rose);
+  border-radius: 8px;
+}
+.collectionCount button:disabled {
+  opacity: 0.4;
+}
+.collectionCount button:not(:disabled):hover {
+  background: var(--blush);
+}
+.tablet .collectionPages {
+  --chip-height: 46px;
 }
 .collectionPages {
-  max-height: 28dvh;
+  --chip-height: 32px;
+  --rows: 3;
+  position: relative;
+  max-height: calc(var(--rows) * (var(--chip-height) + 4px));
   overflow: auto;
-  gap: 7px;
-  padding: 3px;
-  margin: -3px;
+  gap: 4px;
+  padding: 2px 3px;
+  margin: -2px -3px;
   scrollbar-width: thin;
+  scrollbar-color: var(--rose) var(--soft);
+}
+@media (max-height: 780px) {
+  .collectionPages {
+    --rows: 2;
+  }
 }
 .collectionChip {
   display: flex;
-  align-items: center;
-  border-radius: 12px;
+  min-height: var(--chip-height);
+  border-radius: 9px;
   border: 1px solid var(--line);
   background: var(--white);
   max-width: 100%;
@@ -804,22 +839,30 @@ footer.strip small {
   color: var(--rose);
 }
 .collectionChip button {
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
-  min-width: 40px;
-  min-height: 44px;
-  padding: 6px 9px;
+  min-width: 28px;
+  min-height: 0;
+  padding: 3px 4px;
+  border-radius: 8px;
 }
 .collectionChip button.icon {
-  min-width: 34px;
+  height: auto;
+  min-width: 24px;
+  padding: 0;
   color: var(--muted);
 }
+.collectionChip button:focus-visible {
+  outline-offset: -2px;
+}
 .collectionChip button.icon svg {
-  width: 15px;
+  width: 13px;
+  height: 13px;
 }
 .collectionActions {
   display: grid;
-  gap: 6px;
-  padding-top: 14px;
+  gap: 4px;
+  padding-top: 10px;
   border-top: 1px solid var(--line);
 }
 .collectionActions .row {
@@ -2027,6 +2070,16 @@ pre {
 .libraryEntry .entry {
   flex: 1;
   min-width: 0;
+}
+.collectionSummary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: pre-line;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 13px;
 }
 .sideCard h3 {
   font-size: 16px;
