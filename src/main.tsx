@@ -30,10 +30,8 @@ import {
   type View,
   type Collection,
   type Bookmark as BookmarkData,
-  type Mark,
   type Sheet,
   fresh,
-  tools,
 } from './model'
 import { importPDF, loadPDF, type PDF } from './pdf'
 import { Reader, KeySettings } from './Reader'
@@ -227,22 +225,23 @@ function App() {
           ? []
           : db.heads
               .where('kind')
-              .anyOf(
-                nav === 'Lesezeichen'
-                  ? ['bookmark']
-                  : nav === 'Sammlungen'
-                    ? ['collection']
-                    : ['mark', 'sheet'],
-              )
+              .equals(nav === 'Lesezeichen' ? 'bookmark' : nav === 'Sammlungen' ? 'collection' : 'sheet')
               .toArray(),
       [nav, !!active],
     ) || []
+  const booksById = new Map(books.map((b) => [b.id, b]))
+  const bookOf = new Map(entries.map((entry) => [entry.key, booksById.get(entry.book)]))
   const links =
     nav === 'Lesezeichen'
       ? items<BookmarkData>(entries, 'bookmark')
       : nav === 'Sammlungen'
         ? items<Collection>(entries, 'collection')
-        : [...items<Sheet>(entries, 'sheet'), ...items<Mark>(entries, 'mark')]
+        : items<Sheet>(entries, 'sheet').sort(
+            (a, b) =>
+              (bookOf.get(a.id)?.title ?? '').localeCompare(bookOf.get(b.id)?.title ?? '', 'de') ||
+              a.page - b.page ||
+              a.name.localeCompare(b.name, 'de', { numeric: true }),
+          )
   const find = (s: string) => s.toLowerCase().includes(q.toLowerCase())
   return (
     <div
@@ -432,9 +431,13 @@ function App() {
                     <h2>
                       {nav === 'Bibliothek'
                         ? 'Alle Bücher'
-                        : links.length === 1
-                          ? '1 Eintrag'
-                          : links.length + ' Einträge'}
+                        : nav === 'Notizen'
+                          ? links.length === 1
+                            ? '1 Notizblatt'
+                            : links.length + ' Notizblätter'
+                          : links.length === 1
+                            ? '1 Eintrag'
+                            : links.length + ' Einträge'}
                     </h2>
                     <i />
                     <label className="searchbox">
@@ -468,39 +471,59 @@ function App() {
                       {links.length === 0 && (
                         <div className="emptySlot">
                           <Bow />
-                          Noch keine Einträge in deinen Büchern.
+                          {nav === 'Notizen'
+                            ? 'Noch keine Notizblätter in deinen Büchern.'
+                            : 'Noch keine Einträge in deinen Büchern.'}
                         </div>
                       )}
                       {links.map((a) => {
-                        const id = entries.find((x) => x.key === a.id)!.book,
-                          b = books.find((b) => b.id === id)
-                        const name = a.kind === 'mark' ? a.text || tools[a.tool] : a.name
+                        const b = bookOf.get(a.id)
+                        const name = a.name
                         const description = a.kind === 'collection' ? a.description : undefined
                         const detail = a.kind === 'sheet' ? a.text : description
                         if (!b || !find([name, b.title, detail].join(' '))) return null
+                        const id = b.id
                         return (
                           <div key={a.id} className="row libraryEntry">
                             <Btn
                               icon={navigation[nav]}
-                              className="entry"
+                              className={a.kind === 'sheet' ? 'entry sheetEntry' : 'entry'}
                               onClick={() =>
-                                open(id, {
-                                  collection: a.kind === 'collection' ? a.id : '',
-                                  page: a.kind === 'collection' ? a.pages[0] : a.page,
-                                  y: a.kind === 'bookmark' || a.kind === 'mark' ? a.y : 0,
-                                  sheet:
-                                    a.kind === 'sheet' ? a.id : a.kind === 'mark' ? a.sheet || '' : '',
-                                })
+                                open(
+                                  id,
+                                  a.kind === 'collection' && !a.pages.length
+                                    ? { collection: '', panel: 'collections', side: true, sheet: '' }
+                                    : {
+                                        collection: a.kind === 'collection' ? a.id : '',
+                                        page: a.kind === 'collection' ? a.pages[0] : a.page,
+                                        y: a.kind === 'bookmark' ? a.y : 0,
+                                        sheet: a.kind === 'sheet' ? a.id : '',
+                                      },
+                                )
                               }
                             >
-                              {a.kind === 'mark' && a.tool === 'comment' ? (
-                                <span className="noteText">{name}</span>
+                              {a.kind === 'sheet' ? (
+                                <span>
+                                  {name}
+                                  <small>
+                                    {b.title} · PDF-Seite {a.page}
+                                  </small>
+                                </span>
                               ) : (
-                                name.slice(0, 80)
+                                <>
+                                  {name.slice(0, 80)}
+                                  {description && (
+                                    <span className="collectionSummary">{description}</span>
+                                  )}
+                                  <i />
+                                  <small>
+                                    {b.title}
+                                    {a.kind === 'collection' &&
+                                      !a.pages.length &&
+                                      ' · Noch keine Seiten'}
+                                  </small>
+                                </>
                               )}
-                              {description && <span className="collectionSummary">{description}</span>}
-                              <i />
-                              <small>{b.title}</small>
                               <ChevronRight size={16} />
                             </Btn>
                             {a.kind === 'bookmark' && (

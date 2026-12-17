@@ -37,20 +37,28 @@ Der Schriftzug wechselt in Bibliothek und Buchansicht mit dem App-Design zwische
 2. Bei einem Bildscan **Menü → Lokale OCR** öffnen. Sprache wählen und **Fehlende Texte erkennen** starten. Das Buch kann währenddessen offen bleiben. Pause und Fortsetzen sind im selben Dialog verfügbar. Deutsch und Englisch liegen im App-Paket. Bei einer schlechten Textebene hilft **Aktuelle Seite neu erkennen**.
 3. Unter **Inhalt → Seiten zuordnen** die Zählung einrichten. Beispiel für vier Seiten Vorspann und danach arabische Ziffern ab 1 ist eine Regel ab PDF-Seite 1 mit `i` und eine zweite ab PDF-Seite 5 mit `1`. Unten steht die gedruckte Seitenzahl neben der PDF-Position.
 4. Über **Inhalt → Erstellen & bearbeiten** die PDF-Seiten des gedruckten Verzeichnisses eingeben, Vorschläge prüfen und übernehmen. Alternativ eine Überschrift im Buch auswählen. Für Bildstellen gibt es das Werkzeug **OCR-Bereich**. Das eingebettete Verzeichnis bleibt separat zugänglich.
-5. Über das **Notizblocksymbol** ein Blatt zur aktuellen Seite öffnen. **Notizen** bietet auch Kapitelblätter. Mit **Text** schreiben, mit **Stift** zeichnen. Das kleine Symbol oben rechts auf der Buchseite öffnet und schließt das zugehörige Blatt. Der [Papierkorb im Blatt](docs/Notizblatt-loeschen.png) fragt vor dem Löschen nach. **Rückgängig** holt das Blatt samt Text, Zeichnungen und Stickern zurück.
-6. Unter **Sammlungen → Neue Sammlung** einen Namen eingeben und **Speichern** wählen. Die offene Seite ist bereits eingetragen. Beim Weiterlesen über das [Plus neben dem Sammlungsnamen](docs/Sammeln.png) weitere Seiten direkt speichern. Ein Häkchen zeigt bereits enthaltene Seiten an.
+5. Über das **Notizblocksymbol** ein Blatt zur aktuellen Seite öffnen. Im Buch bietet **Notizen** auch Kapitelblätter. Mit **Text** schreiben, mit **Stift** zeichnen. Der [Papierkorb im Blatt](docs/Notizblatt-loeschen.png) fragt vor dem Löschen nach. **Rückgängig** holt das Blatt samt Text, Zeichnungen und Stickern zurück.
+6. Unter **Sammlungen → Neue Sammlung** einen Namen eingeben und **Speichern** wählen. Die offene Seite ist bereits eingetragen. Über [**+** und **−** neben dem Sammlungsnamen](docs/Sammeln.png) fügst du die aktuelle Seite direkt hinzu oder entfernst sie wieder.
+
+### Notizblätter wiederfinden
+
+Im [Hauptmenü unter **Notizen**](docs/Notizblaetter.png) siehst du ausschließlich Notizblätter, sortiert nach Buch, PDF-Seite und Blatttitel. Die Suche findet auch Text auf den Blättern. Ein Klick öffnet das Blatt an der zugehörigen Buchstelle.
+
+Das kleine Symbol oben rechts auf der Buchseite öffnet und schließt ein einzelnes Blatt. Bei mehreren Blättern öffnet es links die [Auswahl für diese Seite](docs/Notizblaetter-Seite.png). **Bereich** steht auf **Aktuelle Seite**, **Art** auf **Notizblatt**. Das gilt auch für die angeklickte Hälfte einer Doppelseite. Ein erneuter Klick auf das Symbol mit der Anzahl setzt frühere Suchbegriffe und Farbfilter zurück. Über den Reiter **Notizen** im Buch erreichst du weiterhin alle Anmerkungen.
 
 ### Seiten für ein Thema sammeln
 
 Klicke links unter **Sammlungen** auf den [Stift neben dem Namen](docs/Sammlung.png). Rechts neben der Liste öffnet sich die Bearbeitung. Du kannst im Buch weiterblättern, Text markieren und zeichnen. Auf einem [schmalen Tablet](docs/Sammlung-Tablet.png) nimmt die Karte den Platz der Liste ein. Die Symbole für Seiten, Notizen und Lesezeichen bleiben am Rand erreichbar. In sehr schmalen Fenstern liegt die Karte unter der Buchseite.
 
 - Unter dem Namen kannst du eine mehrzeilige **Beschreibung** ergänzen. Die Suche in der Seitenleiste und in der Bibliothek findet auch Wörter aus der Beschreibung.
-- **Diese Seite hinzufügen** übernimmt die gerade angezeigte Seite. Bei einer Doppelseite kannst du die gewünschte Seite direkt antippen. Im **Überblick** lassen sich mehrere Seiten über die Auswahlknöpfe hinzufügen oder herausnehmen.
+- **Diese Seite hinzufügen** und **Diese Seite entfernen** ändern die Auswahl im Entwurf. Das gilt bei offener Bearbeitung auch für **+** und **−** neben demselben Sammlungsnamen. Übernimm die Änderungen mit **Speichern**. Bei einer Doppelseite kannst du die gewünschte Seite direkt antippen. Im **Überblick** lassen sich mehrere Seiten über die Auswahlknöpfe hinzufügen oder herausnehmen.
 - Bei längeren Sammlungen kannst du durch die Seitenzahlen scrollen oder mit den Pfeilen neben der Seitenanzahl blättern. Deine Lesestelle bleibt dabei gleich. Wechselst du im Buch zu einer enthaltenen Seite, hebt die Liste ihre Nummer hervor.
 - Klicke in der Karte auf eine **Seitenzahl**, um die Buchstelle zu sehen. Das **×** neben der Zahl nimmt die Seite aus der Sammlung. Die Anmerkungen im Buch bleiben erhalten.
 - **Speichern** lässt die Buchstelle offen. **Sammlung öffnen** speichert und beginnt auf der ersten enthaltenen Seite. Das **×** oben an der Karte schließt die Bearbeitung ohne Speichern. Der Papierkorb fragt vor dem Löschen der Sammlung nach.
 
 Jede Seite kommt einmal vor, in der Reihenfolge des Originalbuchs. Das gilt auch für bestehende Sammlungen und für die Auswahl im **Überblick**. Wenn du etwa die Seiten 12, 3 und 8 hinzufügst, blätterst du von 3 zu 8 und dann zu 12. **Zum Original** führt dich mit denselben Anmerkungen zurück zur Buchstelle.
+
+Entfernst du mit **−** die aktuelle Seite aus der geöffneten Sammlung, springst du zur nächsten verfügbaren Seite oder am Ende zur vorherigen. Nach der letzten Seite siehst du wieder das Originalbuch. Die leere Sammlung behält ihren Namen und ihre Beschreibung. Du kannst sie mit **+** wieder füllen. Ältere App-Versionen erwarten mindestens eine Seite pro Sammlung. Aktualisiere die App auf den beteiligten Geräten vor dem Abgleich oder dem Einlesen einer Sicherung mit leeren Sammlungen.
 
 ### Buch und Notizblatt nebeneinander
 

@@ -707,9 +707,6 @@ footer.strip small {
   min-width: 44px;
   height: 44px;
 }
-.collectionAdd:disabled {
-  opacity: 1;
-}
 .bookColumns {
   display: contents;
 }
@@ -2070,6 +2067,29 @@ pre {
 .libraryEntry .entry {
   flex: 1;
   min-width: 0;
+}
+.libraryEntry .sheetEntry {
+  flex-direction: row;
+  gap: 14px;
+  padding: 14px 18px;
+  text-align: left;
+}
+.sheetEntry > svg:first-child {
+  color: var(--rose);
+  background: var(--soft);
+  width: 40px;
+  height: 40px;
+  padding: 10px;
+  border-radius: 12px;
+}
+.sheetEntry > span {
+  flex: 1;
+  font-weight: 600;
+}
+.sheetEntry small {
+  display: block;
+  margin-top: 4px;
+  font-weight: 500;
 }
 .collectionSummary {
   display: -webkit-box;

@@ -204,6 +204,26 @@ test('collections sort numerically without rewriting older revisions or changing
   expect(items<Collection>([head!], 'collection')[0].pages).toEqual([3, 5, 7])
   expect(current(head)).toEqual(value)
 })
+test('removing the final page preserves the collection, its description and the original notes', async () => {
+  const topic: Collection = {
+    kind: 'collection',
+    name: 'Wiesenblumen',
+    description: 'Fundstellen im Juni',
+    pages: [3],
+  }
+  await save(id, 'sheet', sheet)
+  await save(id, 'topic', topic)
+  const empty = { ...topic, pages: [] }
+  const change = await save(id, 'topic', empty)
+  expect(revisions([change])[0].value).toEqual(empty)
+  expect(() => revisions([{ ...change, value: { ...topic, pages: [0] } }])).toThrow()
+  const snapshot = await archive(id)
+  await reset()
+  await restore(snapshot)
+  expect(current(await db.heads.get('topic'))).toEqual(empty)
+  expect(current(await db.heads.get('sheet'))).toEqual(sheet)
+  expect(await hash((await db.files.get(id))!.blob)).toBe(id)
+})
 test('four arrangements and four corner handles preserve original coordinates and ratio', () => {
   const pages = range('5, 1, 7-6', 8)
   expect(rows(pages, 'cover', 3, true)).toEqual([[5], [7, 1], [6]])

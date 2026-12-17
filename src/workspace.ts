@@ -102,7 +102,8 @@ export function useReader(props: ReaderProps) {
   const [deleteSheetId, setDeleteSheetId] = useState('')
   const sheetToDelete = sheets.find((s) => s.id === deleteSheetId)
   const collections = useMemo(() => items<Collection>(live, 'collection'), [live]),
-    collection = collections.find((c) => c.id === v.collection)
+    selectedCollection = collections.find((c) => c.id === v.collection),
+    collection = selectedCollection?.pages.length ? selectedCollection : undefined
   const pages = useMemo(() => collection?.pages || pagesOf(book.count), [collection?.pages, book.count])
   const bookmarks = items<Bookmark>(live, 'bookmark').sort((a, b) => a.page - b.page || a.y - b.y)
   const pageBookmarks = bookmarks.filter((b) => b.page === v.page)
@@ -193,10 +194,16 @@ export function useReader(props: ReaderProps) {
     setClip(null)
     if (!['read', 'hand'].includes(t)) update({ drawing: true })
   }
-  const panel = (name: Panel) => {
-    update({ panel: name, side: true })
+  // Each badge click starts a fresh sheet selection, even if Notes is already open.
+  const [sheetListKey, setSheetListKey] = useState(0)
+  const panel = (name: Panel | 'pageSheets') => {
+    setSheetListKey((n) => (name === 'pageSheets' ? n + 1 : 0))
+    update({ panel: name === 'pageSheets' ? 'notes' : name, side: true })
     dialog('')
   }
+  useEffect(() => {
+    if (!v.side) setSheetListKey(0)
+  }, [v.side])
   const local = () => db.views.put({ ...view.current, id, visited: Date.now() })
   useEffect(() => {
     const t = setTimeout(() => void local().catch(alertError), 140)
@@ -258,6 +265,19 @@ export function useReader(props: ReaderProps) {
     search((old) => ({ ...old, scope: c ? 'collection' : 'book' }))
     go(c?.pages[0] || v.page, 0, true, c?.id || '')
   }
+  // A local edit or sync can remove the page being read from the active collection.
+  useEffect(() => {
+    if (!selectedCollection || selectedCollection.pages.includes(v.page)) return
+    const remaining = selectedCollection.pages
+    if (!remaining.length) {
+      update({ collection: '' })
+      search((old) => ({ ...old, scope: 'book' }))
+      return
+    }
+    const page = remaining.find((n) => n > v.page) ?? remaining.at(-1)!
+    update({ page, y: 0 })
+    setJump((j) => ({ page, y: 0, seq: j.seq + 1, x: 0 }))
+  }, [selectedCollection, v.page])
   function setLayout(layout: View['layout']) {
     update({ layout, manual: true })
     dialog('')
@@ -423,10 +443,18 @@ export function useReader(props: ReaderProps) {
       pages: c?.pages ?? (checked.length ? collectionPages(checked) : [v.page]),
     })
   }
-  function togglePage(page: number) {
+  function togglePage(page: number, target?: Item<Collection>) {
     const toggle = (pages: number[]) =>
       pages.includes(page) ? pages.filter((n) => n !== page) : [...pages, page]
-    if (draft) {
+    if (target && target.id !== draft?.source?.id) {
+      const pages = collectionPages(toggle(target.pages))
+      const action = pages.includes(page)
+        ? ' zu „' + target.name + '“ hinzugefügt.'
+        : ' aus „' + target.name + '“ entfernt.'
+      void write({ ...target, pages })
+        .then(() => notice('Seite ' + printed(page) + action))
+        .catch(alertError)
+    } else if (draft) {
       setDraft((d) => d && { ...d, pages: collectionPages(toggle(d.pages)) })
     } else check(toggle)
   }
@@ -676,6 +704,7 @@ export function useReader(props: ReaderProps) {
     editingSheet,
     setEditingSheet,
     panel,
+    sheetListKey,
     local,
     go,
     history,

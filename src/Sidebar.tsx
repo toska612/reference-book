@@ -6,6 +6,7 @@ import {
   NotebookPen,
   Layers,
   Search,
+  Minus,
   Sticker as StickerIcon,
   ChevronUp,
   ChevronDown,
@@ -33,7 +34,6 @@ import {
   uid,
   tools,
   range,
-  collectionPages,
   pagesOf,
   type Panel,
   type Chapter,
@@ -64,7 +64,8 @@ export function Sidebar({ r }: { r: Workspace }) {
   useEffect(() => {
     set('')
     limit('Alle')
-  }, [panel])
+    if (r.sheetListKey && list.current) list.current.scrollTop = 0
+  }, [panel, r.sheetListKey])
   useEffect(() => {
     if (panel === 'pages' && Date.now() - last.current > 1600)
       list.current?.querySelector('.current')?.scrollIntoView({ block: 'nearest' })
@@ -134,7 +135,7 @@ export function Sidebar({ r }: { r: Workspace }) {
             ))}
         {panel === 'toc' && <Toc r={r} filter={filter} />}
         {panel === 'bookmarks' && <Bookmarks r={r} filter={filter} />}
-        {panel === 'notes' && <Notes r={r} filter={filter} />}
+        {panel === 'notes' && <Notes key={r.sheetListKey} r={r} filter={filter} />}
         {panel === 'collections' && (
           <>
             <Btn className="primary" icon={Plus} disabled={!!r.draft} onClick={() => r.newCollection()}>
@@ -144,7 +145,9 @@ export function Sidebar({ r }: { r: Workspace }) {
               Ganzes Buch
             </Btn>
             {r.collections.length > 0 && (
-              <small className="collectionHint">Mit + fügst du Seite {r.printed(v.page)} hinzu.</small>
+              <small className="collectionHint">
+                Seite {r.printed(v.page)} mit + hinzufügen oder mit − entfernen.
+              </small>
             )}
             {r.collections
               .filter((c) => contains(c.name, filter) || contains(c.description ?? '', filter))
@@ -155,25 +158,23 @@ export function Sidebar({ r }: { r: Workspace }) {
                 const page = 'Seite ' + r.printed(v.page)
                 return (
                   <div key={c.id} className="line">
-                    <Btn active={r.collection?.id === c.id} onClick={() => r.useCollection(c)}>
+                    <Btn
+                      active={r.collection?.id === c.id}
+                      disabled={!c.pages.length && !!r.draft}
+                      onClick={() => (c.pages.length ? r.useCollection(c) : r.newCollection(c))}
+                    >
                       {c.name} · {pages.length}
                     </Btn>
                     <Btn
                       className="collectionAdd"
                       label={
                         included
-                          ? page + ' ist in „' + c.name + '“ enthalten'
+                          ? page + ' aus „' + c.name + '“ entfernen'
                           : page + ' zu „' + c.name + '“ hinzufügen'
                       }
-                      icon={included ? Check : Plus}
-                      disabled={included}
-                      onClick={() => {
-                        if (editing) return r.togglePage(v.page)
-                        void r
-                          .write({ ...c, pages: collectionPages([...c.pages, v.page]) })
-                          .then(() => r.notice(page + ' zu „' + c.name + '“ hinzugefügt.'))
-                          .catch(alertError)
-                      }}
+                      icon={included ? Minus : Plus}
+                      active={included}
+                      onClick={() => r.togglePage(v.page, c)}
                     />
                     <Btn
                       label={'Sammlung bearbeiten · ' + c.name}
@@ -488,9 +489,9 @@ function PdfNotes({ r, filter, scope }: Props & { scope: string }) {
   )
 }
 function Notes({ r, filter }: Props) {
-  const [type, set] = useState('Alle'),
+  const [type, set] = useState(r.sheetListKey ? 'Notizblatt' : 'Alle'),
     [color, colour] = useState('Alle'),
-    [scope, limit] = useState('Alle Seiten')
+    [scope, limit] = useState(r.sheetListKey ? 'Aktuelle Seite' : 'Alle Seiten')
   const list = [...r.marks, ...r.sheets]
     .filter((m) => r.pages.includes(m.page))
     .sort((a, b) => a.page - b.page)
@@ -511,7 +512,12 @@ function Notes({ r, filter }: Props) {
         options={['Alle Seiten', 'Aktuelle Seite', 'Kapitel']}
         set={limit}
       />
-      <Field label="Art" value={type} options={['Alle', ...new Set(list.map(kind))]} set={set} />
+      <Field
+        label="Art"
+        value={type}
+        options={['Alle', ...new Set(['Notizblatt', ...list.map(kind)])]}
+        set={set}
+      />
       <Field
         label="Farbe"
         value={color}
@@ -714,7 +720,7 @@ function CollectionContents({ r, saving }: { r: Workspace; saving: boolean }) {
         role="group"
         aria-label="Seiten der Sammlung"
       >
-        {pages.length === 0 && <small>Füge mindestens eine Seite hinzu.</small>}
+        {pages.length === 0 && <small>Noch keine Seiten.</small>}
         {pages.map((n) => (
           <div
             key={n}
@@ -748,9 +754,9 @@ export function CollectionPane({ r }: { r: Workspace }) {
   const close = () => r.setDraft(undefined)
   const page = r.v.page
   const included = pages.includes(page)
-  const canSave = !!name.trim() && pages.length > 0 && !saving
+  const canSave = !!name.trim() && (!!source || pages.length > 0) && !saving
   async function saveCollection(open: boolean) {
-    if (!canSave) return
+    if (!canSave || (open && !pages.length)) return
     busy(true)
     const c = {
       kind: 'collection' as const,
@@ -762,7 +768,10 @@ export function CollectionPane({ r }: { r: Workspace }) {
     try {
       await r.write(c)
       if (!source) r.check([])
-      if (open || (r.view.current.collection === c.id && !pages.includes(r.view.current.page))) {
+      if (
+        open ||
+        (pages.length && r.view.current.collection === c.id && !pages.includes(r.view.current.page))
+      ) {
         const first = pages[0]
         r.update({ collection: c.id, page: first, y: 0, ...(open ? { layout: 'single' } : {}) })
         r.setJump((j) => ({ page: first, y: 0, seq: j.seq + 1, x: 0 }))
@@ -827,12 +836,8 @@ export function CollectionPane({ r }: { r: Workspace }) {
         </label>
         <div className="collectionPage">
           <strong aria-live="polite">{collectionPageLabel(r, page)}</strong>
-          <Btn
-            icon={included ? Check : Plus}
-            disabled={included || saving}
-            onClick={() => r.togglePage(page)}
-          >
-            {included ? 'Bereits enthalten' : 'Diese Seite hinzufügen'}
+          <Btn icon={included ? Minus : Plus} disabled={saving} onClick={() => r.togglePage(page)}>
+            {included ? 'Diese Seite entfernen' : 'Diese Seite hinzufügen'}
           </Btn>
         </div>
         <CollectionContents r={r} saving={saving} />
@@ -859,7 +864,11 @@ export function CollectionPane({ r }: { r: Workspace }) {
                 Speichern
               </Btn>
               <div className="row">
-                <Btn icon={Layers} disabled={!canSave} onClick={() => saveCollection(true)}>
+                <Btn
+                  icon={Layers}
+                  disabled={!canSave || !pages.length}
+                  onClick={() => saveCollection(true)}
+                >
                   Sammlung öffnen
                 </Btn>
                 {source && (

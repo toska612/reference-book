@@ -750,13 +750,19 @@ export function Surface({
       {!grid && notes.length > 0 && !sheet && (
         <Btn
           className="pageBadge noteBadge"
-          label={sheetOpen ? 'Notizblatt schließen' : 'Notizblatt öffnen'}
+          label={
+            sheetOpen
+              ? 'Notizblatt schließen'
+              : notes.length === 1
+                ? 'Notizblatt öffnen'
+                : notes.length + ' Notizblätter auf Seite ' + r.printed(page) + ' anzeigen'
+          }
           aria-expanded={sheetOpen}
           onClick={() => {
             if (sheetOpen) return r.openSheet()
             if (page !== v.page) r.update({ page, y: 0 })
             if (notes.length === 1) r.openSheet(notes[0])
-            else r.panel('notes')
+            else r.panel('pageSheets')
           }}
         >
           <span>

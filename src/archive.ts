@@ -82,7 +82,7 @@ const value = z.discriminatedUnion('kind', [
     kind: z.literal('collection'),
     name: str,
     description: str.optional(),
-    pages: page.array().min(1),
+    pages: page.array(),
   }),
   z.object({
     kind: z.literal('sticker'),
