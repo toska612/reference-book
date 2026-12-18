@@ -4,7 +4,7 @@ import {
   PenLine,
   Highlighter,
   Eraser,
-  Shapes,
+  TextCursorInput,
   Type,
   MessageSquare,
   Sticker,
@@ -34,8 +34,21 @@ import {
   SquareDashedMousePointer,
 } from 'lucide-react'
 import { type Workspace } from './workspace'
-import { tools, colors, markerColors, uid, type Tool, type Style, type Item, type Mark } from './model'
-import { Btn, Bow, Modal, Rename, Check as Toggle, Field, Slider, alertError } from './ui'
+import {
+  tools,
+  colors,
+  markerColors,
+  uid,
+  penKinds,
+  type PenKind,
+  type Tool,
+  type Style,
+  type Item,
+  type Mark,
+} from './model'
+import { drawInk, smooth } from './ink'
+import { Btn, Bow, Modal, Rename, Check as Toggle, Field, FontField, Slider, alertError } from './ui'
+import { family } from './fonts'
 import { readAloud, output, png } from './native'
 import { db, pageKey, save } from './db'
 const basics = {
@@ -45,7 +58,7 @@ const basics = {
   pen: PenLine,
   marker: Highlighter,
   erase: Eraser,
-  rect: Shapes,
+  free: TextCursorInput,
   text: Type,
   comment: MessageSquare,
   sticker: Sticker,
@@ -60,7 +73,6 @@ const others: Tool[] = [
   'rect',
   'ellipse',
   'polygon',
-  'free',
   'area',
   'table',
   'zoom',
@@ -134,6 +146,7 @@ function MarkerPalette({ r, mark }: { r: Workspace; mark?: Item<Mark> }) {
 }
 export function Toolbar({ r }: { r: Workspace }) {
   const m = r.object
+  const tool = m?.tool || r.tool
   const configurable = ![
     'hand',
     'select',
@@ -144,6 +157,7 @@ export function Toolbar({ r }: { r: Workspace }) {
     'area',
     'table',
     'ocr',
+    'inkText',
   ].includes(m?.tool || r.tool)
   return (
     <div className="toolbar strip">
@@ -156,10 +170,6 @@ export function Toolbar({ r }: { r: Workspace }) {
           onClick={() => {
             if (k === 'sticker') {
               r.panel('stickers')
-              return
-            }
-            if (k === 'rect') {
-              r.dialog('selection')
               return
             }
             r.choose(k)
@@ -175,27 +185,59 @@ export function Toolbar({ r }: { r: Workspace }) {
         {others.includes(r.tool) ? tools[r.tool] : null}
       </Btn>
       <b className="split" />
-      {configurable && (
-        <>
-          {m?.tool === 'marker' || r.tool === 'marker' ? (
-            <MarkerPalette r={r} mark={m} />
-          ) : (
-            colors.map((c) => (
-              <button
-                key={c}
-                className={'swatch ' + ((m || r.style).color === c ? 'chosen' : '')}
-                aria-label={'Farbe ' + c}
-                onClick={() => (m ? void r.commit([{ ...m, color: c }]) : r.changeStyle({ color: c }))}
-              >
-                <span style={{ background: c }} />
-              </button>
-            ))
-          )}
-          <Btn label="Werkzeug einstellen" icon={SlidersHorizontal} onClick={() => r.dialog('styles')}>
-            {(m || r.style).width} pt
+      <div className="toolOptions">
+        {(tool === 'pen' || tool === 'inkText') && (
+          <Btn
+            label="Handschrift erkennen"
+            icon={ScanText}
+            active={tool === 'inkText'}
+            onClick={() => r.choose(tool === 'inkText' ? 'pen' : 'inkText')}
+          >
+            Erkennen
           </Btn>
-        </>
-      )}
+        )}
+        {tool === 'inkText' && <small className="inkHint">Rahmen um deine Handschrift ziehen</small>}
+        {tool === 'pen' && (
+          <select
+            aria-label="Schreibgerät"
+            value={(m || r.style).penKind ?? penKinds[0]}
+            onChange={(e) => {
+              const penKind = e.target.value as PenKind
+              if (m) void r.commit([{ ...m, penKind }]).catch(alertError)
+              else r.changeStyle({ penKind })
+            }}
+          >
+            {penKinds.map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+        )}
+        {!m && ['free', 'text', 'comment'].includes(tool) && (
+          <FontField value={r.style.font} set={(font) => r.changeStyle({ font })} />
+        )}
+        {configurable && (
+          <>
+            {m?.tool === 'marker' || r.tool === 'marker' ? (
+              <MarkerPalette r={r} mark={m} />
+            ) : (
+              colors.map((c) => (
+                <button
+                  key={c}
+                  className={'swatch ' + ((m || r.style).color === c ? 'chosen' : '')}
+                  aria-label={'Farbe ' + c}
+                  onClick={() => (m ? void r.commit([{ ...m, color: c }]) : r.changeStyle({ color: c }))}
+                >
+                  <span style={{ background: c }} />
+                </button>
+              ))
+            )}
+            <Btn label="Werkzeug einstellen" icon={SlidersHorizontal} onClick={() => r.dialog('styles')}>
+              {['free', 'comment', 'text'].includes(tool) ? (m || r.style).size : (m || r.style).width}{' '}
+              pt
+            </Btn>
+          </>
+        )}
+      </div>
       <Btn label="Rückgängig" icon={Undo2} kbd="⌘Z" onClick={() => r.revert()} />
       <Btn label="Wiederholen" icon={Redo2} kbd="⇧⌘Z" onClick={() => r.revert(false)} />
       {r.presets
@@ -220,6 +262,8 @@ export function ToolsMenu({ r }: { r: Workspace }) {
               r.dialog('')
               if (k === 'sticker') r.panel('stickers')
               else r.choose(k)
+              if (k === 'inkText')
+                r.notice('Ziehe einen Rahmen um die Handschrift auf der Buchseite oder dem Notizblatt.')
             }}
           >
             {tools[k]}
@@ -249,19 +293,64 @@ export function ToolsMenu({ r }: { r: Workspace }) {
     </Modal>
   )
 }
+function InkSample({ style }: { style: Style }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const g = canvas.current!.getContext('2d')!
+    g.clearRect(0, 0, 800, 144)
+    const points = Array.from({ length: 230 }, (_, i) => {
+      const t = i / 7
+      return {
+        x: 38 + 3.1 * i - 33 * Math.sin(t),
+        y: 72 + 41 * Math.cos(t) + 2 * Math.sin(i * 3),
+        pressure: 0.5 + 0.32 * Math.sin(t),
+      }
+    })
+    drawInk(g, smooth(points, style.smoothing), { ...style, width: style.width * 2 })
+  }, [style])
+  return <canvas className="inkSample" width="800" height="144" ref={canvas} aria-label="Schriftprobe" />
+}
 export function Styles({ r }: { r: Workspace }) {
   const [editing, edit] = useState<Workspace['presets'][number]>()
   const m = r.object,
     [s, set] = useState<Style>(() => {
-      const { color, fill, width, alpha, font, size, align, start, end, lock, usePressure } =
-        m || r.style
-      return { color, fill, width, alpha, font, size, align, start, end, lock, usePressure }
+      const {
+        color,
+        fill,
+        width,
+        alpha,
+        font,
+        size,
+        align,
+        start,
+        end,
+        lock,
+        usePressure,
+        penKind,
+        smoothing,
+      } = m || r.style
+      return {
+        color,
+        fill,
+        width,
+        alpha,
+        font,
+        size,
+        align,
+        start,
+        end,
+        lock,
+        usePressure,
+        penKind,
+        smoothing,
+      }
     })
   const [name, label] = useState(''),
     [group, groupName] = useState('Meine Stifte')
   const change = (v: Partial<Style>) => set({ ...s, ...v })
   const ends = { none: 'Ohne', dot: 'Punkt', arrow: 'Spitze' }
   const tool = m?.tool || r.tool
+  const isText = ['text', 'free', 'comment'].includes(tool)
   function sort(i: number, j: number) {
     const a = [...r.presets]
     a.splice(j, 0, ...a.splice(i, 1))
@@ -270,33 +359,84 @@ export function Styles({ r }: { r: Workspace }) {
   return (
     <Modal title={tools[tool] + ' · Einstellungen'} close={() => r.dialog('')}>
       <div className="form">
+        {tool === 'pen' && (
+          <>
+            <InkSample style={s} />
+            <Field
+              label="Stiftart"
+              options={[...penKinds]}
+              value={s.penKind ?? penKinds[0]}
+              set={(v) => change({ penKind: v as PenKind })}
+            />
+            <Slider
+              label="Glättung"
+              value={s.smoothing ?? 0}
+              set={(smoothing) => change({ smoothing })}
+            />
+          </>
+        )}
+        {isText && (
+          <>
+            <div
+              className="fontSample"
+              style={{
+                fontFamily: family(s.font),
+                fontSize: Math.max(s.size, 22),
+                color: s.color,
+                textAlign: s.align,
+              }}
+            >
+              Meine Notizen
+            </div>
+            <FontField value={s.font} set={(font) => change({ font })} />
+            <Slider
+              label="Schriftgröße"
+              min={8}
+              max={56}
+              value={s.size}
+              set={(size) => change({ size })}
+            />
+            <Field
+              label="Ausrichtung"
+              options={{ left: 'Links', center: 'Mittig', right: 'Rechts' }}
+              value={s.align}
+              set={(a) => change({ align: a as Style['align'] })}
+            />
+          </>
+        )}
         <div className="row wrap">
           <label>
             Farbe{' '}
             <input type="color" value={s.color} onChange={(e) => change({ color: e.target.value })} />
           </label>
-          <label>
-            Füllung{' '}
-            <input
-              type="color"
-              value={s.fill === 'transparent' ? '#ffffff' : s.fill}
-              onChange={(e) => change({ fill: e.target.value })}
-            />
-          </label>
-          <Toggle
-            label="Transparent"
-            on={s.fill === 'transparent'}
-            set={(b) => change({ fill: b ? 'transparent' : '#f6dce5' })}
-          />
+          {tool !== 'pen' && tool !== 'free' && (
+            <>
+              <label>
+                Füllung{' '}
+                <input
+                  type="color"
+                  value={s.fill === 'transparent' ? '#ffffff' : s.fill}
+                  onChange={(e) => change({ fill: e.target.value })}
+                />
+              </label>
+              <Toggle
+                label="Transparent"
+                on={s.fill === 'transparent'}
+                set={(b) => change({ fill: b ? 'transparent' : '#f6dce5' })}
+              />
+            </>
+          )}
         </div>
-        <Slider
-          label="Strichstärke"
-          min={0.5}
-          max={20}
-          step={0.5}
-          value={s.width}
-          set={(width) => change({ width })}
-        />
+        {tool !== 'free' && (
+          <Slider
+            label="Strichstärke"
+            min={0.5}
+            max={20}
+            step={0.5}
+            value={s.width}
+            set={(width) => change({ width })}
+          />
+        )}
         <Slider
           label="Deckkraft"
           min={0.05}
@@ -305,29 +445,30 @@ export function Styles({ r }: { r: Workspace }) {
           value={s.alpha}
           set={(alpha) => change({ alpha })}
         />
-        <Field
-          label="Schrift"
-          options={['Inter', 'Lora', 'serif', 'monospace']}
-          value={s.font}
-          set={(font) => change({ font })}
-        />
-        <Slider label="Schriftgröße" min={8} max={56} value={s.size} set={(size) => change({ size })} />
-        <Field
-          label="Ausrichtung"
-          options={{ left: 'Links', center: 'Mittig', right: 'Rechts' }}
-          value={s.align}
-          set={(a) => change({ align: a as Style['align'] })}
-        />
-        <Field label="Anfang" value={s.start} set={(start) => change({ start })} options={ends} />
-        <Field label="Ende" value={s.end} set={(end) => change({ end })} options={ends} />
-        <Toggle label="Gleiche Seiten oder 45°-Schritte" on={s.lock} set={(lock) => change({ lock })} />
-        <Toggle
-          label="Stiftdruck verwenden (gerätabhängig)"
-          on={s.usePressure}
-          set={(usePressure) => change({ usePressure })}
-        />
+        {['line', 'arrow'].includes(tool) && (
+          <>
+            <Field label="Anfang" value={s.start} set={(start) => change({ start })} options={ends} />
+            <Field label="Ende" value={s.end} set={(end) => change({ end })} options={ends} />
+          </>
+        )}
+        {['line', 'arrow', 'ellipse', 'rect'].includes(tool) && (
+          <Toggle
+            label="Gleiche Seiten oder 45°-Schritte"
+            on={s.lock}
+            set={(lock) => change({ lock })}
+          />
+        )}
+        {tool === 'pen' && (
+          <Toggle
+            label="Stiftdruck verwenden (gerätabhängig)"
+            on={s.usePressure}
+            set={(usePressure) => change({ usePressure })}
+          />
+        )}
         <Toggle label="Werkzeug aktiv lassen" on={r.repeat} set={r.setRepeat} />
-        <Toggle label="Sticker verzerren erlauben" on={r.distort} set={r.setDistort} />
+        {tool === 'sticker' && (
+          <Toggle label="Sticker verzerren erlauben" on={r.distort} set={r.setDistort} />
+        )}
         <Btn
           icon={Check}
           className="primary"
@@ -504,7 +645,7 @@ function Card({ r, m, margin }: { r: Workspace; m: Item<Mark>; margin?: boolean 
         onBlur={flush}
         style={{
           fontSize: m.size,
-          fontFamily: m.font,
+          fontFamily: family(m.font),
           textAlign: m.align,
           color: margin && m.color === colors[4] ? 'var(--ink)' : m.color,
         }}

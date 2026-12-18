@@ -544,6 +544,7 @@ function Notes({ r, filter }: Props) {
               <Btn
                 onClick={() => {
                   r.go(m.page, m.kind === 'mark' && !m.sheet ? Math.max(0, m.y - 75) : 0)
+                  r.showFlow(false)
                   if (m.kind === 'sheet') r.openSheet(m)
                   else if (m.tool === 'comment' && !m.sheet) r.showComment(m)
                   else {

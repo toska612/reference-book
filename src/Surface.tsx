@@ -25,7 +25,7 @@ import {
   type Size,
   type View,
 } from './model'
-import { A4, hitTarget, markPath, paint, paper, prepare, rotated, sheetText, images } from './art'
+import { A4, hitTarget, markPath, paint, paper, prepare, rotated, sheetText, images, paths } from './art'
 import {
   indexOne,
   render,
@@ -42,6 +42,7 @@ import {
 import { inside, extract } from './text'
 import { external, tablet } from './native'
 import { alertError, Btn } from './ui'
+import { family } from './fonts'
 import type { Workspace } from './workspace'
 export function cropFor(v: View, s: Size, crop?: Box) {
   return v.crop === 'auto' ? crop : v.crop === 'manual' ? manualCrop(s, v.edges) : undefined
@@ -286,10 +287,11 @@ export function Surface({
   useEffect(() => {
     // A second finger can land on the opposite page of the spread.
     function cancelPinch(e: TouchEvent) {
-      if (e.touches.length < 2 || !drag.current || !['erase', 'marker'].includes(tool)) return
+      if (e.touches.length < 2 || !drag.current || !['erase', 'marker', 'inkText'].includes(tool)) return
       drag.current = null
       draft(undefined)
       previewErase(undefined)
+      setArea(undefined)
     }
     document.addEventListener('touchstart', cancelPinch, { passive: true })
     return () => document.removeEventListener('touchstart', cancelPinch)
@@ -311,13 +313,13 @@ export function Surface({
       }
       for (const m of visible) if (!erased?.has(m.id)) paint(ctx, m)
     }
-    if (visible.some((m) => m.image && !images.has(m.image)))
-      prepare(visible).then(draw).catch(alertError)
+    if (sheet?.text || visible.some((m) => m.text || (m.image && !images.has(m.image))))
+      prepare(visible, sheet).then(draw).catch(alertError)
     else draw()
     return () => {
       on = false
     }
-  }, [z, s.w, s.h, r.marks, tmp, erased, textEdit, sheet?.paper, sheet?.text, sheet?.size])
+  }, [z, s.w, s.h, r.marks, tmp, erased, textEdit, sheet?.paper, sheet?.text, sheet?.size, sheet?.font])
   function point(e: { clientX: number; clientY: number; pressure?: number }): Point {
     const b = ref.current!.getBoundingClientRect(),
       a = g.toDoc((e.clientX - b.left) / z, (e.clientY - b.top) / z)
@@ -396,6 +398,7 @@ export function Surface({
           'table',
           'zoom',
           'ocr',
+          'inkText',
           'lens',
           'erase',
           'marker',
@@ -496,14 +499,15 @@ export function Surface({
           : { x: b.x + (Math.sign(dx) || 1) * n, y: b.y + (Math.sign(dy) || 1) * n }
       }
       const box = rect(b, a)
-      if (['area', 'zoom', 'table', 'ocr'].includes(tool)) {
+      if (['area', 'zoom', 'table', 'ocr', 'inkText'].includes(tool)) {
         setArea(box)
         return
       }
       if (tool === 'pen') {
         const samples = e.nativeEvent.getCoalescedEvents?.() || []
         for (const sample of samples) d.points.push(point(sample))
-        d.points.push(a)
+        const last = d.points.at(-1)!
+        if (a.x !== last.x || a.y !== last.y) d.points.push(a)
       }
       const seed = r.blank(tool, page, box, sheet?.id)
       d.draft = ['pen', 'line', 'arrow'].includes(tool)
@@ -534,6 +538,27 @@ export function Surface({
       return
     }
     const box = rect(d.start, point(e))
+    if (tool === 'inkText') {
+      const strokes = marks.filter(
+        (m) =>
+          m.tool === 'pen' &&
+          m.points?.length &&
+          paths(m).every((p) => {
+            const a = rotated(p, m, m.rotation)
+            return a.x >= box.x && a.y >= box.y && a.x <= box.x + box.w && a.y <= box.y + box.h
+          }),
+      )
+      if (strokes.length) {
+        const versions = new Map(r.live.map((h) => [h.key, h.versions[0].rev]))
+        r.setInkSelection({
+          strokes,
+          size: s,
+          rotation: sheet ? 0 : v.rotate,
+          revisions: strokes.map((m) => versions.get(m.id)!),
+        })
+      } else r.notice('Ziehe einen Rahmen vollständig um deine Stiftstriche.')
+      return
+    }
     if (['area', 'table', 'zoom', 'ocr'].includes(tool) && p && box.w > 2 && box.h > 2) {
       if (tool === 'zoom') {
         r.setZoomBox({ page, box })
@@ -841,7 +866,7 @@ export function SheetInput({ r, sheet }: { r: Workspace; sheet: Item<Sheet> }) {
       className="sheetInput"
       aria-label="Notizblatt-Text"
       value={text}
-      style={{ fontSize: sheet.size }}
+      style={{ fontSize: sheet.size, fontFamily: family(sheet.font) }}
       onChange={(e) => {
         dirty.current = true
         set(e.target.value)

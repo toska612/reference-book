@@ -1,4 +1,6 @@
 import { test, expect } from 'vitest'
+import { inkWidth, smooth } from '../../src/ink'
+import { readingBlocks } from '../../src/reflow'
 import { hitTarget, markPath } from '../../src/art'
 import { commentGroups, geometry, styleFor, type Mark, type Item, markerColors } from '../../src/model'
 const mark: Item<Mark> = {
@@ -52,4 +54,50 @@ test('margin anchors are projected, clamped and clustered only in display pixels
   ])
   expect(commentGroups(group, g, 3)).toHaveLength(4)
   expect(commentGroups(group, g, 0.1).map((a) => a.top)).toEqual([0])
+})
+
+test('Glättung lässt Original, Druck und Endpunkte intakt, alte Stifte behalten ihre Breite', () => {
+  const points = [
+    { x: 1, y: 0 },
+    { x: 2, y: 4, pressure: 0.8 },
+    { x: 3, y: 0 },
+  ]
+  expect(smooth(points)).toBe(points)
+  const result = smooth(points, 85)
+  expect(points[1].y).toBe(4)
+  expect(result[0]).toEqual(points[0])
+  expect(result[2]).toEqual(points[2])
+  expect(result[1].pressure).toBe(0.8)
+  expect(result[1].y).toBeLessThan(4)
+  const old = { ...styleFor('pen'), penKind: undefined, smoothing: undefined }
+  expect(inkWidth(old, points[0], points[1])).toBe(old.width)
+  const nib = { ...old, penKind: 'Füller' as const }
+  expect(inkWidth(nib, points[0], points[1])).toBeGreaterThan(inkWidth(nib, points[1], points[0]))
+  const brush = { ...old, penKind: 'Kalligrafiestift' as const }
+  expect(inkWidth(brush, points[0], { x: 5, y: -3 })).toBeLessThan(
+    inkWidth(brush, points[0], { x: 5, y: 3 }),
+  )
+})
+
+test('Lesetext hält Quellzeilen, Tabellen und Fußnoten beim Umbruch auseinander', () => {
+  const word = (s: string, line: number, y: number, h = 12, x = 5) => ({ s, line, y, x, h, w: 40 })
+  const words = [
+    word('Garten', 1, 5, 21),
+    word('Blumen-', 2, 40),
+    word('wiese', 3, 55),
+    word('Rose', 4, 90),
+    word('Rot', 4, 90, 12, 120),
+    word('Klee', 5, 105),
+    word('Grün', 5, 105, 12, 120),
+    word('Anmerkung', 6, 154, 8),
+  ]
+  const before = structuredClone(words)
+  expect(readingBlocks(words)).toEqual([
+    { kind: 'heading', text: 'Garten', y: 5, lines: [1] },
+    { kind: 'paragraph', text: 'Blumenwiese', y: 40, lines: [2, 3] },
+    { kind: 'columns', text: 'Rose\tRot\nKlee\tGrün', y: 90, lines: [4, 5] },
+    { kind: 'small', text: 'Anmerkung', y: 154, lines: [6] },
+  ])
+  expect(words).toEqual(before)
+  expect(readingBlocks([])).toEqual([])
 })

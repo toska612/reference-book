@@ -12,6 +12,8 @@ Der bei der technischen Prüfung leere öffentliche Standardbranch `main` enthie
 | [Leser](../src/Reader.tsx), [Anordnung](../src/Document.tsx), [Fläche](../src/Surface.tsx) | PDF.js zeichnet die Originaldarstellung mit vorhandenen Formularansichten. Eigene Ebenen für Text, Verweise, Treffer und Zeichnungen erlauben Stift- und Mausinteraktionen, ohne eine PDF-Engine zu entwickeln. |
 | [PDF und OCR](../src/pdf.ts), [Text](../src/text.ts), [Navigation](../src/Sidebar.tsx) | Das vorhandene PDF-Textmodell hat Vorrang. Tesseract.js verarbeitet lokale Rasterbilder, auch Ausschnitte. Wortrechtecke werden aus Bildkoordinaten in die unbeschnittene PDF-Ansicht zurückgerechnet. Verzeichnisvorschläge beruhen auf Zeilen, Schriftgröße, Nummerierung und Seitenverweisen. |
 | [Zeichnen](../src/art.ts), [Werkzeuge](../src/Tools.tsx) | Ein gemeinsamer Zeichner erzeugt die Darstellung für Buch, Blatt und Ausgabe. Der Browser liefert Zeigerart, Druck und gegebenenfalls gebündelte Stiftpunkte. Der Objektzustand bleibt in Dokumentpunkten gespeichert. |
+| [Handschrift](../src/ink.ts), [Erkennung](../src/handwriting.ts) und [Vorschau](../src/InkDialog.tsx) | Das Zeichnen bewahrt die ursprünglichen Stiftpunkte. Die Glättung berücksichtigt sie beim Zeichnen, Radieren, Erkennen und Ausgeben. Alte Striche behalten ohne die optionalen Stilfelder ihre Darstellung. Für die Erkennung werden nur vollständig umrahmte Stiftstriche auf der aktuellen Fläche ausgewertet. Das Ersetzen prüft die ausgewählten Versionen und speichert Freitext und Löschungen in derselben Transaktion. |
+| [Lesetext](../src/ReadingText.tsx), [Umbruch](../src/reflow.ts) | Die PDF-Wörter oder das lokale OCR-Ergebnis jeder Seite bleiben mit der PDF-Seite, den Zeilennummern und der Höhe des Abschnitts verknüpft. Die Buch- und Sammlungsnavigation verwendet dieselben Seitenzahlen in beiden Ansichten. Schrift, Größe, Zeilenabstand und Papierfarbe des Lesetextes liegen pro Buch im lokalen Geräteprofil. |
 | [Lokaler Speicher](../src/db.ts), [Drive](../src/sync.ts), [Dialog](../src/DriveDialog.tsx) | IndexedDB und Dexie speichern auch offline Originale, lokale Ansichten, Index, Konfliktfassungen und ausstehende Änderungen. Der Google-Zugriff ist in [GOOGLE.md](GOOGLE.md) beschrieben. |
 | [Ausgabe](../src/Print.tsx), [Seitenplan](../src/reportPlan.ts), [PDF](../src/report.ts), [Archiv](../src/archive.ts) | pdf-lib und fontkit setzen Text über mehrere Seiten. Der Seitenplan gruppiert nach Originalseite. Vorschau und PDF benutzen dieselben Bytes. zip.js liest und schreibt das Original blockweise und prüft beim Lesen die Prüfsumme. |
 | [Mac](../mac/main.cjs), [Druck](../mac/Print.swift), [Paket](../scripts/mac.mjs) | Electron nutzt eine isolierte, lokal gebündelte Chromium-Laufzeit. Ein abgesicherter Preload stellt definierte Systemaktionen bereit. Teilen über ShareMenu, Ausgabe über den Systemdialog, Drucken mit AppKit und PDFKit. |
@@ -44,11 +46,18 @@ Farbe und Deckkraft bleiben Teil jeder Anmerkung. Die letzte Werkzeugwahl liegt 
 
 Die Position von Randkarten bleibt in PDF-Punkten gespeichert. Die Seitentransformation projiziert den Anker vor der Bündelung auf Bildschirmkoordinaten. Der Platz für die 44 Pixel großen Schaltflächen liegt außerhalb der beschnittenen Seite. Blätter, Sticker und importierte PDF-Anmerkungen werden durch den Radierer im Buch nicht gelöscht.
 
+### Lesetext und Handschrift
+
+Der Umbruch folgt der Reihenfolge der gelieferten Zeilen. Wortabstände, Schriftgrößen und Zeilenabstände liefern Hinweise auf Absätze, Überschriften, Spalten und Fußnoten. Große Abstände führen zu vorformatierten Zeilen mit Tabulatoren. Die Reihenfolge komplexer Tabellen und mehrspaltiger Seiten kann abweichen. Beim Wechsel zur Originalseite orientiert sich die App am ersten sichtbaren Absatz. Bilder, Verweise und eigene Anmerkungen bleiben im PDF-Layout. Das Buch selbst bleibt unverändert.
+
+Die lokale Handschrifterkennung gruppiert Striche anhand ihrer Lage zu Zeilen und getrennten Zeichen. Das mitgelieferte millirec-Modell erkennt lateinische Buchstaben und Ziffern. Für Umlaute werden zwei Punkte über einem Vokal berücksichtigt. Die alternative Zeilenerkennung nutzt Tesseract auf einem Bild der ausgewählten Striche ohne Buchhintergrund. Verbundene Schreibschrift, Satzzeichen und überlappende Zeichen sind fehleranfällig. Die Vorschau lässt sich vor der Übernahme bearbeiten.
+
+Die vier zusätzlichen Schriften werden mit der App ausgeliefert. Notizblätter, Freitexte, Textfelder und Karten speichern die Schrift im jeweiligen Eintrag. Der PDF-Bericht bettet die verwendeten Schriftschnitte als Teilmenge ein. Für die geräteabhängigen generischen Schriften „Serifen“ und „Schreibmaschine“ verwendet der Bericht Inter. Die Lesetext-Einstellungen verändern die PDF-Ausgabe nicht.
+
 ### Spätere Scanaufbereitung
 
 - **Begradigung** lohnt sich bei einheitlich schiefen Zeilen und kann die OCR verbessern. Eine spätere Funktion sollte den Winkel pro Seite schätzen, eine Vorschau anbieten und eine umkehrbare Abbildung für Textrechtecke und Anmerkungen mitführen.
 - **Buchfalzkorrektur** ist vor allem bei stark gekrümmten Zeilen in gebundenen Vorlagen hilfreich. Sie benötigt ein nichtlineares Verzerrungsmodell und eine Qualitätskontrolle am Innenrand. Für flache Scans ist der zusätzliche Aufwand meist entbehrlich. Beide Korrekturen sollten eine abgeleitete Ansicht erzeugen und das Original erhalten.
-- **Optionaler OCR-Lesemodus** könnte erkannte Textblöcke mit wählbarer Schrift, Größe und Zeilenabstand neu umbrechen. Vorher müssen Lesereihenfolge, Spalten, Tabellen, Fußnoten und Überschriften geprüft werden. Jeder Abschnitt braucht eine Rückverknüpfung zu Originalseite und Textkoordinaten. Für zweifelhafte Stellen sollte die Originalansicht direkt erreichbar bleiben. Die aktuelle Version arbeitet mit der vorhandenen PDF und ihrer Textebene.
 
 ## Vorbilder, Komponenten und Lizenzen
 
@@ -60,7 +69,8 @@ Die [Okular-Menüs](https://github.com/KDE/okular/blob/518e5cc44915c29d5589de895
 | Tesseract.js, Tesseract und Sprachdaten | Apache-2.0, [Worker-API](https://github.com/naptha/tesseract.js/blob/master/docs/api.md). Die npm-Verpackungen der Sprachdaten weisen MIT aus. |
 | React, React DOM, pdf-lib, fontkit, Zod, noble-hashes | MIT. [PDF-Erzeugung](https://pdf-lib.js.org/) und [Datenprüfung](https://zod.dev/). |
 | Dexie und React-Anbindung, zip.js | Apache-2.0 für [Dexie](https://dexie.org/), BSD-3-Clause für [zip.js](https://gildas-lormeau.github.io/zip.js/). |
-| Inter, Lora, Noto Sans Georgian, Noto Sans Symbols 2, Lucide | SIL OFL 1.1 für die Schriften. [Lucide](https://lucide.dev/license) mit ISC und Hinweisen zu Feather. |
+| [millirec](https://github.com/triplelog/millirec) | MIT. Der Build übernimmt die lokale Variante `char-cnn` mit dem auf EMNIST trainierten Modell `all`. |
+| Inter, Lora, Playfair Display, Cormorant Garamond, Dancing Script, Caveat, Noto Sans Georgian, Noto Sans Symbols 2, Lucide | SIL OFL 1.1 für die Schriften. [Lucide](https://lucide.dev/license) mit ISC und Hinweisen zu Feather. |
 | Electron, Apple-Systemframeworks | Electron MIT mit den im Paket enthaltenen Chromium-Hinweisen. [Schlüsselbundzugriff](https://www.electronjs.org/docs/latest/api/safe-storage), [PDFKit](https://developer.apple.com/documentation/pdfkit/pdfdocument). |
 | AndroidX, Google Play-Dienste | AndroidX unter Apache-2.0, Google Play-Dienste unter den [Google-Bedingungen](https://developers.google.com/terms). [Lokale Inhalte](https://developer.android.com/develop/ui/views/layout/webapps/load-local-content), [Stift](https://developer.android.com/develop/ui/views/touch-and-input/stylus-input/advanced-stylus-features), [Druck](https://developer.android.com/training/printing/custom-docs). |
 

@@ -11,7 +11,8 @@ test('Bearbeiten schaltet die Zeichenleiste, der Notizblock neben dem Lesezeiche
 }) => {
   await load(p)
   const bar = p.locator('.mainbar')
-  await expect(bar.locator('[aria-label="Lesen"] + button')).toHaveText('Bearbeiten')
+  await expect(bar.locator('[aria-label="Lesen"] + button')).toHaveText('Lesetext')
+  await expect(bar.locator('[aria-label="Lesetext"] + button')).toHaveText('Bearbeiten')
   await expect(bar.locator('.bookmarkToggle + button')).toHaveAccessibleName('Notizblatt')
   await btn(p, 'Bearbeiten').click()
   await expect(btn(p, 'Stift')).toBeVisible()

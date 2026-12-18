@@ -10,11 +10,28 @@ Persönliche Bibliothek für PDF-Bücher und Scans auf macOS und Android-Tablets
 
 Nach dem Import bleibt der Bücherstapel mit dem Vogelpaar neben [Zuletzt gelesen](docs/Zuletzt-gelesen.png) sichtbar, auch [im Dunkelmodus](docs/Zuletzt-gelesen-dunkel.png). Die Suche filtert die Liste **Alle Bücher**. Über **Weiterlesen** gelangst du jederzeit zurück zur letzten Lesestelle.
 
-Mit **Bearbeiten** neben **Lesen** blendest du die Zeichenleiste ein oder aus. Das Notizblocksymbol rechts neben dem Lesezeichen öffnet das Blatt zur aktuellen Buchseite oder legt das erste Blatt an. Ein zweiter Klick schließt das Blatt und speichert den letzten Text.
+Unter [**Sammlungen**](docs/Sammlungen-Buecher.png), [**Lesezeichen**](docs/Lesezeichen-Buecher.png) und [**Notizen**](docs/Notizen-Buecher.png) wählst du zuerst ein Buch. Unter dem Titel steht die Zahl der zugehörigen Einträge. Die Suche filtert zuerst die Buchtitel und nach der Auswahl die Einträge des Buchs. [**Alle Bücher**](docs/Notizen-Buch-Tablet.png) bringt dich zurück zur Auswahl.
+
+Mit **Bearbeiten** blendest du die Zeichenleiste ein oder aus. Das Notizblocksymbol rechts neben dem Lesezeichen öffnet das Blatt zur aktuellen Buchseite oder legt das erste Blatt an. Ein zweiter Klick schließt das Blatt und speichert den letzten Text.
 
 Unter **Bearbeiten → Sticker → Set → Vögel** findest du [sechs Vogelsticker für Buchseiten und Notizblätter](docs/Vogelsticker.png). Wähle ein Motiv und tippe auf die gewünschte Stelle. [Auf dem Tablet](docs/Vogelsticker-Tablet.png) klappt die Auswahl nach dem Antippen des Motivs wieder zu. Ziehe an einer Ecke, um die Größe zu ändern. Mit dem Stern speicherst du einen Favoriten.
 
 Der Schriftzug wechselt in Bibliothek und Buchansicht mit dem App-Design zwischen [Altrosa auf Creme](docs/Kopfzeile-hell.png) und [hellem Rosa im Dunkelmodus](docs/Kopfzeile-dunkel.png). Den Dunkelmodus findest du unter **Einstellungen → Dunkle Oberfläche**.
+
+## Schrift und Handschrift
+
+**Lesen** zeigt die Original-PDF mit deinen Anmerkungen. [**Lesetext**](docs/Lesetext.png) bricht den Text der aktuellen Seite neu um. Du kannst Schrift, Größe, Zeilenabstand und [Hintergrund](docs/Lesetext-Tablet.png) für jedes Buch auf dem Gerät einstellen. Über **Lesetext** oder **Originalseite** kommst du zur gleichen Seite zurück. Die Seitenauswahl einer Sammlung bleibt aktiv.
+
+Fehlt bei einem Scan die Textebene, wähle **Text dieser Seite erkennen**. Bei mehrspaltigen Texten, Tabellen und Fußnoten stimmt die Reihenfolge manchmal nicht. Vergleiche wichtige Stellen mit dem Original. Dort siehst du auch Abbildungen und kannst markieren und zeichnen.
+
+| Was möchtest du tun? | So geht es |
+| --- | --- |
+| [Frei auf der Seite tippen](docs/Freitext.png) | **Bearbeiten → Freitext** direkt neben dem Radierer wählen, die Schrift einstellen und auf die Seite tippen. Das **T** daneben erstellt ein Textfeld mit Rahmen. Das Rechteck liegt unter **Weitere Werkzeuge**. |
+| [Schrift ändern](docs/Notizschrift.png) | **Papier und Schrift** im Notizblatt oder **Kartengestaltung** am Textfeld, Freitext oder Kommentar öffnen. Neben Inter und Lora gibt es Playfair Display, Cormorant Garamond, Dancing Script und Caveat. Die Vorgabe für neue Blätter findest du unter **Einstellungen**. |
+| [Mit dem Stift schreiben](docs/Schreibgeraete.png) | **Bearbeiten → Stift** öffnen. Kugelschreiber, Füller, Bleistift oder Kalligrafiestift wählen. Unter **Werkzeug einstellen** zeigen die Schleifen, wie Glättung, Stärke und Deckkraft wirken. Bei einem vorhandenen Strich **Auswahl → Objekt einstellen** nutzen. |
+| [Handschrift in Text umwandeln](docs/Handschrift.png) | Auf der Buchseite oder dem Blatt [**Stift → Erkennen**](docs/Stift-Tablet.png) wählen. Einen Rahmen ganz um die gewünschten Striche ziehen, den Vorschlag prüfen und korrigieren. Schrift und Größe wählen und **Als Freitext übernehmen** anklicken. Ohne Haken bei **Ausgewählte Striche durch Text ersetzen** bleibt das Handgeschriebene daneben stehen. **Rückgängig** nimmt die gesamte Umwandlung zurück. |
+
+Die Erkennung läuft lokal und erfasst nur selbst gezeichnete Stiftstriche im Rahmen. Schreibe für gute Ergebnisse in getrennten Druckbuchstaben. Für reine Zahlen wähle **Ziffern**. Bei verbundener Schreibschrift kannst du **Ganze Zeilen (OCR)** ausprobieren. Die Ergebnisse können lückenhaft sein.
 
 ## Neu in Version 0.2.0
 
@@ -42,7 +59,7 @@ Der Schriftzug wechselt in Bibliothek und Buchansicht mit dem App-Design zwische
 
 ### Notizblätter wiederfinden
 
-Im [Hauptmenü unter **Notizen**](docs/Notizblaetter.png) siehst du ausschließlich Notizblätter, sortiert nach Buch, PDF-Seite und Blatttitel. Die Suche findet auch Text auf den Blättern. Ein Klick öffnet das Blatt an der zugehörigen Buchstelle.
+Im [Hauptmenü unter **Notizen**](docs/Notizen-Buecher.png) siehst du nach der Buchauswahl ausschließlich die Notizblätter dieses Buchs, sortiert nach PDF-Seite und Blatttitel. Die Suche findet auch Text auf den Blättern. Ein Klick öffnet das Blatt an der zugehörigen Buchstelle.
 
 Das kleine Symbol oben rechts auf der Buchseite öffnet und schließt ein einzelnes Blatt. Bei mehreren Blättern öffnet es links die [Auswahl für diese Seite](docs/Notizblaetter-Seite.png). **Bereich** steht auf **Aktuelle Seite**, **Art** auf **Notizblatt**. Das gilt auch für die angeklickte Hälfte einer Doppelseite. Ein erneuter Klick auf das Symbol mit der Anzahl setzt frühere Suchbegriffe und Farbfilter zurück. Über den Reiter **Notizen** im Buch erreichst du weiterhin alle Anmerkungen.
 

@@ -13,6 +13,7 @@ import {
   type Value,
   type Box,
   type Point,
+  type Size,
   type Tool,
   type Chapter,
   type Preset,
@@ -25,7 +26,7 @@ import {
   uid,
   clamp,
 } from './model'
-import { current, db, items, pageKey, save, valueOf, type Head, type Clock } from './db'
+import { current, db, items, pageKey, save, transaction, valueOf, type Head, type Clock } from './db'
 import {
   chapterAt,
   defaultSearch,
@@ -64,6 +65,10 @@ export type ModalName =
   | 'tabs'
   | ''
 export type ReaderProps = {
+  noteFont: string
+  setNoteFont: (font: string) => void
+  noteSize: number
+  setNoteSize: (size: number) => void
   book: Item<Book>
   pdf: PDF
   initial: View
@@ -78,10 +83,23 @@ export type ReaderProps = {
   backup: () => void
 }
 const defaults: Head[] = []
+export const readingDefaults = { font: 'Lora', size: 21, spacing: '1.7', paper: 'Automatisch' }
 export function useReader(props: ReaderProps) {
   const { book, pdf, initial, notice } = props,
     id = book.id
   const [v, setView] = useState(initial)
+  const [flow, setFlow] = useState(false)
+  const [reading, setReading] = usePref('reading:' + id, readingDefaults)
+  function showFlow(enable: boolean) {
+    if (enable) {
+      window.dispatchEvent(new Event('flush'))
+      openSheet()
+      update({ drawing: false, ...(v.layout === 'grid' ? { layout: 'single' } : {}) })
+    } else if (flow) {
+      setJump((j) => ({ page: v.page, y: v.y, x: 0, seq: j.seq + 1 }))
+    }
+    setFlow(enable)
+  }
   const update = (patch: Partial<View>) => setView((prev) => ({ ...prev, ...patch }))
   const live =
     useLiveQuery(
@@ -143,12 +161,17 @@ export function useReader(props: ReaderProps) {
   const [repeat, setRepeat] = usePref('repeat', true),
     [distort, setDistort] = usePref('distort', false),
     [paper, setPaper] = usePref('paper', 'Punktiert')
-  const [noteSize, setNoteSize] = usePref('noteSize', 16)
   const [focus, setFocus] = useState(false),
     [presentation, present] = useState(false),
     [speed, scrollSpeed] = useState(0),
     [seconds, timer] = useState(0)
   const [selectedText, setText] = useState<{ page: number; words: Word[]; text: string } | null>(null)
+  const [inkSelection, setInkSelection] = useState<{
+    strokes: Item<Mark>[]
+    size: Size
+    rotation: number
+    revisions: string[]
+  }>()
   const [clip, setClip] = useState<{
     data: HTMLCanvasElement
     page: number
@@ -187,6 +210,7 @@ export function useReader(props: ReaderProps) {
   const changeStyle = (delta: Partial<Style>, which = tool) =>
     storeStyles((prev) => ({ ...prev, [which]: { ...styleFor(which), ...prev[which], ...delta } }))
   const choose = (t: Tool) => {
+    if (t !== 'read') showFlow(false)
     setTool(t)
     edit('')
     select('')
@@ -205,7 +229,14 @@ export function useReader(props: ReaderProps) {
     if (!v.side) setSheetListKey(0)
   }, [v.side])
   const local = () => db.views.put({ ...view.current, id, visited: Date.now() })
+  // Persist navigation immediately. Only debounce continuous changes like scrolling.
+  const savedPlace = useRef({ page: initial.page, collection: initial.collection })
   useEffect(() => {
+    if (savedPlace.current.page !== v.page || savedPlace.current.collection !== v.collection) {
+      savedPlace.current = { page: v.page, collection: v.collection }
+      void local().catch(alertError)
+      return
+    }
     const t = setTimeout(() => void local().catch(alertError), 140)
     return () => clearTimeout(t)
   }, [v])
@@ -279,6 +310,7 @@ export function useReader(props: ReaderProps) {
     setJump((j) => ({ page, y: 0, seq: j.seq + 1, x: 0 }))
   }, [selectedCollection, v.page])
   function setLayout(layout: View['layout']) {
+    showFlow(false)
     update({ layout, manual: true })
     dialog('')
   }
@@ -287,22 +319,25 @@ export function useReader(props: ReaderProps) {
     setZoomPastFit((!!view.current.sheet || !!draft) && typeof z === 'number')
     update({ zoom: typeof z === 'number' ? clamp(z, 0.08, 6) : z })
   }
-  async function apply(changes: Change[], back = false) {
-    await db.transaction(
-      'rw',
-      [db.heads, db.pages, db.pending, db.files, db.views, db.state],
-      async () => {
-        for (const c of changes) await save(id, c.id, back ? c.old : c.next)
-      },
-    )
+  async function apply(changes: Change[], back = false, replaced?: typeof inkSelection) {
+    await transaction(async () => {
+      if (replaced) {
+        const latest = await db.heads.bulkGet(replaced.strokes.map((m) => m.id))
+        if (latest.some((h, i) => !h || h.versions[0].rev !== replaced.revisions[i]))
+          throw Error('Die Handschrift wurde inzwischen geändert. Bitte wähle sie erneut aus.')
+      }
+      for (const c of changes) await save(id, c.id, back ? c.old : c.next)
+    })
   }
-  async function commit(list: Item[], remove = false) {
+  async function commit(list: Item[], remove = false, replaced?: typeof inkSelection) {
     const changes = list.map((obj) => ({
       id: obj.id,
       old: current(live.find((h) => h.key === obj.id)),
       next: remove ? null : valueOf(obj),
     }))
-    await apply(changes)
+    for (const stroke of replaced?.strokes ?? [])
+      changes.push({ id: stroke.id, old: valueOf(stroke), next: null })
+    await apply(changes, false, replaced)
     undo.current.push(changes)
     if (undo.current.length > 100) undo.current.shift()
     redo.current = []
@@ -319,6 +354,13 @@ export function useReader(props: ReaderProps) {
   }
   function write(obj: Item, base?: Clock) {
     return save(['sticker', 'preset'].includes(obj.kind) ? '*' : id, obj.id, valueOf(obj), false, base)
+  }
+  // A blur may have queued the last keystrokes just before a paper or font change.
+  function updateSheet(key: string, patch: Partial<Pick<Sheet, 'name' | 'size' | 'font' | 'paper'>>) {
+    void transaction(async () => {
+      const last = current(await db.heads.get(key))
+      if (last?.kind === 'sheet') await save(id, key, { ...last, ...patch })
+    }).catch(alertError)
   }
   function members(m: Item<Mark>) {
     return m.tool === 'marker' && m.markerGroup
@@ -376,7 +418,8 @@ export function useReader(props: ReaderProps) {
       text: '',
       name: ch?.name || 'Notizblatt · ' + printed(page),
       chapter: ch?.name,
-      size: noteSize,
+      size: props.noteSize,
+      font: props.noteFont,
     }
     await write(s)
     if (img)
@@ -396,6 +439,7 @@ export function useReader(props: ReaderProps) {
     dialog('')
   }
   function openSheet(s?: Item<Sheet>) {
+    if (s) showFlow(false)
     if (s) lastSheet.current = s.id
     update({ sheet: s?.id || '', drawing: s ? true : v.drawing })
     setEditingSheet(!!s)
@@ -609,6 +653,10 @@ export function useReader(props: ReaderProps) {
   }
   return {
     ...props,
+    flow,
+    showFlow,
+    reading,
+    setReading,
     id,
     v,
     view,
@@ -661,8 +709,7 @@ export function useReader(props: ReaderProps) {
     setDistort,
     paper,
     setPaper,
-    noteSize,
-    setNoteSize,
+    updateSheet,
     focus,
     setFocus,
     presentation,
@@ -727,6 +774,8 @@ export function useReader(props: ReaderProps) {
     copyObject,
     pasteObject,
     picked,
+    inkSelection,
+    setInkSelection,
     markup,
     allText,
     force,

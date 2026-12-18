@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import {
   BookOpen,
+  BookOpenText,
   NotebookPen,
   LayoutGrid,
   PanelLeft,
@@ -61,6 +62,8 @@ import { tablet, readAloud, output, png, speech, android, call } from './native'
 import { save, valueOf } from './db'
 import { raster, optional } from './pdf'
 import { PrintDialog } from './Print'
+import { InkDialog } from './InkDialog'
+import { ReadingText, ReadingControls } from './ReadingText'
 
 const layouts = {
   single: 'Einzelseite',
@@ -155,10 +158,12 @@ export function Reader(props: ReaderProps) {
           if (!r.selectedText && !r.object) return
           r.copyObject()
         } else if (k === keys.paste) r.pasteObject()
-        else if (k === keys.plus || k === '=') r.zoom(r.scale * 1.15)
-        else if (k === keys.minus) r.zoom(r.scale / 1.15)
-        else if (k === keys.fit) r.zoom('page')
-        else return
+        else if (k === keys.plus || k === '=') zoomBy(r, 1)
+        else if (k === keys.minus) zoomBy(r, -1)
+        else if (k === keys.fit) {
+          if (r.flow) r.setReading({ ...r.reading, size: 21 })
+          else r.zoom('page')
+        } else return
       } else if (e.altKey && e.code.startsWith('Digit')) {
         const p = r.presets.filter((x) => x.favorite)[Number(e.code.slice(5)) - 1]
         if (p) r.takePreset(p)
@@ -228,8 +233,9 @@ export function Reader(props: ReaderProps) {
             <Btn
               icon={BookOpen}
               label="Lesen"
-              active={!v.drawing && !r.sheet && v.layout !== 'grid'}
+              active={!r.flow && !v.drawing && !r.sheet && v.layout !== 'grid'}
               onClick={() => {
+                r.showFlow(false)
                 r.openSheet()
                 r.choose('read')
                 update({ drawing: false, ...(v.layout === 'grid' ? { layout: 'single' } : {}) })
@@ -238,12 +244,22 @@ export function Reader(props: ReaderProps) {
               <span>Lesen</span>
             </Btn>
             <Btn
+              icon={BookOpenText}
+              label="Lesetext"
+              aria-description="Zwischen Lesetext und Originalseite wechseln"
+              active={r.flow}
+              onClick={() => r.showFlow(!r.flow)}
+            >
+              <span>Lesetext</span>
+            </Btn>
+            <Btn
               icon={PenLine}
               label="Bearbeiten"
               aria-description="Zeichenwerkzeuge ein- oder ausblenden"
               aria-expanded={v.drawing}
               active={v.drawing}
               onClick={() => {
+                r.showFlow(false)
                 if (v.drawing) r.choose('read')
                 update({ drawing: !v.drawing })
               }}
@@ -280,13 +296,28 @@ export function Reader(props: ReaderProps) {
               onClick={r.toggleSheet}
             />
             <Btn icon={Search} label="Suchen" onClick={() => r.panel('search')} />
-            <Btn icon={Scan} label="Scananzeige" onClick={() => dialog('scan')}>
+            <Btn
+              icon={Scan}
+              label="Scananzeige"
+              onClick={() => {
+                r.showFlow(false)
+                dialog('scan')
+              }}
+            >
               <span>Scan</span>
             </Btn>
-            <Btn icon={View} label="Ansicht" onClick={() => dialog('view')} />
+            <Btn
+              icon={View}
+              label="Ansicht"
+              onClick={() => {
+                r.showFlow(false)
+                dialog('view')
+              }}
+            />
             <Btn icon={Printer} label="Drucken und Export" onClick={() => dialog('print')} />
             <Btn icon={MoreHorizontal} label="Menü" onClick={() => dialog('more')} />
           </header>
+          {r.flow && <ReadingControls r={r} />}
           {v.drawing && !tablet && <Toolbar r={r} />}
           {(r.collection || v.layout === 'grid') && (
             <div className="subbar strip">
@@ -322,7 +353,7 @@ export function Reader(props: ReaderProps) {
           <div className={'bookColumns' + (r.draft && !hidden ? ' withCollection' : '')}>
             {v.side && !hidden && <Sidebar r={r} />}
             {r.draft && !hidden && <CollectionPane r={r} />}
-            <Document r={r} />
+            {r.flow ? <ReadingText key={v.page} r={r} /> : <Document r={r} />}
           </div>
           {r.sheet && !hidden && <SheetPane r={r} key={r.sheet.id} />}
         </div>
@@ -348,6 +379,7 @@ export function Reader(props: ReaderProps) {
         </div>
       )}
       {!hidden && <Context r={r} />}
+      {r.inkSelection && <InkDialog r={r} selection={r.inkSelection} />}
       {modal === 'selection' && <ToolsMenu r={r} />}
       {modal === 'styles' && <Styles r={r} />}
       {modal === 'view' && <ViewDialog r={r} />}
@@ -567,6 +599,10 @@ export function Reader(props: ReaderProps) {
     </div>
   )
 }
+function zoomBy(r: Workspace, step: number) {
+  if (r.flow) r.setReading({ ...r.reading, size: clamp(r.reading.size + step, 13, 48) })
+  else r.zoom(r.scale * 1.15 ** step)
+}
 function Footer({ r }: { r: Workspace }) {
   const { v } = r
   const [input, set] = useState<string>()
@@ -613,11 +649,15 @@ function Footer({ r }: { r: Workspace }) {
       <Btn icon={ChevronRight} label="Nächste Seite" onClick={() => r.step(1)} />
       <Btn icon={ChevronsRight} label="Ende" onClick={() => r.go(r.pages.at(-1)!)} />
       <i />
-      <Btn label="Verkleinern" icon={Minus} onClick={() => r.zoom(r.scale / 1.15)} />
-      <Btn label="Zoom" onClick={() => r.dialog('view')}>
-        {Math.round(r.scale * 100)} %
-      </Btn>
-      <Btn label="Vergrößern" icon={Plus} onClick={() => r.zoom(r.scale * 1.15)} />
+      <Btn label="Verkleinern" icon={Minus} onClick={() => zoomBy(r, -1)} />
+      {r.flow ? (
+        <output>{r.reading.size} px</output>
+      ) : (
+        <Btn label="Zoom" onClick={() => r.dialog('view')}>
+          {Math.round(r.scale * 100)} %
+        </Btn>
+      )}
+      <Btn label="Vergrößern" icon={Plus} onClick={() => zoomBy(r, 1)} />
     </footer>
   )
 }
@@ -625,7 +665,7 @@ function ScanHint() {
   return (
     <p className="scanHint">
       OCR macht den Scan durchsuchbar. Du kannst Text auswählen und markieren. Das Schriftbild der
-      Originalseite bleibt erhalten.
+      Originalseite bleibt erhalten. Unter „Lesetext“ kannst du die Schrift zum Lesen ändern.
     </p>
   )
 }

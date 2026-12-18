@@ -2220,3 +2220,291 @@ pre {
     width: 40px;
   }
 }
+
+.sectionBanner {
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  padding: 10px clamp(20px, 4vw, 60px);
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  background: radial-gradient(ellipse at 75% 30%, var(--paper), transparent 65%), var(--soft);
+}
+.sectionBanner > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-block: 16px;
+}
+.sectionBanner h2 {
+  font-size: clamp(23px, 2.4vw, 34px);
+}
+.sectionArt {
+  flex: none;
+  margin-left: auto;
+  width: min(38%, 285px);
+  filter: drop-shadow(0 6px 6px #97576d15);
+}
+.sectionBanner .cover {
+  width: 72px;
+  cursor: default;
+  max-height: 112px;
+}
+.sectionCount,
+.backToBooks,
+.bookCount {
+  color: var(--rose);
+}
+.sectionCount {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.backToBooks {
+  margin: -8px 0 3px -13px;
+}
+.bookCount {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+}
+@media (max-width: 670px) {
+  .sectionBanner {
+    padding: 8px 14px;
+    gap: 8px;
+  }
+  .sectionBanner .cover {
+    display: none;
+  }
+  .sectionBanner h2 {
+    font-size: 21px;
+  }
+  .sectionArt {
+    width: 36%;
+  }
+  .sectionCount {
+    font-size: 12px;
+  }
+  .cards {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 12px;
+  }
+}
+
+.inkSample,
+.fontSample {
+  display: block;
+  width: 100%;
+  border-radius: 14px;
+  background: #fffaf1;
+  border: 1px solid var(--line);
+}
+.fontSample {
+  padding: 10px 18px;
+  overflow-wrap: anywhere;
+}
+.fontField select {
+  font-size: 17px;
+  max-width: min(60%, 220px);
+}
+.toolbar .fontField {
+  font-size: 0;
+  gap: 0;
+}
+.toolbar .fontField select {
+  max-width: 180px;
+  font-size: 16px;
+}
+.toolbar select {
+  font-size: 14px;
+  padding-inline: 8px;
+  min-height: 40px;
+  margin-inline: 4px;
+}
+.inkHint {
+  margin-inline: 8px;
+}
+.toolOptions {
+  display: contents;
+}
+@media (max-width: 1340px) {
+  .toolbar:has(select, .inkHint) {
+    flex-wrap: wrap;
+    max-height: 32dvh;
+    overflow-y: auto;
+  }
+  .toolbar:has(select, .inkHint) .split {
+    display: none;
+  }
+  .toolOptions:has(select, .inkHint) {
+    display: flex;
+    flex-basis: 100%;
+    order: 1;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin-top: 2px;
+    max-width: 100%;
+  }
+}
+
+.handwriting {
+  object-fit: contain;
+  height: 108px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+}
+
+.readingControls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px clamp(8px, 2vw, 26px);
+  flex-wrap: wrap;
+  padding: 7px 12px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.readingControls .field > select {
+  max-width: 182px;
+  padding-inline: 9px;
+}
+.readingControls button {
+  color: var(--rose);
+}
+.readingText {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  background: var(--well);
+  padding: 22px;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+}
+.readingText article {
+  max-width: 850px;
+  border-radius: 20px;
+  margin: auto;
+  min-height: 100%;
+  padding: 22px clamp(22px, 5vw, 68px) 34px;
+  box-shadow: 0 6px 26px #6332490d;
+  border: 1px solid var(--line);
+}
+.textSource,
+.textFoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.textSource {
+  border-bottom: 1px solid #c779933f;
+  position: relative;
+  padding-bottom: 12px;
+  margin-bottom: 28px;
+  font-size: 13px;
+}
+.textSource:after {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  bottom: -4px;
+  left: 2px;
+  background: #ce839b;
+}
+.textFoot {
+  border-top: 1px solid #c779933f;
+  padding-top: 16px;
+  margin-top: 30px;
+}
+.textFoot small,
+.readingText article p,
+.readingText .emptySlot,
+.readingText .emptySlot small {
+  color: inherit;
+}
+.textFoot small {
+  flex: 1;
+  min-width: min(100%, 210px);
+  opacity: 0.84;
+}
+.textSource button,
+.textFoot button {
+  background: #d384a029;
+  color: inherit;
+}
+.flowBody {
+  user-select: text;
+  -webkit-user-select: text;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.flowBody > * {
+  margin: 0 0 0.92em;
+}
+.flowBody h3 {
+  font-family: inherit;
+  font-size: 1.45em;
+  font-weight: 600;
+  line-height: 1.28;
+}
+.flowBody .small {
+  font-size: 0.84em;
+}
+.flowBody pre {
+  font: inherit;
+  white-space: pre;
+  overflow: auto;
+  tab-size: 5;
+}
+.readingMatch {
+  box-shadow: -4px 0 #cf7796;
+  padding-left: 12px;
+  background: #ffdd6329;
+}
+@media (max-width: 1180px) {
+  .mainbar .docTitle {
+    max-width: 13vw;
+  }
+}
+@media (max-width: 920px) {
+  .readingText {
+    padding: 12px;
+  }
+  .readingControls {
+    gap: 6px 10px;
+  }
+  .readingControls .field {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    font-size: 12px;
+  }
+  .readingControls .field > select {
+    height: 44px;
+  }
+}
+@media (max-width: 670px) {
+  .readingControls {
+    justify-content: safe start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .readingControls > * {
+    flex: none;
+  }
+  .readingText {
+    padding: 5px;
+  }
+  .readingText article {
+    padding: 14px 18px;
+  }
+}

@@ -6,6 +6,7 @@ import { db, items, pageKey } from './db'
 import { chapterAt, extract, inside } from './text'
 import { A4, wrap, prepare, paint, paper } from './art'
 import { png } from './native'
+import { family } from './fonts'
 
 import { context, plan, type PrintOptions } from './reportPlan'
 function tint(c: HTMLCanvasElement, v: View, o: PrintOptions) {
@@ -70,6 +71,17 @@ export async function makeReport(
   const font = await doc.embedFont(await (await fetch('/engine/inter.woff')).arrayBuffer(), {
     subset: true,
   })
+  const typefaces = new Map([['Inter', font]])
+  async function reportFont(name?: string) {
+    const f = family(name)
+    if (f === 'serif' || f === 'monospace') return font
+    if (!typefaces.has(f)) {
+      const file = f.toLowerCase().replaceAll(' ', '-')
+      const bytes = await (await fetch('/engine/' + file + '.woff')).arrayBuffer()
+      typefaces.set(f, await doc.embedFont(bytes, { subset: true }))
+    }
+    return typefaces.get(f)!
+  }
   const ink = rgb(0.2, 0.15, 0.17),
     accent = o.ink || o.plain ? ink : rgb(0.62, 0.28, 0.41)
   const [w, h] = o.paper === 'Letter' ? [612, 792] : o.paper === 'A5' ? [420, 595] : [595, 842]
@@ -107,18 +119,18 @@ export async function makeReport(
     draw(out, String(doc.getPageCount()), w - 52, 23, 9)
     return out
   }
-  function paragraph(page: number, name: string, text: string, existing?: PDFPage) {
+  function paragraph(page: number, name: string, text: string, existing?: PDFPage, face = font) {
     let out = existing || header(page, name),
       y = h - 117
     const size = 12 * factor
     for (const line of wrap(text.replace(/\r\n?/g, '\n').replace(/\t/g, '    '), w - 80, (s) =>
-      measure(s, size),
+      face.widthOfTextAtSize(s, size),
     )) {
       if (y < 46) {
         out = header(page, name + ' · Fortsetzung')
         y = h - 117
       }
-      draw(out, line, 40, y, size)
+      out.drawText(line, { x: 40, y, size, font: face, color: ink })
       y -= size * 1.52
     }
   }
@@ -150,12 +162,13 @@ export async function makeReport(
       const c = /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : '#9e4768'
       const channel = (i: number) => parseInt(c.slice(i, i + 2), 16) / 255
       const color = o.ink ? ink : rgb(channel(1), channel(3), channel(5))
+      const face = quote ? font : await reportFont(m.font)
       const start = space(2)
       start.drawCircle({ x: 44, y: y + 3, size: 3.3, color })
       draw(start, tools[m.tool], 54, y, 10, accent)
       y -= size * 1.55
       for (const line of wrap(text.replace(/\r\n?/g, '\n').replace(/\t/g, '    '), w - 86, (s) =>
-        measure(s, size),
+        face.widthOfTextAtSize(s, size),
       )) {
         const target = space(1)
         if (quote && line) {
@@ -179,7 +192,7 @@ export async function makeReport(
             })
           }
         }
-        draw(target, line, 42, y, size)
+        target.drawText(line, { x: 42, y, size, font: face, color: ink })
         y -= size * 1.52
       }
       y -= 9
@@ -221,20 +234,20 @@ export async function makeReport(
         const canvas = await artwork(page, attached, s)
         const k = Math.min((w - 72) / 595, (h - 152) / 842) * factor
         await place(out, canvas, [36, 46, w - 72, h - 152])
-        const lines = wrap(s.text, 540, (t) => measure(t, s.size)),
+        const face = await reportFont(s.font)
+        const lines = wrap(s.text.replace(/\t/g, '    '), 539, (t) => face.widthOfTextAtSize(t, s.size)),
           rows = Math.floor(780 / (s.size * 1.5))
-        lines
-          .slice(0, rows)
-          .forEach((l, i) =>
-            draw(
-              out,
-              l,
-              (w - 595 * k) / 2 + 28 * k,
-              (h - 60 + 842 * k) / 2 - (32 + s.size + i * s.size * 1.5) * k,
-              s.size * k,
-            ),
-          )
-        if (lines.length > rows) paragraph(page, s.name + ' · Fortsetzung', lines.slice(rows).join('\n'))
+        lines.slice(0, rows).forEach((l, i) =>
+          out.drawText(l, {
+            x: (w - 595 * k) / 2 + 28 * k,
+            y: (h - 60 + 842 * k) / 2 - (32 + s.size + i * s.size * 1.5) * k,
+            size: s.size * k,
+            font: face,
+            color: ink,
+          }),
+        )
+        if (lines.length > rows)
+          paragraph(page, s.name + ' · Fortsetzung', lines.slice(rows).join('\n'), undefined, face)
         const text = attached.filter((m) => m.text)
         if (text.length)
           paragraph(

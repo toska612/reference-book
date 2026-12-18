@@ -377,6 +377,7 @@ test('Lesezeichensymbol, Abbruch, Auswahl, Liste und Texteingabe in einer Sammlu
   await count(p, 'bookmark', 1)
   await btn(p, 'Bibliothek').click()
   await btn(p, 'Lesezeichen').click()
+  await p.locator('.cards .book').click()
   await p.getByRole('button', { name: /^Lesezeichen entfernen · / }).click()
   await btn(p, 'Ja, entfernen').click()
   await count(p, 'bookmark', 0)

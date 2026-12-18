@@ -1,6 +1,34 @@
 import { type ButtonHTMLAttributes, type ReactNode, useEffect, useRef, useState } from 'react'
 import { X, type LucideIcon, GripVertical } from 'lucide-react'
 import { APP } from './native'
+import { family, fonts } from './fonts'
+export function FontField({
+  label = 'Schrift',
+  value,
+  set,
+}: {
+  label?: string
+  value?: string
+  set: (font: string) => void
+}) {
+  return (
+    <label className="field fontField">
+      {label}
+      <select
+        aria-label={label}
+        value={family(value)}
+        onChange={(e) => set(e.target.value)}
+        style={{ fontFamily: family(value) }}
+      >
+        {fonts.map((f) => (
+          <option key={f} value={f} style={{ fontFamily: f }}>
+            {f === 'serif' ? 'Serifen' : f === 'monospace' ? 'Schreibmaschine' : f}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
 export function Wordmark() {
   return (
     <span className="wordmark" aria-label={APP} role="img">

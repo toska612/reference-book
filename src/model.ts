@@ -20,6 +20,7 @@ export const tools = {
   hand: 'Hand',
   select: 'Auswahl',
   pen: 'Stift',
+  inkText: 'Handschrift erkennen',
   marker: 'Textmarker',
   erase: 'Radierer',
   underline: 'Unterstreichen',
@@ -41,7 +42,11 @@ export const tools = {
   ocr: 'OCR-Bereich',
 }
 export type Tool = keyof typeof tools
+export const penKinds = ['Kugelschreiber', 'Füller', 'Bleistift', 'Kalligrafiestift'] as const
+export type PenKind = (typeof penKinds)[number]
 export type Style = {
+  penKind?: PenKind
+  smoothing?: number
   color: string
   fill: string
   width: number
@@ -75,6 +80,7 @@ export type Sheet = {
   paper: string
   text: string
   chapter?: string
+  font?: string
   size: number
 }
 export type Bookmark = { kind: 'bookmark'; name: string; page: number; y: number; color: string }
@@ -202,6 +208,7 @@ export const markerColors = [
   ['Hellblau', '#79bff2'],
 ] as const
 export const styleFor = (tool: Tool): Style => ({
+  ...(tool === 'pen' ? { penKind: 'Kugelschreiber', smoothing: 40 } : {}),
   color: tool === 'marker' ? colors[0] : tool === 'underline' ? colors[5] : colors[4],
   fill: tool === 'comment' ? '#fce5eb' : 'transparent',
   width: 1.5,

@@ -12,7 +12,7 @@ import {
 } from './model'
 import { optional, type Page, size, raster, findCrop } from './pdf'
 import { Surface, cropFor, Filter } from './Surface'
-import { useSize, Btn, Grip, Field, Slider, alertError } from './ui'
+import { useSize, Btn, Grip, Field, FontField, Slider, alertError } from './ui'
 import { db, pageKey } from './db'
 import { tablet } from './native'
 import { A4, papers } from './art'
@@ -353,7 +353,7 @@ export function SheetPane({ r }: { r: Workspace }) {
           onBlur={(e) => {
             const name = e.target.value.trim() || sheet.name
             e.target.value = name
-            if (name !== sheet.name) void r.write({ ...sheet, name }).catch(alertError)
+            if (name !== sheet.name) r.updateSheet(sheet.id, { name })
           }}
         />
         <Btn label="Notizblatt löschen" icon={Trash2} onClick={() => r.confirmSheetRemoval(sheet)} />
@@ -389,7 +389,14 @@ export function SheetPane({ r }: { r: Workspace }) {
             options={papers}
             set={(paper) => {
               r.setPaper(paper)
-              void r.write({ ...sheet, paper })
+              r.updateSheet(sheet.id, { paper })
+            }}
+          />
+          <FontField
+            value={sheet.font}
+            set={(font) => {
+              r.setNoteFont(font)
+              r.updateSheet(sheet.id, { font })
             }}
           />
           <Slider
@@ -399,7 +406,7 @@ export function SheetPane({ r }: { r: Workspace }) {
             value={sheet.size}
             set={(size) => {
               r.setNoteSize(size)
-              void r.write({ ...sheet, size })
+              r.updateSheet(sheet.id, { size })
             }}
           />
         </>

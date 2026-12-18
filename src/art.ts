@@ -1,5 +1,7 @@
 import type { Mark, Point, Box, Sheet } from './model'
 import { bitmap } from './native'
+import { family, loadFont } from './fonts'
+import { smooth, drawInk, inkWidth } from './ink'
 export const A4 = { w: 595, h: 842 }
 export const papers = ['Punktiert', 'Liniert', 'Kariert', 'Blanko']
 export function paper(g: CanvasRenderingContext2D, s: Sheet, screen: boolean, neutral = false) {
@@ -49,14 +51,16 @@ export function wrap(text: string, width: number, measure: (t: string) => number
 }
 export function sheetText(g: CanvasRenderingContext2D, s: Sheet) {
   g.fillStyle = '#49323d'
-  g.font = s.size + 'px Inter, sans-serif'
+  g.font = s.size + 'px ' + family(s.font)
   g.textBaseline = 'top'
   wrap(s.text, 539, (t) => g.measureText(t).width).forEach((l, i) =>
     g.fillText(l, 28, 30 + i * s.size * 1.5),
   )
 }
 export function paths(m: Mark) {
-  return m.points?.map((p) => ({ x: m.x + p.x * m.w, y: m.y + p.y * m.h, pressure: p.pressure })) || []
+  const pts =
+    m.points?.map((p) => ({ x: m.x + p.x * m.w, y: m.y + p.y * m.h, pressure: p.pressure })) || []
+  return m.tool === 'pen' ? smooth(pts, m.smoothing) : pts
 }
 export function markPath<T extends Mark>(points: Point[], style: T) {
   const xs = points.map((p) => p.x),
@@ -75,7 +79,10 @@ export function markPath<T extends Mark>(points: Point[], style: T) {
   }
 }
 export const images = new Map<string, HTMLImageElement>()
-export async function prepare(list: Mark[]) {
+export async function prepare(list: Mark[], sheet?: Sheet) {
+  const needed = new Set(list.filter((m) => m.text).map((m) => m.font))
+  if (sheet?.text) needed.add(family(sheet.font))
+  await Promise.all([...needed].map(loadFont))
   for (const m of list)
     if (m.image && !images.has(m.image)) {
       if (images.size > 80) images.delete(images.keys().next().value!)
@@ -152,7 +159,7 @@ export function paint(g: CanvasRenderingContext2D, m: Mark) {
           g.fill()
           g.stroke()
         }
-        g.font = m.size + 'px ' + m.font
+        g.font = m.size + 'px ' + family(m.font)
         g.fillStyle = color
         g.textAlign = m.align
         g.textBaseline = 'top'
@@ -176,6 +183,9 @@ export function paint(g: CanvasRenderingContext2D, m: Mark) {
       g.fill()
       g.stroke()
       break
+    case 'pen':
+      drawInk(g, points, m)
+      break
     default: {
       if (!points.length) break
       const a = points[0],
@@ -187,15 +197,7 @@ export function paint(g: CanvasRenderingContext2D, m: Mark) {
         break
       }
       g.moveTo(a.x, a.y)
-      for (const p of points.slice(1)) {
-        if (tool === 'pen' && m.usePressure) {
-          g.lineWidth = width * (0.4 + 1.2 * (p.pressure || 0.5))
-          g.lineTo(p.x, p.y)
-          g.stroke()
-          g.beginPath()
-          g.moveTo(p.x, p.y)
-        } else g.lineTo(p.x, p.y)
-      }
+      for (const p of points.slice(1)) g.lineTo(p.x, p.y)
       if (tool === 'polygon') {
         g.closePath()
         g.fill()
@@ -219,7 +221,7 @@ export function rotated(p: Point, b: Box, degrees: number) {
 }
 export function hits(p: Point, m: Mark, margin = 3) {
   p = rotated(p, m, -m.rotation)
-  const d = m.tool === 'marker' ? margin : margin + m.width / 2
+  const d = m.tool === 'marker' ? margin : margin + m.width * (m.tool === 'pen' ? 2 : 0.5)
   if (['underline', 'strike', 'wave'].includes(m.tool)) {
     const y =
       m.y +
@@ -235,7 +237,8 @@ export function hits(p: Point, m: Mark, margin = 3) {
       x = b.x - a.x,
       y = b.y - a.y
     const k = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.y - a.y) * y) / (x * x + y * y || 1)))
-    return Math.hypot(p.x - a.x - k * x, p.y - a.y - k * y) <= d
+    const radius = m.tool === 'pen' ? margin + inkWidth(m, a, b) / 2 : d
+    return Math.hypot(p.x - a.x - k * x, p.y - a.y - k * y) <= radius
   })
 }
 // Paint order decides ties. A near miss must never win over a direct hit.

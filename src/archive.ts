@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { db, hash, integrate, transaction, type Local, type Revision } from './db'
-import { tools } from './model'
+import { tools, penKinds } from './model'
 import { builtinStickers } from './stickers'
 
 const number = z.number().finite(),
@@ -17,6 +17,8 @@ const point = { x: number, y: number },
   dims = { w: number.positive(), h: number.positive() }
 const tool = z.enum(Object.keys(tools) as [string, ...string[]])
 const style = {
+  penKind: z.enum(penKinds).optional(),
+  smoothing: number.min(0).max(100).optional(),
   color: str,
   fill: str,
   width: number.positive(),
@@ -71,6 +73,7 @@ const value = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('sheet'),
     page,
+    font: str.optional(),
     text: str,
     size: number.positive(),
     name: str,

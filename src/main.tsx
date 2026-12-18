@@ -13,6 +13,7 @@ import {
   Trash2,
   Search,
   ArrowRight,
+  ArrowLeft,
   BookOpen,
   History,
   X,
@@ -35,7 +36,8 @@ import {
 } from './model'
 import { importPDF, loadPDF, type PDF } from './pdf'
 import { Reader, KeySettings } from './Reader'
-import { Btn, Bow, Wordmark, Modal, usePref, Check, Slider, failure, alertError } from './ui'
+import { SectionArt } from './SectionArt'
+import { Btn, Bow, Wordmark, Modal, usePref, Check, Slider, FontField, failure, alertError } from './ui'
 import { tablet, APP, output } from './native'
 import { archive, restore } from './archive'
 import { DriveDialog, useSync } from './DriveDialog'
@@ -45,6 +47,11 @@ import '@fontsource/inter/latin-700.css'
 import '@fontsource/noto-sans-georgian/georgian-700.css'
 import '@fontsource/noto-sans-symbols-2/symbols-400.css'
 import '@fontsource/lora/latin-500.css'
+import '@fontsource/lora/latin-400.css'
+import '@fontsource/playfair-display/latin-400.css'
+import '@fontsource/cormorant-garamond/latin-400.css'
+import '@fontsource/dancing-script/latin-400.css'
+import '@fontsource/caveat/latin-400.css'
 import '@fontsource/lora/latin-400-italic.css'
 import '@fontsource/inter/latin-400.css'
 import '@fontsource/inter/latin-500.css'
@@ -78,8 +85,15 @@ function App() {
   const [dark, theme] = usePref('dark', false),
     [reduced, motion] = usePref('motion', false)
   const [noteSize, setSize] = usePref('noteSize', 16)
+  const [noteFont, setFont] = usePref('noteFont', 'Inter')
   const [active, session] = useState<Session>(),
     [nav, navigate] = useState<keyof typeof navigation>('Bibliothek')
+  const [shelfBook, chooseBook] = useState('')
+  const chosenBook = books.find((b) => b.id === shelfBook)
+  function showShelf(id = '') {
+    chooseBook(id)
+    search('')
+  }
   const [bookmark, confirmBookmark] = useState<{ id: string; book: string }>()
   const [modal, dialog] = useState(''),
     [msg, notice] = useState(''),
@@ -118,7 +132,9 @@ function App() {
     const initial = {
       ...fresh(innerWidth - (tablet ? 0 : 260), tablet, !!data.outline.length),
       ...view,
-      ...(useRemote ? { page: saved.page, y: saved.y, collection: '' } : {}),
+      ...(useRemote
+        ? { page: saved.page, y: saved.y, ...(saved.page !== view?.page ? { collection: '' } : {}) }
+        : {}),
       ...patch,
       visited: Date.now(),
     }
@@ -137,6 +153,7 @@ function App() {
   function home() {
     seq.current++
     session(undefined)
+    showShelf()
     navigate('Bibliothek')
   }
   function removeTab(id: string) {
@@ -229,20 +246,38 @@ function App() {
               .toArray(),
       [nav, !!active],
     ) || []
-  const booksById = new Map(books.map((b) => [b.id, b]))
-  const bookOf = new Map(entries.map((entry) => [entry.key, booksById.get(entry.book)]))
+  const counts = new Map<string, number>()
+  for (const e of entries) counts.set(e.book, (counts.get(e.book) || 0) + 1)
+  const countTitle = (n: number) =>
+    n +
+    ' ' +
+    (nav === 'Notizen'
+      ? n === 1
+        ? 'Notizblatt'
+        : 'Notizblätter'
+      : nav === 'Sammlungen' && n === 1
+        ? 'Sammlung'
+        : nav)
+  const inBook = entries.filter((e) => e.book === chosenBook?.id)
   const links =
     nav === 'Lesezeichen'
-      ? items<BookmarkData>(entries, 'bookmark')
+      ? items<BookmarkData>(inBook, 'bookmark')
       : nav === 'Sammlungen'
-        ? items<Collection>(entries, 'collection')
-        : items<Sheet>(entries, 'sheet').sort(
-            (a, b) =>
-              (bookOf.get(a.id)?.title ?? '').localeCompare(bookOf.get(b.id)?.title ?? '', 'de') ||
-              a.page - b.page ||
-              a.name.localeCompare(b.name, 'de', { numeric: true }),
+        ? items<Collection>(inBook, 'collection')
+        : items<Sheet>(inBook, 'sheet').sort(
+            (a, b) => a.page - b.page || a.name.localeCompare(b.name, 'de', { numeric: true }),
           )
   const find = (s: string) => s.toLowerCase().includes(q.toLowerCase())
+  const visibleBooks = sorted.filter((b) => find(b.title))
+  const found = links.filter((a) =>
+    find(
+      [
+        a.name,
+        chosenBook?.title,
+        a.kind === 'collection' ? a.description : a.kind === 'sheet' ? a.text : '',
+      ].join(' '),
+    ),
+  )
   return (
     <div
       className={'app ' + (dark ? 'dark ' : '') + (reduced ? 'reduced ' : '') + (tablet ? 'tablet' : '')}
@@ -306,6 +341,10 @@ function App() {
           <Reader
             key={active.pdf.loadingTask.docId}
             book={book}
+            noteFont={noteFont}
+            setNoteFont={setFont}
+            noteSize={noteSize}
+            setNoteSize={setSize}
             pdf={active.pdf}
             initial={active.initial}
             notice={notice}
@@ -336,7 +375,7 @@ function App() {
                 active={k === nav}
                 onClick={() => {
                   navigate(k)
-                  search('')
+                  showShelf()
                 }}
               >
                 <span>{k}</span>
@@ -350,7 +389,7 @@ function App() {
               <span>Einstellungen</span>
             </Btn>
           </nav>
-          <main>
+          <main key={nav + shelfBook}>
             <div className="shelf">
               <div className="compactBrand">
                 <Wordmark />
@@ -427,18 +466,24 @@ function App() {
                       </div>
                     </>
                   )}
+                  {nav !== 'Bibliothek' && (
+                    <div className="sectionBanner">
+                      {chosenBook && <img className="cover" src={chosenBook.cover} alt="" />}
+                      <div>
+                        {chosenBook ? (
+                          <Btn className="backToBooks" icon={ArrowLeft} onClick={() => showShelf()}>
+                            Alle Bücher
+                          </Btn>
+                        ) : (
+                          <div className="sectionCount">{countTitle(entries.length)}</div>
+                        )}
+                        <h2>{chosenBook?.title ?? 'Buch auswählen'}</h2>
+                      </div>
+                      <SectionArt section={nav} />
+                    </div>
+                  )}
                   <div className="row section">
-                    <h2>
-                      {nav === 'Bibliothek'
-                        ? 'Alle Bücher'
-                        : nav === 'Notizen'
-                          ? links.length === 1
-                            ? '1 Notizblatt'
-                            : links.length + ' Notizblätter'
-                          : links.length === 1
-                            ? '1 Eintrag'
-                            : links.length + ' Einträge'}
-                    </h2>
+                    <h2>{chosenBook ? countTitle(found.length) : 'Alle Bücher'}</h2>
                     <i />
                     <label className="searchbox">
                       <Search size={18} />
@@ -446,42 +491,72 @@ function App() {
                         aria-label="Bibliothek durchsuchen"
                         type="search"
                         value={q}
-                        placeholder="Suchen …"
+                        placeholder={
+                          nav === 'Bibliothek'
+                            ? 'Suchen …'
+                            : chosenBook
+                              ? nav + ' suchen …'
+                              : 'Buch suchen …'
+                        }
                         onChange={(e) => search(e.target.value)}
                       />
                     </label>
                   </div>
-                  {nav === 'Bibliothek' ? (
-                    <div className="cards">
-                      {sorted
-                        .filter((b) => find(b.title))
-                        .map((b) => (
-                          <button key={b.id} className="book" onClick={() => open(b.id)}>
-                            <img className="cover" src={b.cover} alt="" />
-                            <strong>{b.title}</strong>
-                            <small>
-                              Seite {viewOf(b)} von {b.count}
-                            </small>
-                            <progress value={progress(b)} max="100" />
-                          </button>
-                        ))}
-                    </div>
-                  ) : (
-                    <div className="form">
-                      {links.length === 0 && (
+                  {!chosenBook ? (
+                    <>
+                      {nav !== 'Bibliothek' && !visibleBooks.length && (
                         <div className="emptySlot">
                           <Bow />
-                          {nav === 'Notizen'
-                            ? 'Noch keine Notizblätter in deinen Büchern.'
-                            : 'Noch keine Einträge in deinen Büchern.'}
+                          {books.length
+                            ? 'Kein passendes Buch gefunden.'
+                            : 'Importiere zuerst ein Buch.'}
                         </div>
                       )}
-                      {links.map((a) => {
-                        const b = bookOf.get(a.id)
+                      <div className="cards">
+                        {visibleBooks.map((b) => (
+                          <button
+                            key={b.id}
+                            className="book"
+                            onClick={() => (nav === 'Bibliothek' ? open(b.id) : showShelf(b.id))}
+                          >
+                            <img className="cover" src={b.cover} alt="" />
+                            <strong>{b.title}</strong>
+                            {nav === 'Bibliothek' ? (
+                              <>
+                                <small>
+                                  Seite {viewOf(b)} von {b.count}
+                                </small>
+                                <progress value={progress(b)} max="100" />
+                              </>
+                            ) : (
+                              <small className="bookCount">
+                                {countTitle(counts.get(b.id) || 0)}
+                                <ChevronRight size={14} />
+                              </small>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="form">
+                      {found.length === 0 && (
+                        <div className="emptySlot">
+                          <Bow />
+                          {links.length
+                            ? 'Keine Treffer in diesem Buch.'
+                            : 'Noch keine ' +
+                              (nav === 'Notizen' ? 'Notizblätter' : nav) +
+                              ' in diesem Buch.'}
+                          <Btn icon={BookOpen} onClick={() => open(chosenBook.id)}>
+                            Buch öffnen
+                          </Btn>
+                        </div>
+                      )}
+                      {found.map((a) => {
+                        const b = chosenBook
                         const name = a.name
                         const description = a.kind === 'collection' ? a.description : undefined
-                        const detail = a.kind === 'sheet' ? a.text : description
-                        if (!b || !find([name, b.title, detail].join(' '))) return null
                         const id = b.id
                         return (
                           <div key={a.id} className="row libraryEntry">
@@ -547,7 +622,7 @@ function App() {
       {bookmark && (
         <BookmarkRemoval
           ids={[bookmark.id]}
-          bookmarks={items<BookmarkData>(entries, 'bookmark')}
+          bookmarks={items<BookmarkData>(inBook, 'bookmark')}
           printed={String}
           close={() => confirmBookmark(undefined)}
           rename={(b) => save(bookmark.book, b.id, valueOf(b))}
@@ -560,6 +635,7 @@ function App() {
           <div className="form">
             <Check label="Dunkle Oberfläche" on={dark} set={theme} />
             <Check label="Bewegung reduzieren" on={reduced} set={motion} />
+            <FontField label="Neue Notizblätter · Schrift" value={noteFont} set={setFont} />
             <Slider
               label="Neue Notizblätter · Schriftgröße"
               value={noteSize}
