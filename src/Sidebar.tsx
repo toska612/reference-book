@@ -579,6 +579,9 @@ function Notes({ r, filter }: Props) {
 function Stickers({ r, filter }: Props) {
   const [set, group] = useState('Alle')
   const [editing, edit] = useState<Item<Sticker>>()
+  const sets = [...new Set(r.stickers.map((s) => s.set))].sort((a, b) =>
+    a.localeCompare(b, 'de', { numeric: true }),
+  )
   const ref = useRef<HTMLInputElement>(null)
   async function add(file: File) {
     const image = await picture(file)
@@ -599,8 +602,12 @@ function Stickers({ r, filter }: Props) {
         <Rename
           title="Sticker bearbeiten"
           item={editing}
+          stickerSets={sets}
           close={() => edit(undefined)}
-          save={(fields) => r.write({ ...editing, ...fields })}
+          save={async (fields) => {
+            await r.write({ ...editing, ...fields })
+            if (set === editing.set) group(fields.set)
+          }}
         />
       )}
       <Btn icon={ImagePlus} onClick={() => ref.current?.click()}>
@@ -617,12 +624,7 @@ function Stickers({ r, filter }: Props) {
           e.target.value = ''
         }}
       />
-      <Field
-        label="Set"
-        value={set}
-        set={group}
-        options={['Alle', 'Favoriten', ...new Set(r.stickers.map((s) => s.set))]}
-      />
+      <Field label="Set" value={set} set={group} options={['Alle', 'Favoriten', ...sets]} />
       <div className="stickers">
         {r.stickers
           .filter(

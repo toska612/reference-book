@@ -16,6 +16,8 @@ Mit **Bearbeiten** blendest du die Zeichenleiste ein oder aus. Das Notizblocksym
 
 Unter **Bearbeiten → Sticker → Set → Vögel** findest du [sechs Vogelsticker für Buchseiten und Notizblätter](docs/Vogelsticker.png). Wähle ein Motiv und tippe auf die gewünschte Stelle. [Auf dem Tablet](docs/Vogelsticker-Tablet.png) klappt die Auswahl nach dem Antippen des Motivs wieder zu. Ziehe an einer Ecke, um die Größe zu ändern. Mit dem Stern speicherst du einen Favoriten.
 
+Mit dem **Stift unter einem Sticker** öffnest du die Bearbeitung. Wähle im [Dropdown **Set**](docs/Sticker-Sets.png) ein vorhandenes Set oder gib über **＋ Neues Set …** einen Namen ein. Ein Häkchen zeigt die aktuelle Auswahl auch [im Dunkelmodus](docs/Sticker-Sets-Tablet.png). Mit **Speichern** verschiebst du den Sticker. Sein Favoritenstatus und bereits platzierte Exemplare bleiben erhalten.
+
 Der Schriftzug wechselt in Bibliothek und Buchansicht mit dem App-Design zwischen [Altrosa auf Creme](docs/Kopfzeile-hell.png) und [hellem Rosa im Dunkelmodus](docs/Kopfzeile-dunkel.png). Den Dunkelmodus findest du unter **Einstellungen → Dunkle Oberfläche**.
 
 ## Schrift und Handschrift

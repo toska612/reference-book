@@ -1,5 +1,5 @@
 import { type ButtonHTMLAttributes, type ReactNode, useEffect, useRef, useState } from 'react'
-import { X, type LucideIcon, GripVertical } from 'lucide-react'
+import { X, type LucideIcon, GripVertical, ChevronDown, FolderOpen } from 'lucide-react'
 import { APP } from './native'
 import { family, fonts } from './fonts'
 export function FontField({
@@ -125,35 +125,78 @@ export function Modal({
 export function Rename({
   title,
   item,
+  stickerSets,
   save,
   close,
 }: {
   title: string
-  item: { name: string; set: string }
+  item: { name: string; set: string; src?: string }
+  stickerSets?: string[]
   save: (fields: { name: string; set: string }) => Promise<unknown>
   close: () => void
 }) {
   const [name, change] = useState(item.name),
-    [group, move] = useState(item.set)
+    [group, move] = useState(item.set),
+    [newSet, setNewSet] = useState('')
+  const creating = stickerSets && group === ''
+  const target = (creating ? newSet : group).trim()
+  const reserved = creating && ['Alle', 'Favoriten'].includes(target)
+  const valid = !!name.trim() && !!target && !reserved
   return (
     <Modal title={title} close={close}>
       <form
-        className="form"
+        className={stickerSets ? 'form stickerEditor' : 'form'}
         onSubmit={(event) => {
           event.preventDefault()
-          if (name.trim() && group.trim())
-            save({ name: name.trim(), set: group.trim() }).then(close).catch(alertError)
+          if (valid) save({ name: name.trim(), set: target }).then(close).catch(alertError)
         }}
       >
-        <label className="field">
+        {stickerSets && <img className="stickerPreview" src={item.src} alt="" />}
+        <label className={stickerSets ? 'stickerName' : 'field'}>
           Name
           <input autoFocus required value={name} onChange={(e) => change(e.target.value)} />
         </label>
-        <label className="field">
-          Set
-          <input required value={group} onChange={(e) => move(e.target.value)} />
-        </label>
-        <Btn type="submit" className="primary" disabled={!name.trim() || !group.trim()}>
+        {stickerSets ? (
+          <>
+            <label>
+              Set
+              <span className="stickerSet">
+                <FolderOpen size={18} aria-hidden="true" />
+                <select value={group} onChange={(e) => move(e.target.value)}>
+                  {stickerSets.map((set) => (
+                    <option key={set} value={set}>
+                      {set}
+                    </option>
+                  ))}
+                  <option value="">＋ Neues Set …</option>
+                </select>
+                <ChevronDown size={18} aria-hidden="true" />
+              </span>
+            </label>
+            {creating && (
+              <label>
+                Name des neuen Sets
+                <input
+                  autoFocus
+                  required
+                  aria-invalid={reserved}
+                  value={newSet}
+                  onChange={(e) => setNewSet(e.target.value)}
+                  placeholder="z. B. Lieblingsmotive"
+                />
+              </label>
+            )}
+            {reserved && (
+              <small role="alert">„{target}“ ist ein Filter. Wähle einen anderen Namen.</small>
+            )}
+          </>
+        ) : (
+          <label className="field">
+            Set
+            <input required value={group} onChange={(e) => move(e.target.value)} />
+          </label>
+        )}
+        <Btn type="submit" className="primary" disabled={!valid}>
           Speichern
         </Btn>
       </form>

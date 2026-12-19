@@ -1012,6 +1012,111 @@ footer.strip small {
   justify-content: center;
   gap: 0;
 }
+.stickerEditor {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+.stickerEditor > :not(.stickerPreview, .stickerName) {
+  grid-column: 1 / -1;
+}
+.stickerPreview {
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--soft);
+}
+.stickerEditor label {
+  min-width: 0;
+  font-weight: 500;
+}
+.stickerEditor input,
+.stickerSet select {
+  min-height: 46px;
+  border-radius: 12px;
+}
+.stickerSet {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.stickerSet svg {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  color: var(--rose);
+}
+.stickerSet svg:first-child {
+  left: 14px;
+}
+.stickerSet svg:last-child {
+  right: 14px;
+}
+.stickerSet select {
+  appearance: none;
+  width: 100%;
+  padding-inline: 42px;
+  text-overflow: ellipsis;
+  background-color: var(--soft);
+}
+.stickerSet select:is(:hover, :focus) {
+  border-color: var(--rose);
+}
+/* WebViews without a customizable picker keep their native option list. */
+@supports (appearance: base-select) {
+  .stickerSet select,
+  .stickerSet select::picker(select) {
+    appearance: base-select;
+  }
+  .stickerSet select::picker-icon {
+    display: none;
+  }
+  .stickerSet select,
+  .stickerSet option {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .stickerSet select::picker(select) {
+    position-try-order: normal;
+    background: var(--paper);
+    color: var(--ink);
+    padding: 5px;
+    margin-block: 5px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    max-height: min(320px, 44dvh);
+    width: anchor-size(width);
+    overscroll-behavior: contain;
+  }
+  .stickerSet option {
+    min-height: 44px;
+    padding: 9px 14px;
+    border-radius: 11px;
+  }
+  .stickerSet option:is(:hover, :focus) {
+    background: var(--soft);
+    color: var(--rose);
+  }
+  .stickerSet option:checked {
+    background: var(--blush);
+    color: var(--rose);
+    font-weight: 600;
+  }
+  .stickerSet option::checkmark {
+    order: 1;
+    margin-left: auto;
+  }
+  .stickerSet option:last-child {
+    color: var(--rose);
+    font-weight: 600;
+  }
+}
 .document,
 .sheetBody {
   overflow: auto;
