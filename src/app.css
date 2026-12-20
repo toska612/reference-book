@@ -1002,6 +1002,90 @@ footer.strip small {
     padding: 6px 10px;
   }
 }
+.searchOcr {
+  font-size: 12px;
+  padding: 4px;
+  color: var(--muted);
+}
+.sideList:has(.searchSettings) {
+  padding-top: 4px;
+}
+.searchHits {
+  justify-content: space-between;
+}
+.searchSettings,
+.searchSelection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.searchSettings .field,
+.searchSelection label:not(.check) {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 13px;
+  font-weight: 500;
+}
+.searchPage,
+.searchSelection {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 9px;
+  overflow-wrap: anywhere;
+}
+.searchPage,
+.searchSelection > button,
+.searchSelection small {
+  color: var(--rose);
+  font-weight: 500;
+}
+.searchTabs,
+.searchCounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.searchTabs {
+  gap: 2px;
+  padding: 3px;
+  background: var(--white);
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.searchTabs button {
+  padding: 4px 2px;
+  border-radius: 9px;
+  font-size: 13px;
+  min-height: 36px;
+}
+.searchSelection > button {
+  padding: 4px;
+  font-size: 13px;
+}
+.searchSelection small {
+  border-top: 1px dashed var(--line);
+  padding-top: 7px;
+}
+.searchSelection small span {
+  display: block;
+  color: var(--muted);
+}
+@media (max-height: 840px) {
+  .searchSettings .field {
+    display: flex;
+  }
+  .searchSettings select {
+    field-sizing: content;
+    flex: 1 0 auto;
+  }
+  .searchSettings,
+  .searchSelection,
+  .sideList:has(.searchSettings) {
+    gap: 5px;
+  }
+}
 .result {
   display: block;
   text-align: left;

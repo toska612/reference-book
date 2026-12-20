@@ -28,7 +28,7 @@ import type { Workspace } from './workspace'
 import { Bow, Btn, Check as Toggle, Field, Grip, Modal, Rename, Reset, alertError, useSize } from './ui'
 import { Thumbnail } from './Surface'
 import { save } from './db'
-import { chapterAt, readPages, suggestions } from './text'
+import { chapterAt, pageSummary, readPages, suggestions } from './text'
 import {
   clamp,
   bookmarkColor,
@@ -91,6 +91,16 @@ export function Sidebar({ r }: { r: Workspace }) {
       <div className="row">
         <h2>{panels[panel][0]}</h2>
         <i />
+        {panel === 'search' && (
+          <Btn
+            className="searchOcr"
+            icon={ScanText}
+            label="Text und OCR"
+            onClick={() => r.dialog('ocr')}
+          >
+            {r.progress.active ? 'Index · ' + r.progress.done + '/' + r.book.count : 'OCR'}
+          </Btn>
+        )}
         <Btn label="Seitenleiste schließen" icon={X} onClick={() => r.update({ side: false })} />
       </div>
       {['notes', 'bookmarks', 'toc', 'stickers', 'collections'].includes(panel) && (
@@ -212,10 +222,9 @@ export function Sidebar({ r }: { r: Workspace }) {
 }
 function SearchPanel({ r }: { r: Workspace }) {
   const q = r.query,
-    patch = (delta: Partial<typeof q>) => {
-      r.search({ ...q, ...delta })
-      r.setHit(-1)
-    }
+    patch = (delta: Partial<typeof q>) => r.search({ ...q, ...delta })
+  const selection = r.searchSelection
+  const page = pageLabel(r, r.searchOrigin)
   return (
     <>
       <input
@@ -231,39 +240,117 @@ function SearchPanel({ r }: { r: Workspace }) {
           }
         }}
       />
-      <div className="row">
+      <div className="row searchHits">
         <Btn
           label="Vorheriger Treffer"
+          disabled={!r.results.length}
           icon={ChevronLeft}
           onClick={() => r.gotoHit(r.hit < 0 ? -1 : r.hit - 1)}
         />
-        <small>
+        <small role="status">
           {r.hit >= 0 ? r.hit + 1 + ' / ' : ''}
           {r.results.length} Treffer
         </small>
-        <Btn label="Nächster Treffer" icon={ChevronRight} onClick={() => r.gotoHit(r.hit + 1)} />
+        <Btn
+          label="Nächster Treffer"
+          disabled={!r.results.length}
+          icon={ChevronRight}
+          onClick={() => r.gotoHit(r.hit + 1)}
+        />
       </div>
-      <Field
-        label="Suchbereich"
-        value={q.scope}
-        options={{
-          book: 'Buch',
-          ...(r.collection ? { collection: 'Sammlung' } : {}),
-          ...(r.chapter ? { chapter: 'Kapitel' } : {}),
-        }}
-        set={(scope) => patch({ scope })}
-      />
-      <Field
-        label="Seitenfilter"
-        value={q.mode}
-        options={{ phrase: 'Wortgruppe', all: 'Alle Wörter', any: 'Mindestens ein Wort' }}
-        set={(mode) => patch({ mode })}
-      />
+      <div className="searchSettings">
+        <Field
+          label="Suchbereich"
+          value={q.scope}
+          options={{
+            book: 'Buch',
+            page: 'Aktuelle Seite',
+            selection: 'Seitenauswahl',
+            ...(r.collection ? { collection: 'Sammlung' } : {}),
+            ...(r.chapter ? { chapter: 'Kapitel' } : {}),
+          }}
+          set={(scope) => patch({ scope })}
+        />
+        {q.scope === 'page' && (
+          <small className="searchPage row" role="status">
+            <FileText size={15} />
+            {page}
+          </small>
+        )}
+        {q.scope === 'selection' && selection && (
+          <div className="searchSelection">
+            <div className="searchTabs" role="group" aria-label="Seitenauswahl">
+              <Btn active={!q.specific} onClick={() => patch({ specific: false })}>
+                Umgebung
+              </Btn>
+              <Btn active={q.specific} onClick={() => patch({ specific: true })}>
+                Seitenliste
+              </Btn>
+            </div>
+            {q.specific ? (
+              <label>
+                PDF-Seiten
+                <input
+                  type="text"
+                  aria-label="PDF-Seiten"
+                  placeholder="z. B. 2, 5–8, 12"
+                  value={q.pageList}
+                  aria-invalid={!!selection.error}
+                  aria-describedby="searchPreview"
+                  onChange={(e) => patch({ pageList: e.target.value })}
+                />
+              </label>
+            ) : (
+              <>
+                <div className="searchCounts">
+                  {(['before', 'after'] as const).map((key) => (
+                    <label key={key}>
+                      {key === 'before' ? 'Davor' : 'Danach'}
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        placeholder="0"
+                        aria-label={key === 'before' ? 'Seiten davor' : 'Seiten danach'}
+                        aria-describedby="searchPreview"
+                        value={q[key]}
+                        onChange={(e) => patch({ [key]: e.target.value })}
+                      />
+                    </label>
+                  ))}
+                </div>
+                <Toggle
+                  label={page + ' einbeziehen'}
+                  on={q.includeCurrent}
+                  set={(includeCurrent) => patch({ includeCurrent })}
+                />
+                {r.searchOrigin !== r.v.page && (
+                  <Btn onClick={r.recenterSearch} icon={CornerUpLeft}>
+                    Rund um Seite {r.printed(r.v.page)} suchen
+                  </Btn>
+                )}
+              </>
+            )}
+            <small id="searchPreview" role="status">
+              {r.collection && <span>Nur in dieser Sammlung</span>}
+              {selection.error ||
+                (selection.pages.length
+                  ? (selection.pages.length === 1 ? '1 Seite' : selection.pages.length + ' Seiten') +
+                    ' · PDF ' +
+                    pageSummary(selection.pages)
+                  : 'Gib Seiten oder Bereiche ein.')}
+            </small>
+          </div>
+        )}
+        <Field
+          label="Seitenfilter"
+          value={q.mode}
+          options={{ phrase: 'Wortgruppe', all: 'Alle Wörter', any: 'Mindestens ein Wort' }}
+          set={(mode) => patch({ mode })}
+        />
+      </div>
       <Toggle label="Groß-/Kleinschreibung" on={q.sensitive} set={(sensitive) => patch({ sensitive })} />
-      <Toggle label="Ab aktueller Seite" on={q.from} set={(from) => patch({ from })} />
-      <Btn icon={ScanText} onClick={() => r.dialog('ocr')}>
-        {r.progress.active ? 'Index · ' + r.progress.done + ' / ' + r.book.count : 'Text und OCR'}
-      </Btn>
+      {!selection && <Toggle label="Ab aktueller Seite" on={q.from} set={(from) => patch({ from })} />}
       {r.results.map((h, i) => (
         <Btn key={i} className="result" active={i === r.hit} onClick={() => r.gotoHit(i)}>
           <b>S. {r.printed(h.page)}</b> {h.snippet}
@@ -705,7 +792,7 @@ function Stickers({ r, filter }: Props) {
     </>
   )
 }
-function collectionPageLabel(r: Workspace, page: number) {
+function pageLabel(r: Workspace, page: number) {
   const printed = r.printed(page)
   return printed === String(page) ? 'Seite ' + page : 'Seite ' + printed + ' · PDF ' + page
 }
@@ -773,14 +860,14 @@ function CollectionContents({ r, saving }: { r: Workspace; saving: boolean }) {
             className={'collectionChip' + (page === n ? ' current' : '')}
           >
             <Btn
-              label={'Zu ' + collectionPageLabel(r, n)}
+              label={'Zu ' + pageLabel(r, n)}
               aria-current={page === n ? 'page' : undefined}
               onClick={() => r.go(n)}
             >
               {r.printed(n)}
             </Btn>
             <Btn
-              label={collectionPageLabel(r, n) + ' aus der Sammlung entfernen'}
+              label={pageLabel(r, n) + ' aus der Sammlung entfernen'}
               disabled={saving}
               icon={X}
               onClick={() => r.togglePage(n)}
@@ -880,7 +967,7 @@ export function CollectionPane({ r }: { r: Workspace }) {
           />
         </label>
         <div className="collectionPage">
-          <strong aria-live="polite">{collectionPageLabel(r, page)}</strong>
+          <strong aria-live="polite">{pageLabel(r, page)}</strong>
           <Btn icon={included ? Minus : Plus} disabled={saving} onClick={() => r.togglePage(page)}>
             {included ? 'Diese Seite entfernen' : 'Diese Seite hinzufügen'}
           </Btn>

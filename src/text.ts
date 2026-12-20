@@ -1,4 +1,4 @@
-import type { Box, Chapter, IndexPage, Mapping, Word } from './model'
+import { range, type Box, type Chapter, type IndexPage, type Mapping, type Word } from './model'
 import { db, pageKey } from './db'
 export const clean = (s: string) =>
   s
@@ -39,8 +39,66 @@ export function bounds(ws: Box[]): Box {
     h: Math.max(...ws.map((w) => w.y + w.h)) - y,
   }
 }
-export const defaultSearch = { q: '', mode: 'phrase', sensitive: false, from: false, scope: 'book' }
+export const defaultSearch = {
+  q: '',
+  mode: 'phrase',
+  sensitive: false,
+  from: false,
+  scope: 'book',
+  before: '2',
+  after: '2',
+  includeCurrent: false,
+  specific: false,
+  pageList: '',
+}
 export type Query = typeof defaultSearch
+type PageSelection = { pages: number[]; error?: string }
+
+// Relative counts use the visible reading order. Explicit numbers always refer to the PDF.
+export function searchSelection(q: Query, page: number, pages: number[], count: number): PageSelection {
+  if (q.scope === 'page') return { pages: [page] }
+  if (q.specific) {
+    if (!q.pageList.trim()) return { pages: [] }
+    try {
+      const input = q.pageList.replace(/\s+/g, ' ').replace(/ ?[-–—] ?/g, '-')
+      const requested = new Set(range(input, count))
+      const selected = pages.filter((n) => requested.has(n))
+      return selected.length
+        ? { pages: selected }
+        : { pages: [], error: 'Keine dieser Seiten ist in der Sammlung.' }
+    } catch (e) {
+      return { pages: [], error: (e as Error).message }
+    }
+  }
+  if (![q.before, q.after].every((n) => /^\d*$/.test(n) && Number.isSafeInteger(Number(n))))
+    return { pages: [], error: 'Bitte ganze Zahlen ab 0 eingeben.' }
+  const at = pages.indexOf(page)
+  if (at < 0) return { pages: [] }
+  const start = Math.max(0, at - Number(q.before))
+  const selected = pages.slice(start, at + Number(q.after) + 1)
+  if (!q.includeCurrent) selected.splice(at - start, 1)
+  if (!selected.length)
+    return {
+      pages: [],
+      error:
+        Number(q.before) || Number(q.after)
+          ? 'In dieser Richtung gibt es keine weiteren Seiten.'
+          : 'Gib eine Anzahl ein oder beziehe die aktuelle Seite ein.',
+    }
+  return { pages: selected }
+}
+
+export function pageSummary(pages: number[]) {
+  const parts: string[] = []
+  for (let i = 0; i < pages.length; i++) {
+    if (parts.length === 3) return parts.join(', ') + ', …'
+    const first = pages[i]
+    while (pages[i + 1] === pages[i] + 1) i++
+    parts.push(first === pages[i] ? String(first) : first + '–' + pages[i])
+  }
+  return parts.join(', ')
+}
+
 export type Hit = { page: number; words: Word[]; snippet: string }
 export function matches(index: IndexPage, q: Query): Hit[] {
   const normal = (s: string) => (q.sensitive ? s : s.toLocaleLowerCase('de'))

@@ -34,6 +34,7 @@ import {
   label,
   matches,
   readPages,
+  searchSelection,
   type Hit,
   extract,
   bounds,
@@ -127,7 +128,8 @@ export function useReader(props: ReaderProps) {
   const collections = useMemo(() => items<Collection>(live, 'collection'), [live]),
     selectedCollection = collections.find((c) => c.id === v.collection),
     collection = selectedCollection?.pages.length ? selectedCollection : undefined
-  const pages = useMemo(() => collection?.pages || pagesOf(book.count), [collection?.pages, book.count])
+  const bookPages = useMemo(() => pagesOf(book.count), [book.count])
+  const pages = collection?.pages ?? bookPages
   const bookmarks = items<Bookmark>(live, 'bookmark').sort((a, b) => a.page - b.page || a.y - b.y)
   const pageBookmarks = bookmarks.filter((b) => b.page === v.page)
   const [bookmarkIds, setBookmarkIds] = useState<string[]>([])
@@ -644,21 +646,43 @@ export function useReader(props: ReaderProps) {
     })
     return () => controller.abort()
   }, [id, v.paused, v.autoOCR, v.language, forcePage])
-  const searchPages = query.scope === 'collection' ? pages : pagesOf(book.count)
-  const searchKey =
-    query.scope === 'chapter' ? chapter?.name : query.scope === 'collection' ? pages.join(',') : ''
+  // Visiting hits must not recenter a relative range. Ordinary page turns follow the reader again.
+  const [visit, setVisit] = useState<{ origin: number; target: number }>()
+  const nearby = query.scope === 'selection' && !query.specific
+  const keepOrigin = nearby && visit?.target === v.page && (!collection || pages.includes(visit.origin))
+  const searchOrigin = keepOrigin ? visit.origin : v.page
   useEffect(() => {
+    if (visit && !keepOrigin) setVisit(undefined)
+  }, [visit, keepOrigin])
+  const selection = useMemo(
+    () =>
+      query.scope === 'page' || query.scope === 'selection'
+        ? searchSelection(query, searchOrigin, pages, book.count)
+        : undefined,
+    [query, searchOrigin, pages, book.count],
+  )
+  const searchKey = useMemo(() => {
+    if (selection) return selection.pages.join(',')
+    if (query.scope === 'chapter') return chapter?.name
+    if (query.scope === 'collection') return pages.join(',')
+    return ''
+  }, [selection, query.scope, chapter?.name, pages])
+  useEffect(() => {
+    setHit(-1)
+    setResults((old) => (old.length ? [] : old))
+  }, [query, searchKey, v.collection])
+  useEffect(() => {
+    if (!query.q.trim() || selection?.pages.length === 0) return
     let cancel = false
     const t = setTimeout(async () => {
-      if (!query.q.trim()) {
-        setResults([])
-        return
-      }
-      const list = searchPages.filter(
-        (n) =>
-          (!query.from || searchPages.indexOf(n) >= searchPages.indexOf(v.page)) &&
-          (query.scope !== 'chapter' || chapterAt(toc, n)?.name === chapter?.name),
-      )
+      const source = query.scope === 'collection' ? pages : bookPages
+      const list =
+        selection?.pages ??
+        source.filter(
+          (n) =>
+            (!query.from || n >= v.page) &&
+            (query.scope !== 'chapter' || chapterAt(toc, n)?.name === chapter?.name),
+        )
       const found: Hit[] = []
       for await (const p of readPages(id, list)) {
         if (cancel) return
@@ -675,6 +699,7 @@ export function useReader(props: ReaderProps) {
     if (!results.length) return
     const n = (i + results.length) % results.length,
       target = results[n]
+    if (nearby) setVisit({ origin: searchOrigin, target: target.page })
     setHit(n)
     go(target.page, Math.max(0, target.words[0].y - 80))
   }
@@ -763,9 +788,11 @@ export function useReader(props: ReaderProps) {
     progress,
     query,
     search,
+    searchOrigin,
+    searchSelection: selection,
+    recenterSearch: () => setVisit(undefined),
     results,
     hit,
-    setHit,
     space,
     hold,
     scale,

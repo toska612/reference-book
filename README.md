@@ -63,6 +63,16 @@ Die Erkennung läuft lokal und erfasst nur selbst gezeichnete Stiftstriche im Ra
 5. Über das **Notizblocksymbol** ein Blatt zur aktuellen Seite öffnen. Im Buch bietet **Notizen** auch Kapitelblätter. Mit **Text** schreiben, mit **Stift** zeichnen. Der [Papierkorb im Blatt](docs/Notizblatt-loeschen.png) fragt vor dem Löschen nach. **Rückgängig** holt das Blatt samt Text, Zeichnungen und Stickern zurück.
 6. Unter **Sammlungen → Neue Sammlung** einen Namen eingeben und **Speichern** wählen. Die offene Seite ist bereits eingetragen. Über [**+** und **−** neben dem Sammlungsnamen](docs/Sammeln.png) fügst du die aktuelle Seite direkt hinzu oder entfernst sie wieder.
 
+### Nur bestimmte Buchseiten durchsuchen
+
+Öffne die **Lupe** oder drücke **Strg+F** unter Windows bzw. **⌘F** auf dem Mac. Unter **Suchbereich** kannst du die Suche eingrenzen.
+
+- [**Aktuelle Seite**](docs/Aktuelle-Seite.png) folgt dir beim Blättern. Bei Doppelseiten klickst du die gewünschte Hälfte an.
+- [**Seitenauswahl → Umgebung**](docs/Suchbereich.png) hat getrennte Felder für **Davor** und **Danach**. Mit `0` davor und `5` danach suchst du auf den nächsten fünf Seiten. Über das Häkchen kannst du die aktuelle Seite einbeziehen. Beim Öffnen eines Treffers bleibt der Bereich erhalten. Blättere selbst weiter oder wähle **Rund um Seite … suchen**, um den Ausgangspunkt zu wechseln.
+- [**Seitenauswahl → Seitenliste**](docs/Seitenliste.png) nimmt einzelne PDF-Seiten und Bereiche wie `2, 5–8, 12` an. Die PDF-Nummer steht unten neben der gedruckten Seitenzahl. Jede Seite zählt einmal.
+
+Die Vorschau zeigt die gewählten PDF-Seiten. In einer Sammlung berücksichtigt die Seitenauswahl nur enthaltene Seiten. Mit **Buch** durchsuchst du wieder das Original. Bei Scans erreichst du die Texterkennung oben neben **Suche** über **OCR**.
+
 ### Notizblätter wiederfinden
 
 Im [Hauptmenü unter **Notizen**](docs/Notizen-Buecher.png) siehst du nach der Buchauswahl ausschließlich die Notizblätter dieses Buchs, sortiert nach PDF-Seite und Blatttitel. Die Suche findet auch Text auf den Blättern. Ein Klick öffnet das Blatt an der zugehörigen Buchstelle.
