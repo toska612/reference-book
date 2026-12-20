@@ -45,6 +45,8 @@ import {
 } from './model'
 import { picture, tablet } from './native'
 import { StickerRemoval, type StickerSelection } from './StickerRemoval'
+import { collectionSheets } from './collectionNotes'
+import { CollectionSheetPicker } from './SheetCollections'
 
 const panels = {
   toc: ['Inhalt', List],
@@ -587,7 +589,8 @@ function Notes({ r, filter }: Props) {
   const [type, set] = useState(r.sheetListKey ? 'Notizblatt' : 'Alle'),
     [color, colour] = useState('Alle'),
     [scope, limit] = useState(r.sheetListKey ? 'Aktuelle Seite' : 'Alle Seiten')
-  const list = [...r.marks, ...r.sheets]
+  const visibleSheets = new Set(r.sheets.map((s) => s.id))
+  const list = [...r.marks.filter((m) => !m.sheet || visibleSheets.has(m.sheet)), ...r.sheets]
     .filter((m) => r.pages.includes(m.page))
     .sort((a, b) => a.page - b.page)
   const kind = (m: (typeof list)[number]) => (m.kind === 'sheet' ? 'Notizblatt' : tools[m.tool])
@@ -656,6 +659,14 @@ function Notes({ r, filter }: Props) {
                   name.slice(0, 70)
                 )}
               </Btn>
+              {m.kind === 'sheet' && (
+                <Btn
+                  icon={Layers}
+                  label={'Sammlungen für „' + m.name + '“'}
+                  disabled={!!r.draft}
+                  onClick={() => r.manageSheet(m)}
+                />
+              )}
               <Btn
                 label="Entfernen"
                 icon={Trash2}
@@ -880,7 +891,8 @@ function CollectionContents({ r, saving }: { r: Workspace; saving: boolean }) {
 }
 export function CollectionPane({ r }: { r: Workspace }) {
   const draft = r.draft!
-  const { source, name, description, pages } = draft
+  const { source, name, description, pages, excludedSheets } = draft
+  const [picking, pick] = useState(false)
   const [saving, busy] = useState(false)
   const [deleting, confirmDelete] = useState(false)
   const close = () => r.setDraft(undefined)
@@ -895,6 +907,7 @@ export function CollectionPane({ r }: { r: Workspace }) {
       id: source?.id ?? uid(),
       name: name.trim(),
       ...(description.trim() && { description: description.trim() }),
+      ...(excludedSheets?.length && { excludedSheets }),
       pages,
     }
     try {
@@ -905,7 +918,17 @@ export function CollectionPane({ r }: { r: Workspace }) {
         (pages.length && r.view.current.collection === c.id && !pages.includes(r.view.current.page))
       ) {
         const first = pages[0]
-        r.update({ collection: c.id, page: first, y: 0, ...(open ? { layout: 'single' } : {}) })
+        if (open) {
+          r.showFlow(false)
+          if (collectionSheets(c, r.allSheets).length) r.choose('read')
+          r.setEditingSheet(true)
+        }
+        r.update({
+          collection: c.id,
+          page: first,
+          y: 0,
+          ...(open ? { layout: 'single', followSheets: true, sheet: '' } : {}),
+        })
         r.setJump((j) => ({ page: first, y: 0, seq: j.seq + 1, x: 0 }))
         if (open) r.search({ ...r.query, scope: 'collection' })
       }
@@ -933,7 +956,7 @@ export function CollectionPane({ r }: { r: Workspace }) {
       className="collectionPane"
       aria-label="Seitensammlung"
       onKeyDown={(e) => {
-        if (e.key !== 'Escape') return
+        if (e.key !== 'Escape' || picking) return
         e.stopPropagation()
         if (deleting) confirmDelete(false)
         else if (!saving) close()
@@ -973,6 +996,20 @@ export function CollectionPane({ r }: { r: Workspace }) {
           </Btn>
         </div>
         <CollectionContents r={r} saving={saving} />
+        {r.allSheets.length > 0 && (
+          <Btn
+            className="collectionSheets"
+            label="Notizblätter auswählen"
+            icon={NotebookPen}
+            disabled={saving}
+            onClick={() => pick(true)}
+          >
+            Notizblätter <i />
+            {collectionSheets(draft, r.allSheets).length}
+            <ChevronRight size={16} />
+          </Btn>
+        )}
+        {picking && <CollectionSheetPicker r={r} close={() => pick(false)} />}
         <div className="collectionActions">
           {deleting ? (
             <>

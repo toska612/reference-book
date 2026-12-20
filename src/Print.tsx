@@ -8,7 +8,14 @@ import { Thumbnail } from './Surface'
 import { chapterAt } from './text'
 import { output } from './native'
 import { noteKind, titleOf, plan, markdown, type PrintOptions } from './reportPlan'
-const printStyle = { ink: false, plain: false, paper: 'A4', scale: 100, crop: false, filter: false }
+export const printStyle = {
+  ink: false,
+  plain: false,
+  paper: 'A4',
+  scale: 100,
+  crop: false,
+  filter: false,
+}
 export function PrintDialog({ r }: { r: Workspace }) {
   const [o, set] = useState<PrintOptions>({
     mode: 'book',
@@ -34,7 +41,11 @@ export function PrintDialog({ r }: { r: Workspace }) {
     },
     [preview],
   )
-  const all = [...r.marks, ...r.sheets]
+  const sheetIds = scope === 'Sammlung' ? r.sheets.map((s) => s.id) : undefined
+  const all = [
+    ...r.marks.filter((m) => !m.sheet || !sheetIds || sheetIds.includes(m.sheet)),
+    ...(sheetIds ? r.sheets : r.allSheets),
+  ]
   function update(delta: Partial<PrintOptions>) {
     show(undefined)
     msg('')
@@ -49,7 +60,7 @@ export function PrintDialog({ r }: { r: Workspace }) {
           : scope === 'PDF-Bereich'
             ? range(input, r.book.count)
             : pagesOf(r.book.count)
-    return { ...o, pages }
+    return { ...o, pages, sheetIds }
   }
   async function make() {
     try {

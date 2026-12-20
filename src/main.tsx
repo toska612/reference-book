@@ -18,6 +18,7 @@ import {
   History,
   X,
   FileUp,
+  FileDown,
   FolderOpen,
   ChevronRight,
   Monitor,
@@ -38,6 +39,9 @@ import {
 import { importPDF, loadPDF, type PDF } from './pdf'
 import { Reader, KeySettings } from './Reader'
 import { SectionArt } from './SectionArt'
+import { SheetCollections } from './SheetCollections'
+import { CollectionExport } from './CollectionExport'
+import { sheetOrder } from './collectionNotes'
 import {
   Btn,
   Bow,
@@ -77,6 +81,7 @@ const navigation = {
   Sammlungen: Layers,
   Lesezeichen: Bookmark,
   Notizen: NotebookPen,
+  'Notizen als PDF': FileDown,
 }
 function LibraryArt() {
   return (
@@ -108,6 +113,7 @@ function App() {
     search('')
   }
   const [bookmark, confirmBookmark] = useState<{ id: string; book: string }>()
+  const [assignment, assign] = useState<{ book: string; sheet: Item<Sheet> }>()
   const [modal, dialog] = useState(''),
     [msg, notice] = useState(''),
     [busy, wait] = useState(''),
@@ -248,6 +254,18 @@ function App() {
   const viewOf = (b: Item<Book>) => views.find((v) => v.id === b.id)?.page || 1
   const progress = (b: Item<Book>) => Math.round((viewOf(b) * 100) / b.count)
   const status = sync.conflicts.length ? sync.conflicts.length + ' Konflikte' : sync.status
+  const exporting = nav === 'Notizen als PDF'
+  const category = exporting ? 'Sammlungen' : nav
+  const exportSheets = useLiveQuery(
+    async () =>
+      exporting && shelfBook && !active
+        ? items<Sheet>(
+            await db.heads.where('[book+kind]').equals([shelfBook, 'sheet']).toArray(),
+            'sheet',
+          )
+        : [],
+    [exporting, shelfBook, !!active],
+  )
   const entries =
     useLiveQuery(
       () =>
@@ -255,7 +273,13 @@ function App() {
           ? []
           : db.heads
               .where('kind')
-              .equals(nav === 'Lesezeichen' ? 'bookmark' : nav === 'Sammlungen' ? 'collection' : 'sheet')
+              .equals(
+                category === 'Lesezeichen'
+                  ? 'bookmark'
+                  : category === 'Sammlungen'
+                    ? 'collection'
+                    : 'sheet',
+              )
               .toArray(),
       [nav, !!active],
     ) || []
@@ -268,18 +292,16 @@ function App() {
       ? n === 1
         ? 'Notizblatt'
         : 'Notizblätter'
-      : nav === 'Sammlungen' && n === 1
+      : category === 'Sammlungen' && n === 1
         ? 'Sammlung'
-        : nav)
+        : category)
   const inBook = entries.filter((e) => e.book === chosenBook?.id)
   const links =
     nav === 'Lesezeichen'
       ? items<BookmarkData>(inBook, 'bookmark')
-      : nav === 'Sammlungen'
+      : category === 'Sammlungen'
         ? items<Collection>(inBook, 'collection')
-        : items<Sheet>(inBook, 'sheet').sort(
-            (a, b) => a.page - b.page || a.name.localeCompare(b.name, 'de', { numeric: true }),
-          )
+        : items<Sheet>(inBook, 'sheet').sort(sheetOrder)
   const find = (s: string) => s.toLowerCase().includes(q.toLowerCase())
   const visibleBooks = sorted.filter((b) => find(b.title))
   const found = links.filter((a) =>
@@ -360,6 +382,7 @@ function App() {
             setNoteSize={setSize}
             pdf={active.pdf}
             initial={active.initial}
+            manageSheet={(sheet) => assign({ book: book.id, sheet })}
             notice={notice}
             home={home}
             close={() => removeTab(book.id)}
@@ -491,12 +514,25 @@ function App() {
                           <div className="sectionCount">{countTitle(entries.length)}</div>
                         )}
                         <h2>{chosenBook?.title ?? 'Buch auswählen'}</h2>
+                        {exporting && (
+                          <p>
+                            {chosenBook
+                              ? 'Wähle eine Sammlung für die PDF-Vorschau.'
+                              : 'Exportiere die Notizblätter einer Sammlung in Buchreihenfolge.'}
+                          </p>
+                        )}
                       </div>
                       <SectionArt section={nav} />
                     </div>
                   )}
                   <div className="row section">
-                    <h2>{chosenBook ? countTitle(found.length) : 'Alle Bücher'}</h2>
+                    <h2>
+                      {chosenBook
+                        ? exporting
+                          ? 'Sammlung auswählen'
+                          : countTitle(found.length)
+                        : 'Alle Bücher'}
+                    </h2>
                     <i />
                     <label className="searchbox">
                       <Search size={18} />
@@ -508,7 +544,7 @@ function App() {
                           nav === 'Bibliothek'
                             ? 'Suchen …'
                             : chosenBook
-                              ? nav + ' suchen …'
+                              ? category + ' suchen …'
                               : 'Buch suchen …'
                         }
                         onChange={(e) => search(e.target.value)}
@@ -559,7 +595,7 @@ function App() {
                           {links.length
                             ? 'Keine Treffer in diesem Buch.'
                             : 'Noch keine ' +
-                              (nav === 'Notizen' ? 'Notizblätter' : nav) +
+                              (nav === 'Notizen' ? 'Notizblätter' : category) +
                               ' in diesem Buch.'}
                           <Btn icon={BookOpen} onClick={() => open(chosenBook.id)}>
                             Buch öffnen
@@ -571,6 +607,15 @@ function App() {
                         const name = a.name
                         const description = a.kind === 'collection' ? a.description : undefined
                         const id = b.id
+                        if (exporting && a.kind === 'collection')
+                          return (
+                            <CollectionExport
+                              key={a.id}
+                              book={b}
+                              collection={a}
+                              sheets={exportSheets ?? []}
+                            />
+                          )
                         return (
                           <div key={a.id} className="row libraryEntry">
                             <Btn
@@ -583,6 +628,7 @@ function App() {
                                     ? { collection: '', panel: 'collections', side: true, sheet: '' }
                                     : {
                                         collection: a.kind === 'collection' ? a.id : '',
+                                        followSheets: a.kind === 'collection',
                                         page: a.kind === 'collection' ? a.pages[0] : a.page,
                                         y: a.kind === 'bookmark' ? a.y : 0,
                                         sheet: a.kind === 'sheet' ? a.id : '',
@@ -614,6 +660,13 @@ function App() {
                               )}
                               <ChevronRight size={16} />
                             </Btn>
+                            {a.kind === 'sheet' && (
+                              <Btn
+                                icon={Layers}
+                                label={'Sammlungen für „' + a.name + '“'}
+                                onClick={() => assign({ book: id, sheet: a })}
+                              />
+                            )}
                             {a.kind === 'bookmark' && (
                               <Btn
                                 label={'Lesezeichen entfernen · ' + name}
@@ -632,6 +685,7 @@ function App() {
           </main>
         </div>
       )}
+      {assignment && <SheetCollections {...assignment} close={() => assign(undefined)} />}
       {bookmark && (
         <BookmarkRemoval
           ids={[bookmark.id]}

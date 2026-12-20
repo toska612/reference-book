@@ -42,6 +42,7 @@ import {
 } from './text'
 import { type PDF, indexOne, stopOCR } from './pdf'
 import { stickerLibrary } from './stickers'
+import { collectionSheets, sheetOrder } from './collectionNotes'
 import { alertError, pause, usePref, type Notice } from './ui'
 import { tablet, speech } from './native'
 
@@ -70,6 +71,7 @@ export type ModalName =
   | 'tabs'
   | ''
 export type ReaderProps = {
+  manageSheet: (sheet: Item<Sheet>) => void
   noteFont: string
   setNoteFont: (font: string) => void
   noteSize: number
@@ -121,15 +123,33 @@ export function useReader(props: ReaderProps) {
       [id],
     ) ?? defaults
   const marks = useMemo(() => items<Mark>(live, 'mark'), [live])
-  const sheets = items<Sheet>(live, 'sheet'),
-    sheet = sheets.find((x) => x.id === v.sheet)
-  const [deleteSheetId, setDeleteSheetId] = useState('')
-  const sheetToDelete = sheets.find((s) => s.id === deleteSheetId)
   const collections = useMemo(() => items<Collection>(live, 'collection'), [live]),
     selectedCollection = collections.find((c) => c.id === v.collection),
     collection = selectedCollection?.pages.length ? selectedCollection : undefined
   const bookPages = useMemo(() => pagesOf(book.count), [book.count])
-  const pages = collection?.pages ?? bookPages
+  // Saving a sheet refreshes the live query. Only rebuild the document layout when
+  // the actual page order changes, or a pending save can jump back during a scroll.
+  const pageOrder = useMemo(() => collection?.pages.join(','), [collection])
+  const pages = useMemo(() => collection?.pages ?? bookPages, [bookPages, pageOrder])
+  const allSheets = useMemo(() => items<Sheet>(live, 'sheet').sort(sheetOrder), [live])
+  const sheets = useMemo(
+    () => (collection ? collectionSheets(collection, allSheets) : allSheets),
+    [collection, allSheets],
+  )
+  const following = !!collection && v.followSheets !== false
+  const pageSheets = sheets.filter((s) => s.page === v.page)
+  // Follow the active page for every kind of navigation, including scrolling and spreads.
+  // Keep the split stable across gaps without creating empty sheets.
+  const sheet = following
+    ? (pageSheets.find((s) => s.id === v.sheet) ?? pageSheets[0])
+    : sheets.find((s) => s.id === v.sheet)
+  const sheetPane = !!sheet || (following && sheets.length > 0)
+  // Renaming the first of several sheets must not swap the open editor when the list re-sorts.
+  useEffect(() => {
+    if (following && sheet && pageSheets.length > 1 && v.sheet !== sheet.id) update({ sheet: sheet.id })
+  }, [following, sheet?.id, pageSheets.length, v.sheet])
+  const [deleteSheetId, setDeleteSheetId] = useState('')
+  const sheetToDelete = sheets.find((s) => s.id === deleteSheetId)
   const bookmarks = items<Bookmark>(live, 'bookmark').sort((a, b) => a.page - b.page || a.y - b.y)
   const pageBookmarks = bookmarks.filter((b) => b.page === v.page)
   const [bookmarkIds, setBookmarkIds] = useState<string[]>([])
@@ -149,6 +169,10 @@ export function useReader(props: ReaderProps) {
   const [editing, edit] = useState('')
   const [commentIds, stackComments] = useState<string[]>([])
   const card = marks.find((m) => m.id === editing)
+  useEffect(() => {
+    if (object?.sheet && object.sheet !== sheet?.id) select('')
+    if (card?.sheet && card.sheet !== sheet?.id) edit('')
+  }, [sheet?.id, object?.sheet, card?.sheet])
   function showComment(m: Item<Mark>, ids = [m.id]) {
     choose(tool === 'read' ? 'read' : 'select')
     select(m.id)
@@ -157,6 +181,7 @@ export function useReader(props: ReaderProps) {
     update({
       page: m.page,
       sheet: '',
+      followSheets: false,
       ...(innerWidth <= 920 || (tablet && innerWidth <= 1100) ? { side: false } : {}),
     })
   }
@@ -189,6 +214,7 @@ export function useReader(props: ReaderProps) {
     name: string
     description: string
     pages: number[]
+    excludedSheets?: string[]
   }>()
   const [checked, check] = useState<number[]>([])
   const [jump, setJump] = useState({ page: v.page, y: v.y, seq: 0, x: 0 })
@@ -201,7 +227,7 @@ export function useReader(props: ReaderProps) {
   const [zoomPastFit, setZoomPastFit] = useState(false)
   const [zoomBox, setZoomBox] = useState<{ page: number; box: Box }>()
   const [source, setSource] = useState<'pdf' | 'own'>(book.outline.length ? 'pdf' : 'own')
-  const [editingSheet, setEditingSheet] = useState(!!initial.sheet)
+  const [editingSheet, setEditingSheet] = useState(!!initial.sheet || !!initial.collection)
   const lastSheet = useRef(initial.sheet)
   const prev = useRef<Location[]>([]),
     next = useRef<Location[]>([])
@@ -280,6 +306,7 @@ export function useReader(props: ReaderProps) {
       page,
       y,
       collection: scope,
+      ...(scope !== v.collection ? { sheet: '', followSheets: !!scope } : {}),
       ...(tablet && innerWidth < 1100 && !keepCollectionBar ? { side: false } : {}),
     })
     setJump((j) => ({ page, y, seq: j.seq + 1, x }))
@@ -301,15 +328,19 @@ export function useReader(props: ReaderProps) {
     go(pages[n], 0, false)
   }
   function useCollection(c?: Item<Collection>) {
+    if (c) showFlow(false)
+    if (c && collectionSheets(c, allSheets).length) choose('read')
     search((old) => ({ ...old, scope: c ? 'collection' : 'book' }))
     go(c?.pages[0] || v.page, 0, true, c?.id || '')
+    update({ sheet: '', followSheets: !!c })
+    setEditingSheet(!!c)
   }
   // A local edit or sync can remove the page being read from the active collection.
   useEffect(() => {
     if (!selectedCollection || selectedCollection.pages.includes(v.page)) return
     const remaining = selectedCollection.pages
     if (!remaining.length) {
-      update({ collection: '' })
+      update({ collection: '', sheet: '', followSheets: false })
       search((old) => ({ ...old, scope: 'book' }))
       return
     }
@@ -324,7 +355,7 @@ export function useReader(props: ReaderProps) {
   }
   function zoom(z: View['zoom']) {
     // Explicit zoom gestures may enlarge the book until the next split or layout change.
-    setZoomPastFit((!!view.current.sheet || !!draft) && typeof z === 'number')
+    setZoomPastFit((sheetPane || !!draft) && typeof z === 'number')
     update({ zoom: typeof z === 'number' ? clamp(z, 0.08, 6) : z })
   }
   async function apply(changes: Change[], back = false, replaced?: typeof inkSelection) {
@@ -372,12 +403,20 @@ export function useReader(props: ReaderProps) {
   function write(obj: Item, base?: Clock) {
     return save(['sticker', 'preset'].includes(obj.kind) ? '*' : id, obj.id, valueOf(obj), false, base)
   }
-  // A blur may have queued the last keystrokes just before a paper or font change.
-  function updateSheet(key: string, patch: Partial<Pick<Sheet, 'name' | 'size' | 'font' | 'paper'>>) {
-    void transaction(async () => {
+  // Navigation can flush the title and text before either save has reached the live query.
+  // Apply only the edited fields, keeping the editor's clock for concurrent text edits.
+  function patchSheet(
+    key: string,
+    patch: Partial<Pick<Sheet, 'name' | 'size' | 'font' | 'paper' | 'text'>>,
+    base?: Clock,
+  ) {
+    return transaction(async () => {
       const last = current(await db.heads.get(key))
-      if (last?.kind === 'sheet') await save(id, key, { ...last, ...patch })
-    }).catch(alertError)
+      if (last?.kind === 'sheet') return save(id, key, { ...last, ...patch }, false, base)
+    })
+  }
+  function updateSheet(key: string, patch: Partial<Pick<Sheet, 'name' | 'size' | 'font' | 'paper'>>) {
+    void patchSheet(key, patch).catch(alertError)
   }
   function members(m: Item<Mark>) {
     return m.tool === 'marker' && m.markerGroup
@@ -442,7 +481,7 @@ export function useReader(props: ReaderProps) {
     const s: Item<Sheet> = {
       id: uid(),
       kind: 'sheet',
-      page: ch?.page || page,
+      page: ch && pages.includes(ch.page) ? ch.page : page,
       paper,
       text: '',
       name: ch?.name || 'Notizblatt · ' + printed(page),
@@ -463,6 +502,7 @@ export function useReader(props: ReaderProps) {
           image: img,
         },
       ])
+    if (collection && s.page !== v.page) go(s.page)
     openSheet(s)
     setClip(null)
     dialog('')
@@ -470,14 +510,13 @@ export function useReader(props: ReaderProps) {
   function openSheet(s?: Item<Sheet>) {
     if (s) showFlow(false)
     if (s) lastSheet.current = s.id
-    update({ sheet: s?.id || '', drawing: s ? true : v.drawing })
+    update({ sheet: s?.id || '', followSheets: !!s && !!collection, drawing: s ? true : v.drawing })
     setEditingSheet(!!s)
     choose('read')
   }
   function toggleSheet() {
-    if (sheet) return openSheet()
-    const here = sheets.filter((s) => s.page === v.page)
-    if (here.length) openSheet(here.find((s) => s.id === lastSheet.current) ?? here[0])
+    if (sheetPane) return openSheet()
+    if (pageSheets.length) openSheet(pageSheets.find((s) => s.id === lastSheet.current) ?? pageSheets[0])
     else void note().catch(alertError)
   }
   function confirmSheetRemoval(s: Item<Sheet>) {
@@ -488,7 +527,7 @@ export function useReader(props: ReaderProps) {
   async function deleteSheet() {
     if (!sheetToDelete) return
     await commit([sheetToDelete, ...marks.filter((m) => m.sheet === sheetToDelete.id)], true)
-    if (view.current.sheet === sheetToDelete.id) openSheet()
+    if (!following && view.current.sheet === sheetToDelete.id) openSheet()
   }
   function confirmBookmark(list: Item<Bookmark>[]) {
     setBookmarkIds(list.map((b) => b.id))
@@ -514,6 +553,7 @@ export function useReader(props: ReaderProps) {
       name: c?.name ?? '',
       description: c?.description ?? '',
       pages: c?.pages ?? (checked.length ? collectionPages(checked) : [v.page]),
+      excludedSheets: c?.excludedSheets,
     })
   }
   function togglePage(page: number, target?: Item<Collection>) {
@@ -715,7 +755,10 @@ export function useReader(props: ReaderProps) {
     update,
     live,
     marks,
+    allSheets,
     sheets,
+    pageSheets,
+    sheetPane,
     sheet,
     sheetToDelete,
     confirmSheetRemoval,
@@ -763,6 +806,7 @@ export function useReader(props: ReaderProps) {
     paper,
     setPaper,
     updateSheet,
+    patchSheet,
     focus,
     setFocus,
     presentation,

@@ -245,7 +245,7 @@ export function Reader(props: ReaderProps) {
             <Btn
               icon={BookOpen}
               label="Lesen"
-              active={!r.flow && !v.drawing && !r.sheet && v.layout !== 'grid'}
+              active={!r.flow && !v.drawing && !r.sheetPane && v.layout !== 'grid'}
               onClick={() => {
                 r.showFlow(false)
                 r.openSheet()
@@ -299,12 +299,12 @@ export function Reader(props: ReaderProps) {
               icon={NotebookPen}
               label="Notizblatt"
               aria-description={
-                r.sheet
+                r.sheetPane
                   ? 'Notizblatt schließen'
                   : 'Notizblatt zur aktuellen Buchseite öffnen oder anlegen'
               }
-              aria-expanded={!!r.sheet}
-              active={!!r.sheet}
+              aria-expanded={r.sheetPane}
+              active={r.sheetPane}
               onClick={r.toggleSheet}
             />
             <Btn icon={Search} label="Suchen" onClick={() => r.panel('search')} />
@@ -368,7 +368,7 @@ export function Reader(props: ReaderProps) {
             {r.draft && !hidden && <CollectionPane r={r} />}
             {r.flow ? <ReadingText key={v.page} r={r} /> : <Document r={r} />}
           </div>
-          {r.sheet && !hidden && <SheetPane r={r} key={r.sheet.id} />}
+          {r.sheetPane && !hidden && <SheetPane r={r} key={r.sheet?.id} />}
         </div>
         <CommentPane r={r} />
       </div>
@@ -685,7 +685,7 @@ function ScanHint() {
 function ScanControls({ r }: { r: Workspace }) {
   const { v, update } = r
   const original = scanDefaults()
-  const fitted = r.sheet && !r.zoomPastFit && typeof v.zoom === 'number' && r.scale < v.zoom
+  const fitted = r.sheetPane && !r.zoomPastFit && typeof v.zoom === 'number' && r.scale < v.zoom
   const turn = (d: number) => update({ rotate: (v.rotate + d + 360) % 360 })
   return (
     <>

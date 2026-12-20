@@ -46,7 +46,7 @@ function tint(c: HTMLCanvasElement, v: View, o: PrintOptions) {
 }
 export async function makeReport(
   id: string,
-  pdf: PDF,
+  pdf: PDF | null,
   title: string,
   v: View,
   toc: Chapter[],
@@ -54,6 +54,7 @@ export async function makeReport(
   o: PrintOptions,
   progress: (t: string) => void,
   signal: AbortSignal,
+  sheetStart?: (id: string, page: number) => void,
 ) {
   const records = await db.heads
     .where('[book+kind]')
@@ -87,7 +88,11 @@ export async function makeReport(
   const [w, h] = o.paper === 'Letter' ? [612, 792] : o.paper === 'A5' ? [420, 595] : [595, 842]
   const factor = o.scale / 100
   const bow = o.plain || o.ink ? null : await doc.embedPng(await (await fetch('/bow.png')).arrayBuffer())
-  const oc = optional(pdf, v)
+  const oc = pdf ? optional(pdf, v) : undefined
+  function sourcePage(page: number) {
+    if (!pdf) throw Error('Das Original für die Buchseite fehlt.')
+    return pdf.getPage(page)
+  }
   async function place(out: PDFPage, c: HTMLCanvasElement, box: number[], jpg = false) {
     const image = jpg
       ? await doc.embedJpg(c.toDataURL('image/jpeg', 0.92))
@@ -200,7 +205,7 @@ export async function makeReport(
     return drawings
   }
   async function artwork(page: number, list: Mark[], sheet?: Sheet) {
-    const dims = sheet ? A4 : size(await pdf.getPage(page))
+    const dims = sheet ? A4 : size(await sourcePage(page))
     const c = document.createElement('canvas'),
       z = Math.min(2, Math.sqrt(6000000 / (dims.w * dims.h)))
     c.width = dims.w * z
@@ -229,8 +234,10 @@ export async function makeReport(
       }
       for (const s of notes) {
         if (s.kind !== 'sheet' || s.page !== page) continue
+        signal.throwIfAborted()
         const attached = relevant.filter((m): m is Item<Mark> => m.kind === 'mark' && m.sheet === s.id)
         const out = header(page, s.name)
+        sheetStart?.(s.id, doc.getPageCount())
         const canvas = await artwork(page, attached, s)
         const k = Math.min((w - 72) / 595, (h - 152) / 842) * factor
         await place(out, canvas, [36, 46, w - 72, h - 152])
@@ -258,7 +265,7 @@ export async function makeReport(
       }
     }
     if (o.mode === 'book' || o.withPages) {
-      const p = await pdf.getPage(page),
+      const p = await sourcePage(page),
         s = size(p)
       let c = await raster(p, 2, oc)
       const crop =

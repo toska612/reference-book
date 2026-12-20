@@ -13,11 +13,21 @@ import {
 } from './model'
 import { optional, type Page, size, raster, findCrop } from './pdf'
 import { Surface, cropFor, Filter } from './Surface'
-import { useSize, Btn, Grip, Field, FontField, Slider, Reset, alertError } from './ui'
+import { useSize, Btn, Bow, Grip, Field, FontField, Slider, Reset, alertError } from './ui'
 import { db, pageKey } from './db'
 import { tablet } from './native'
 import { A4, papers } from './art'
-import { MessageSquareText, X, Maximize2, Minimize2, Type, PenLine, Plus, Trash2 } from 'lucide-react'
+import {
+  Layers,
+  MessageSquareText,
+  X,
+  Maximize2,
+  Minimize2,
+  Type,
+  PenLine,
+  Plus,
+  Trash2,
+} from 'lucide-react'
 type Info = Size & { crop?: Box }
 function LoadedPage({
   r,
@@ -78,7 +88,7 @@ export function Document({ r }: { r: Workspace }) {
         order.findIndex((row) => row.includes(v.page)),
       )
   const margins = layout !== 'grid' && !r.presentation
-  const split = (!!r.sheet || !!r.draft) && !r.focus && !r.presentation
+  const split = (r.sheetPane || !!r.draft) && !r.focus && !r.presentation
   const fitSplit = split && !r.zoomPastFit
   useLayoutEffect(() => {
     r.setZoomPastFit(false)
@@ -319,11 +329,25 @@ export function Document({ r }: { r: Workspace }) {
   )
 }
 export function SheetPane({ r }: { r: Workspace }) {
-  const sheet = r.sheet!,
+  const sheet = r.sheet,
     pane = useRef<HTMLElement>(null),
     [big, enlarge] = useState(false),
     [ref, screen] = useSize<HTMLDivElement>()
   const [settings, show] = useState(false)
+  // A scroll can replace this pane before the title input receives a blur event.
+  const pendingTitle = useRef('')
+  function flushTitle() {
+    const name = pendingTitle.current.trim()
+    pendingTitle.current = ''
+    if (sheet && name && name !== sheet.name) r.updateSheet(sheet.id, { name })
+  }
+  useEffect(() => {
+    window.addEventListener('flush', flushTitle)
+    return () => {
+      flushTitle()
+      window.removeEventListener('flush', flushTitle)
+    }
+  }, [sheet?.id, sheet?.name])
   const stacked = innerWidth <= 920
   return (
     <aside
@@ -344,99 +368,146 @@ export function SheetPane({ r }: { r: Workspace }) {
           }}
         />
       )}
-      <div className="row">
-        <Btn label="Papier und Schrift" icon={Type} active={settings} onClick={() => show(!settings)} />
-        <input
-          aria-label="Blatttitel"
-          className="title"
-          key={sheet.id}
-          defaultValue={sheet.name}
-          onBlur={(e) => {
-            const name = e.target.value.trim() || sheet.name
-            e.target.value = name
-            if (name !== sheet.name) r.updateSheet(sheet.id, { name })
-          }}
-        />
-        <Btn label="Notizblatt löschen" icon={Trash2} onClick={() => r.confirmSheetRemoval(sheet)} />
-        <Btn
-          label={big ? 'Notizblatt verkleinern' : 'Notizblatt vergrößern'}
-          icon={big ? Minimize2 : Maximize2}
-          onClick={() => enlarge(!big)}
-        />
-        <Btn label="Blatt schließen" icon={X} onClick={() => r.openSheet()} />
-      </div>
-      <div className="row">
-        <Btn
-          active={r.tool === 'read' && r.editingSheet}
-          onClick={() => {
-            r.choose('read')
-            r.setEditingSheet(true)
-          }}
-          icon={Type}
-        >
-          Text
-        </Btn>
-        <Btn active={r.tool === 'pen'} onClick={() => r.choose('pen')} icon={PenLine}>
-          Stift
-        </Btn>
-        <i />
-        <Btn icon={Plus} label="Weiteres Blatt" onClick={() => r.note()} />
-      </div>
-      {settings && (
+      {!sheet ? (
         <>
-          <Field
-            label="Papier"
-            original={sheetDefaults.paper}
-            value={sheet.paper}
-            options={papers}
-            set={(paper) => {
-              r.setPaper(paper)
-              r.updateSheet(sheet.id, { paper })
-            }}
-          />
-          <FontField
-            original={sheetDefaults.font}
-            value={sheet.font}
-            set={(font) => {
-              r.setNoteFont(font)
-              r.updateSheet(sheet.id, { font })
-            }}
-          />
-          <Slider
-            label="Schriftgröße"
-            original={sheetDefaults.size}
-            min={10}
-            max={42}
-            value={sheet.size}
-            set={(size) => {
-              r.setNoteSize(size)
-              r.updateSheet(sheet.id, { size })
-            }}
-          />
-          <Reset
-            label="Papier und Schrift"
-            reset={() => {
-              r.setPaper(sheetDefaults.paper)
-              r.setNoteFont(sheetDefaults.font)
-              r.setNoteSize(sheetDefaults.size)
-              r.updateSheet(sheet.id, sheetDefaults)
-            }}
-          />
+          <div className="row">
+            <h3>Notizblatt</h3>
+            <i />
+            <Btn label="Blatt schließen" icon={X} onClick={() => r.openSheet()} />
+          </div>
+          <div className="sheetGap">
+            <Bow size={52} />
+            <h3>Seite {r.printed(r.v.page)}</h3>
+            <p>Zu dieser Seite gehört in der Sammlung noch kein Notizblatt.</p>
+            <Btn className="primary" icon={Plus} onClick={() => r.note()}>
+              Notizblatt anlegen
+            </Btn>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="row">
+            <Btn
+              label="Papier und Schrift"
+              icon={Type}
+              active={settings}
+              onClick={() => show(!settings)}
+            />
+            <input
+              aria-label="Blatttitel"
+              className="title"
+              key={sheet.id}
+              defaultValue={sheet.name}
+              onChange={(e) => (pendingTitle.current = e.target.value)}
+              onBlur={(e) => {
+                e.target.value = e.target.value.trim() || sheet.name
+                flushTitle()
+              }}
+            />
+            <Btn label="Notizblatt löschen" icon={Trash2} onClick={() => r.confirmSheetRemoval(sheet)} />
+            <Btn
+              label={big ? 'Notizblatt verkleinern' : 'Notizblatt vergrößern'}
+              icon={big ? Minimize2 : Maximize2}
+              onClick={() => enlarge(!big)}
+            />
+            <Btn label="Blatt schließen" icon={X} onClick={() => r.openSheet()} />
+          </div>
+          <div className="row">
+            <Btn
+              active={r.tool === 'read' && r.editingSheet}
+              onClick={() => {
+                r.choose('read')
+                r.setEditingSheet(true)
+              }}
+              icon={Type}
+            >
+              Text
+            </Btn>
+            <Btn active={r.tool === 'pen'} onClick={() => r.choose('pen')} icon={PenLine}>
+              Stift
+            </Btn>
+            <i />
+            <Btn
+              label="Notizblatt zu Sammlungen hinzufügen oder entfernen"
+              icon={Layers}
+              disabled={!!r.draft}
+              onClick={() => r.manageSheet(sheet)}
+            />
+            <Btn icon={Plus} label="Weiteres Blatt" onClick={() => r.note()} />
+          </div>
+          {r.collection && r.pageSheets.length > 1 && (
+            <label className="field pageSheetPicker">
+              Notizblatt
+              <select
+                aria-label="Notizblatt auf dieser Seite"
+                value={sheet.id}
+                onChange={(e) => r.openSheet(r.pageSheets.find((s) => s.id === e.target.value))}
+              >
+                {r.pageSheets.map((s, i) => (
+                  <option value={s.id} key={s.id}>
+                    {i + 1} · {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {settings && (
+            <>
+              <Field
+                label="Papier"
+                original={sheetDefaults.paper}
+                value={sheet.paper}
+                options={papers}
+                set={(paper) => {
+                  r.setPaper(paper)
+                  r.updateSheet(sheet.id, { paper })
+                }}
+              />
+              <FontField
+                original={sheetDefaults.font}
+                value={sheet.font}
+                set={(font) => {
+                  r.setNoteFont(font)
+                  r.updateSheet(sheet.id, { font })
+                }}
+              />
+              <Slider
+                label="Schriftgröße"
+                original={sheetDefaults.size}
+                min={10}
+                max={42}
+                value={sheet.size}
+                set={(size) => {
+                  r.setNoteSize(size)
+                  r.updateSheet(sheet.id, { size })
+                }}
+              />
+              <Reset
+                label="Papier und Schrift"
+                reset={() => {
+                  r.setPaper(sheetDefaults.paper)
+                  r.setNoteFont(sheetDefaults.font)
+                  r.setNoteSize(sheetDefaults.size)
+                  r.updateSheet(sheet.id, sheetDefaults)
+                }}
+              />
+            </>
+          )}
+          <div className="sheetBody" ref={ref}>
+            <Surface
+              key={sheet.id}
+              r={r}
+              page={sheet.page}
+              s={A4}
+              sheet={sheet}
+              z={Math.max(0.4, Math.min((screen.w - 24) / 595, 1.55))}
+            />
+          </div>
+          <Btn onClick={() => r.go(sheet.page)}>
+            S. {r.printed(sheet.page)} · {sheet.paper} · Zur Buchstelle
+          </Btn>
         </>
       )}
-      <div className="sheetBody" ref={ref}>
-        <Surface
-          key={sheet.id}
-          r={r}
-          page={sheet.page}
-          s={A4}
-          sheet={sheet}
-          z={Math.max(0.4, Math.min((screen.w - 24) / 595, 1.55))}
-        />
-      </div>
-      <Btn onClick={() => r.go(sheet.page)}>
-        S. {r.printed(sheet.page)} · {sheet.paper} · Zur Buchstelle
-      </Btn>
     </aside>
   )
 }

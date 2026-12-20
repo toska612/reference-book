@@ -565,7 +565,7 @@ main {
 }
 .searchbox input {
   border: 0;
-  width: 165px;
+  width: 198px;
   background: transparent;
 }
 .cards {
@@ -818,7 +818,7 @@ footer.strip small {
   font-size: 13px;
   color: var(--muted);
 }
-.collectionCard input,
+.collectionCard input:not([type='checkbox']),
 .collectionCard textarea {
   width: 100%;
   color: var(--ink);
@@ -1567,6 +1567,68 @@ button.pageBadge {
   font-size: 18px;
   width: 100%;
 }
+.sheetGap {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: auto;
+  max-width: 310px;
+  text-align: center;
+  padding: 18px;
+}
+.sheetPane > .row {
+  gap: 4px;
+}
+.sheetPane > .row > button:not(.icon) {
+  padding-inline: 9px;
+}
+.pageSheetPicker {
+  width: min(100%, 640px);
+  margin-inline: auto;
+  padding: 0 6px;
+}
+.pageSheetPicker select {
+  max-width: 70%;
+  flex: 1;
+}
+.sheetCollections .scrollList {
+  display: flex;
+  flex-direction: column;
+  max-height: 39dvh;
+  gap: 6px;
+  scrollbar-width: thin;
+  padding: 4px;
+}
+.sheetCollections input:not([type='checkbox']) {
+  flex: 1;
+}
+.sheetCollections .scrollList > * {
+  flex: none;
+  min-height: 46px;
+  text-align: left;
+  border: 1px solid var(--line);
+}
+.sheetCollections .scrollList button span {
+  flex: 1;
+}
+.sheetInfo,
+.collectionSheets {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+.sheetInfo small {
+  display: block;
+  margin-top: 3px;
+}
+.sheetInfo svg,
+.collectionSheets {
+  color: var(--rose);
+}
+.sheetInfo:has(input:checked) {
+  background: var(--blush);
+}
 .sheetBody {
   min-height: 160px;
   padding: 10px 6px;
@@ -1778,6 +1840,90 @@ dialog p {
 .preview p {
   max-width: 320px;
   text-align: center;
+}
+.sheetExport {
+  display: grid;
+  grid-template-columns: minmax(210px, 31%) minmax(0, 1fr);
+  gap: 20px;
+}
+.exportIndex {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  max-height: 68dvh;
+}
+.exportIndex h2 {
+  font-size: 23px;
+}
+.exportSheets {
+  margin-top: 7px;
+  border-top: 1px solid var(--line);
+  padding: 10px 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.exportSheets button {
+  width: 100%;
+  display: grid;
+  justify-content: start;
+  text-align: left;
+  gap: 4px;
+  margin-bottom: 4px;
+  min-height: 52px;
+}
+.exportSheets small {
+  color: var(--rose);
+}
+.pdfPage {
+  width: 100%;
+  max-height: 58dvh;
+  overflow: auto;
+  padding: 5px 8px;
+  scrollbar-width: thin;
+  touch-action: pan-x pan-y;
+}
+.sheetExport .preview .thumb {
+  width: min(40dvh, 100%);
+  height: auto;
+  margin: auto;
+}
+.sheetExport .preview .zoomed .thumb {
+  width: max(100%, 620px);
+  max-width: none;
+}
+.exportBar {
+  width: 100%;
+  justify-content: space-evenly;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 740px) {
+  .sheetExport {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .exportIndex {
+    max-height: 29dvh;
+  }
+  .exportIndex h2 {
+    font-size: 18px;
+  }
+  .exportSheets {
+    display: flex;
+    padding: 5px 2px;
+    margin-top: 0;
+    gap: 6px;
+  }
+  .exportSheets button {
+    flex: 0 0 min(180px, 75%);
+  }
+  .sheetExport .preview .thumb {
+    width: min(27dvh, 100%);
+  }
+  .pdfPage {
+    max-height: 40dvh;
+  }
 }
 pre {
   white-space: pre-wrap;
@@ -2418,6 +2564,24 @@ pre {
 .sheetEntry > span {
   flex: 1;
   font-weight: 600;
+}
+.sheetEntry .previewLink {
+  flex: none;
+  color: var(--rose);
+  font-weight: 500;
+}
+.libraryEntry .exportEntry:disabled {
+  opacity: 0.8;
+}
+@media (max-width: 600px) {
+  .libraryEntry .exportEntry {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .exportEntry .previewLink {
+    grid-column: 2;
+  }
 }
 .sheetEntry small {
   display: block;

@@ -93,6 +93,24 @@ Jede Seite kommt einmal vor, in der Reihenfolge des Originalbuchs. Das gilt auch
 
 Entfernst du mit **−** die aktuelle Seite aus der geöffneten Sammlung, springst du zur nächsten verfügbaren Seite oder am Ende zur vorherigen. Nach der letzten Seite siehst du wieder das Originalbuch. Die leere Sammlung behält ihren Namen und ihre Beschreibung. Du kannst sie mit **+** wieder füllen. Ältere App-Versionen erwarten mindestens eine Seite pro Sammlung. Aktualisiere die App auf den beteiligten Geräten vor dem Abgleich oder dem Einlesen einer Sicherung mit leeren Sammlungen.
 
+### Notizblätter in einer Sammlung
+
+Öffne eine Sammlung im Hauptmenü oder links im Buch. Sobald die Sammlung Blätter enthält, folgt das [Notizfenster](docs/Sammlung-Notizblatt.png) beim Blättern und Scrollen der aktiven Buchseite. Bei einer Doppelseite kannst du die gewünschte Hälfte antippen. Gibt es mehrere Blätter auf der Seite, wählst du oben im Fenster einen Titel aus. Auf einer Seite ohne Blatt kannst du **Notizblatt anlegen** wählen. Beim bloßen Blättern entsteht kein leeres Blatt.
+
+Mit **×** oder dem **Notizblocksymbol** schließt du das Fenster. Es bleibt beim Weiterblättern zu. Öffne ein Blatt oder die Sammlung erneut, um wieder automatisch mitzublättern.
+
+- Zu einer Sammlungsseite gehören zunächst alle ihre Notizblätter. Klicke im Blatt oder unter **Notizen** auf das [Symbol mit den drei Ebenen](docs/Blatt-zuordnen.png). Mit **+** und **−** ordnest du das Blatt einzelnen Sammlungen zu oder löst die Zuordnung. Du kannst dort auch eine neue Sammlung anlegen.
+- Im Sammlungseditor öffnet **Notizblätter** die [Auswahl für das ganze Buch](docs/Blatt-Auswahl.png). Suche nach Titel, Text oder Seite, setze die Häkchen und wähle **Übernehmen** und **Speichern**.
+- Fügst du ein einzelnes Blatt von einer weiteren Buchseite hinzu, kommt die Seite mit. Andere bereits vorhandene Blätter dieser Seite bleiben abgewählt. Beim Entfernen eines Blatts aus der Sammlung bleiben seine Buchseite und das Originalblatt erhalten. Änderst du das Blatt, siehst du die Änderung im Buch und in allen zugeordneten Sammlungen.
+
+### Notizen als PDF speichern
+
+1. Öffne **Notizen als PDF** im Hauptmenü und wähle das Buch aus.
+2. Klicke bei der [gewünschten Sammlung](docs/Notizen-als-PDF.png) auf **Vorschau**. Unter dem Namen siehst du, wie viele Notizblätter die Sammlung enthält. Die Vorschau ist ab dem ersten Blatt verfügbar.
+3. In der [PDF-Vorschau](docs/Sammlungs-PDF.png) kannst du direkt ein Blatt auswählen, mit den Pfeilen durch die Druckseiten blättern und mit der Lupe die Ansicht vergrößern. **PDF speichern** speichert genau die angezeigte Datei.
+
+Die Blätter folgen der Reihenfolge im Buch. Blätter derselben Seite sind nach Titel sortiert. Jede Druckseite nennt die zugehörige Buchseite und die PDF-Seitennummer, auch bei langen Texten mit Fortsetzung. Zeichnungen und Sticker auf den Blättern sind dabei. Für einen Bericht mit Randkommentaren, Markierungen oder den Originalseiten öffne im Buch **Drucken und Export → Alle Notizen**.
+
 ### Buch und Notizblatt nebeneinander
 
 Die Leseansicht beginnt auf geeigneten breiten Flächen mit einer zentrierten Titelseite. **Ansicht** enthält Layout, Zoom, Drehung, Beschnitt, Leserichtung, Lesefarben, Fokus und Präsentation. Ein manuell gewähltes Layout bleibt beim Ändern der Fenstergröße erhalten. **Einstellungen** enthält dunkle Oberfläche, reduzierte Bewegung, Schriftgröße und Tastaturbelegung.

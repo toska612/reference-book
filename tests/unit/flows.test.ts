@@ -30,6 +30,7 @@ import {
 } from '../../src/model'
 import { extract, label, matches, suggestions, defaultSearch } from '../../src/text'
 import { plan, type PrintOptions } from '../../src/reportPlan'
+import { assignSheet, collectionSheets } from '../../src/collectionNotes'
 import { readFileSync } from 'node:fs'
 
 const file = new Blob([new Uint8Array(readFileSync('test-results/samples/Text.pdf'))], {
@@ -257,6 +258,51 @@ test('collections sort numerically without rewriting older revisions or changing
   expect(items<Collection>([head!], 'collection')[0].pages).toEqual([3, 5, 7])
   expect(current(head)).toEqual(value)
 })
+test('individual sheet links are local to a collection and survive sync and archive restore', async () => {
+  const files = new Map<string, Blob>()
+  const remote: Remote = {
+    list: async () => Array.from(files.keys(), (name) => ({ name, id: name })),
+    get: async (f) => files.get(f.name)!,
+    put: async (name, blob) => {
+      files.set(name, blob)
+    },
+  }
+  const topic: Collection = { kind: 'collection', name: 'Wiese', description: 'Juni', pages: [3] }
+  await save(id, 'topic', topic)
+  await save(id, 'other', { ...topic, name: 'Gräser', pages: [1, 3] })
+  await save(id, 'first', sheet)
+  await save(id, 'second', { ...sheet, page: 1, name: 'Blatt 2' })
+  await save(id, 'third', { ...sheet, page: 1, name: 'Blatt 10' })
+  await expect(assignSheet('otherBook', { id: 'topic' }, 'first', false)).rejects.toThrow('Sammlung')
+  await assignSheet(id, { id: 'topic' }, 'second', true)
+  await assignSheet(id, { id: 'topic' }, 'first', false)
+  await save(id, 'second', { ...sheet, page: 1, text: 'Aktualisiert', name: 'Blatt 2' })
+  const check = async () => {
+    const heads = await db.heads.where('book').equals(id).toArray()
+    const sheets = items<Sheet>(heads, 'sheet')
+    const topics = items<Collection>(heads, 'collection')
+    const selected = topics.find((c) => c.id === 'topic')!
+    expect(selected).toMatchObject({ description: 'Juni', pages: [1, 3] })
+    expect(collectionSheets(selected, sheets)).toMatchObject([{ id: 'second', text: 'Aktualisiert' }])
+    expect(
+      collectionSheets(
+        topics.find((c) => c.id === 'other')!,
+        sheets,
+      ).map((s) => s.id),
+    ).toEqual(['second', 'third', 'first'])
+    expect(sheets).toHaveLength(3)
+  }
+  await check()
+  await reconcile(remote)
+  const snapshot = await archive(id)
+  await reset()
+  device = 'tablet'
+  await reconcile(remote)
+  await check()
+  await reset()
+  await restore(snapshot)
+  await check()
+})
 test('removing the final page preserves the collection, its description and the original notes', async () => {
   const topic: Collection = {
     kind: 'collection',
@@ -324,6 +370,18 @@ test('notes and sheets referencing the same book page print that page only once'
   expect(plan(all, o).pageList).toEqual([3])
   expect(plan(all, o).notes).toHaveLength(3)
   expect(plan(all, { ...o, skip: ['Notizblatt'] }).notes).toHaveLength(2)
+  const onlySheets = plan(
+    [...all, { ...sheet, id: 'other' }, { ...m, id: 'otherInk', sheet: 'other' }],
+    {
+      ...o,
+      mode: 'sheets',
+      sheetIds: ['c'],
+      withPages: false,
+    },
+  )
+  expect(onlySheets.notes.map((n) => n.id)).toEqual(['c'])
+  expect(onlySheets.relevant.map((n) => n.id)).toEqual(['c', 'd'])
+  expect(plan(all, { ...o, sheetIds: [] }).relevant.map((n) => n.id)).toEqual(['a', 'b'])
 })
 
 test('resumes a PDF download at the first missing range after a client restart', async () => {

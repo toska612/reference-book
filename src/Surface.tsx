@@ -116,7 +116,7 @@ export const PdfCanvas = memo(function PdfCanvas({
   }, [p, z, config])
   return <canvas className="under" style={{ filter }} ref={ref} />
 })
-export function Thumbnail({ pdf, page }: { pdf: PDF; page: number }) {
+export function Thumbnail({ pdf, page, width = 230 }: { pdf: PDF; page: number; width?: number }) {
   const [ref, near] = useNear(),
     [p, set] = useState<Page>()
   useEffect(() => {
@@ -134,7 +134,7 @@ export function Thumbnail({ pdf, page }: { pdf: PDF; page: number }) {
   }, [near, page, pdf])
   return (
     <div ref={ref} className="thumb" style={{ aspectRatio: p ? size(p).w / size(p).h : 595 / 842 }}>
-      {p && near && <PdfCanvas p={p} z={230 / size(p).w} />}
+      {p && near && <PdfCanvas p={p} z={width / size(p).w} />}
     </div>
   )
 }
@@ -832,15 +832,16 @@ export function Surface({
 }
 export function SheetInput({ r, sheet }: { r: Workspace; sheet: Item<Sheet> }) {
   const [text, set] = useState(sheet.text),
-    latest = useRef(sheet),
+    latest = useRef(sheet.text),
     base = useRef(r.live.find((h) => h.key === sheet.id)?.versions[0].clock),
     dirty = useRef(false)
-  latest.current = { ...sheet, text }
   function flush() {
     if (dirty.current) {
       dirty.current = false
-      r.write(latest.current, base.current)
-        .then((v) => (base.current = v.clock))
+      r.patchSheet(sheet.id, { text: latest.current }, base.current)
+        .then((v) => {
+          if (v) base.current = v.clock
+        })
         .catch((e) => {
           dirty.current = true
           alertError(e)
@@ -869,6 +870,7 @@ export function SheetInput({ r, sheet }: { r: Workspace; sheet: Item<Sheet> }) {
       style={{ fontSize: sheet.size, fontFamily: family(sheet.font) }}
       onChange={(e) => {
         dirty.current = true
+        latest.current = e.target.value
         set(e.target.value)
       }}
       onBlur={flush}

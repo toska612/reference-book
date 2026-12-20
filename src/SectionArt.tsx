@@ -1,5 +1,9 @@
 // The same local birds and stationery as in the library and sticker drawer.
-export function SectionArt({ section }: { section: 'Sammlungen' | 'Lesezeichen' | 'Notizen' }) {
+export function SectionArt({
+  section,
+}: {
+  section: 'Sammlungen' | 'Lesezeichen' | 'Notizen' | 'Notizen als PDF'
+}) {
   return (
     <svg className="sectionArt" viewBox="0 0 300 154" aria-hidden="true" focusable="false">
       <ellipse cx="153" cy="135" rx="114" ry="7" fill="#b46f89" opacity=".14" />
@@ -14,6 +18,17 @@ export function SectionArt({ section }: { section: 'Sammlungen' | 'Lesezeichen' 
             <image href="/bow.png" x="30" y="17" width="56" height="43" />
           </g>
           <image href="/birds/read.webp" x="74" y="7" width="209" height="139" />
+        </>
+      ) : section === 'Notizen als PDF' ? (
+        <>
+          <g transform="translate(49 18) rotate(-8 44 57)" stroke="#b8778e" strokeWidth="1.3">
+            <rect x="-7" y="6" width="93" height="111" rx="8" fill="#ecc3cf" />
+            <path d="M8 0H69L92 23V102Q92 110 84 110H8Q0 110 0 102V8Q0 0 8 0Z" fill="#fff9ee" />
+            <path d="M69 0V23H92" fill="#f6dce5" />
+            <path d="M16 40H76M16 51H76M16 62H64M16 73H76M16 84H58" stroke="#dcbdab" />
+            <image href="/bow.png" x="-14" y="-7" width="51" height="40" />
+          </g>
+          <image href="/birds/read.webp" x="96" y="18" width="186" height="124" />
         </>
       ) : section === 'Lesezeichen' ? (
         <>

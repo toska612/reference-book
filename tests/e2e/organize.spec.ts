@@ -35,7 +35,7 @@ test('Notizen im Hauptmenü zeigt und durchsucht nur die Blätter, der Kommentar
   await search.fill('Randvermerk')
   await expect(entries).toHaveCount(0)
   await search.fill('Bestäubung')
-  await entries.getByRole('button').click()
+  await entries.locator('.entry').click()
   await expect(field(p, 'Buchseite')).toHaveValue('2')
   await expect(field(p, 'Notizblatt-Text')).toHaveValue('Bestäubung im Juni')
   await btn(p, 'Blatt schließen').click()
@@ -323,8 +323,9 @@ test('Minus in der aktiven Sammlung blättert weiter und lässt die leere Sammlu
   await btn(p, 'Seite 1 zu „Sommer“ hinzufügen').click()
   await btn(p, 'Sommer · 1').click()
   await expect(btn(p, 'Sommer · Zum Original')).toBeVisible()
-  await p.locator('[data-page="1"] .noteBadge').click()
   await expect(field(p, 'Notizblatt-Text')).toHaveValue('Am Original')
+  await p.locator('[data-page="1"] .noteBadge').click()
+  await expect(p.locator('.sheetPane')).toHaveCount(0)
 })
 
 test('Beschreibungen bleiben beim Ergänzen erhalten und lassen sich suchen und leeren', async ({

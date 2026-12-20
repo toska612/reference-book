@@ -101,7 +101,13 @@ export type Preset = {
   order: number
   favorite: boolean
 }
-export type Collection = { kind: 'collection'; name: string; description?: string; pages: number[] }
+export type Collection = {
+  kind: 'collection'
+  name: string
+  description?: string
+  pages: number[]
+  excludedSheets?: string[]
+}
 export type Mapping = { page: number; first: number; format: string; prefix: string }
 export type IndexPage = Size & {
   id: string
@@ -152,6 +158,7 @@ export type View = {
   sheetWidth: number
   sheetHeightPercent: number
   sheet: string
+  followSheets?: boolean
   collection: string
   page: number
   y: number
