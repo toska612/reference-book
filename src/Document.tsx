@@ -6,13 +6,14 @@ import {
   clamp,
   geometry,
   rows,
+  sheetDefaults,
   type Box,
   type Size,
   type View,
 } from './model'
 import { optional, type Page, size, raster, findCrop } from './pdf'
 import { Surface, cropFor, Filter } from './Surface'
-import { useSize, Btn, Grip, Field, FontField, Slider, alertError } from './ui'
+import { useSize, Btn, Grip, Field, FontField, Slider, Reset, alertError } from './ui'
 import { db, pageKey } from './db'
 import { tablet } from './native'
 import { A4, papers } from './art'
@@ -385,6 +386,7 @@ export function SheetPane({ r }: { r: Workspace }) {
         <>
           <Field
             label="Papier"
+            original={sheetDefaults.paper}
             value={sheet.paper}
             options={papers}
             set={(paper) => {
@@ -393,6 +395,7 @@ export function SheetPane({ r }: { r: Workspace }) {
             }}
           />
           <FontField
+            original={sheetDefaults.font}
             value={sheet.font}
             set={(font) => {
               r.setNoteFont(font)
@@ -401,12 +404,22 @@ export function SheetPane({ r }: { r: Workspace }) {
           />
           <Slider
             label="Schriftgröße"
+            original={sheetDefaults.size}
             min={10}
             max={42}
             value={sheet.size}
             set={(size) => {
               r.setNoteSize(size)
               r.updateSheet(sheet.id, { size })
+            }}
+          />
+          <Reset
+            label="Papier und Schrift"
+            reset={() => {
+              r.setPaper(sheetDefaults.paper)
+              r.setNoteFont(sheetDefaults.font)
+              r.setNoteSize(sheetDefaults.size)
+              r.updateSheet(sheet.id, sheetDefaults)
             }}
           />
         </>

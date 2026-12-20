@@ -12,7 +12,7 @@ import {
   transaction,
 } from '../../src/db'
 import { archive, restore, revisions } from '../../src/archive'
-import { builtinStickers } from '../../src/stickers'
+import { builtinStickers, removeStickers, stickerLibrary } from '../../src/stickers'
 import { reconcile, Drive, type Remote } from '../../src/sync'
 import {
   styleFor,
@@ -82,6 +82,59 @@ test('sticker paths in backups and sync stay limited to the shipped catalog and 
   for (const src of ['/birds/unknown.webp', '/birds/../bow.png', 'https://example.org/image.webp']) {
     expect(() => revisions([{ ...saved, value: { ...first, src } }])).toThrow()
   }
+})
+test('sticker removals survive sync and ZIP, while placed images and relocated favorites stay intact', async () => {
+  const files = new Map<string, Blob>()
+  const remote: Remote = {
+    list: async () => Array.from(files.keys(), (name) => ({ name, id: name })),
+    get: async (f) => files.get(f.name)!,
+    put: async (name, blob) => {
+      files.set(name, blob)
+    },
+  }
+  const library = async () => stickerLibrary(await db.heads.where('book').equals('*').toArray())
+  const [bow, heart, ribbon] = builtinStickers
+  const custom = { ...bow, id: 'my-sticker', src: 'data:image/png;base64,QQ==' }
+  await save('*', custom.id, custom)
+  await save('*', heart.id, { ...heart, favorite: true })
+  const placed: Mark = {
+    kind: 'mark',
+    page: 1,
+    tool: 'sticker',
+    rotation: 0,
+    x: 50,
+    y: 120,
+    w: 70,
+    h: 80,
+    image: custom.src,
+    ...styleFor('sticker'),
+  }
+  await save(id, 'art', placed)
+  await reconcile(remote)
+  const before = await archive(id)
+  await removeStickers([heart], 'Eigene')
+  // An outdated set confirmation must roll back even the entries processed first.
+  await expect(removeStickers([bow, heart])).rejects.toThrow('inzwischen geändert')
+  expect(await db.heads.get(bow.id)).toBeUndefined()
+  await removeStickers([bow, custom])
+  const check = async () => {
+    const active = await library()
+    expect(active.some((s) => s.id === bow.id || s.id === custom.id)).toBe(false)
+    expect(active.find((s) => s.id === heart.id)).toMatchObject({ set: 'Eigene', favorite: true })
+    expect(active).toContainEqual(ribbon)
+    expect(current(await db.heads.get('art'))).toEqual(placed)
+  }
+  await check()
+  await reconcile(remote)
+  const after = await archive(id)
+  await reset()
+  device = 'tablet'
+  await restore(before)
+  await reconcile(remote)
+  await check()
+  await reset()
+  await restore(after)
+  await check()
 })
 test('keeps unsent changes and resumes after disconnection, transfers PDF once', async () => {
   const files = new Map<string, Blob>()

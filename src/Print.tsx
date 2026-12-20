@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Printer, Download, Share2, ChevronLeft, ChevronRight, FileText } from 'lucide-react'
-import { Btn, Check, Modal, Field, Slider, failure } from './ui'
+import { Btn, Check, Modal, Field, Slider, Reset, failure } from './ui'
 import { range, pagesOf } from './model'
 import { type Workspace } from './workspace'
 import { loadPDF, type PDF } from './pdf'
@@ -8,6 +8,7 @@ import { Thumbnail } from './Surface'
 import { chapterAt } from './text'
 import { output } from './native'
 import { noteKind, titleOf, plan, markdown, type PrintOptions } from './reportPlan'
+const printStyle = { ink: false, plain: false, paper: 'A4', scale: 100, crop: false, filter: false }
 export function PrintDialog({ r }: { r: Workspace }) {
   const [o, set] = useState<PrintOptions>({
     mode: 'book',
@@ -15,12 +16,7 @@ export function PrintDialog({ r }: { r: Workspace }) {
     pages: r.pages,
     skip: [],
     exclude: [],
-    ink: false,
-    plain: false,
-    paper: 'A4',
-    scale: 100,
-    crop: false,
-    filter: false,
+    ...printStyle,
     chapterSort: false,
   })
   const [scope, choose] = useState(r.collection ? 'Sammlung' : 'Buch'),
@@ -133,21 +129,33 @@ export function PrintDialog({ r }: { r: Workspace }) {
           )}
           <Field
             label="Papier"
+            original={printStyle.paper}
             value={o.paper}
             set={(paper) => update({ paper })}
             options={['A4', 'A5', 'Letter']}
           />
           <Slider
             label="Skalierung %"
+            original={printStyle.scale}
             min={40}
             max={100}
             value={o.scale}
             set={(scale) => update({ scale })}
           />
-          <Check label="Tintensparend" on={o.ink} set={(ink) => update({ ink })} />
+          <Check
+            label="Tintensparend"
+            original={printStyle.ink}
+            on={o.ink}
+            set={(ink) => update({ ink })}
+          />
           {o.mode === 'notes' && (
             <>
-              <Check label="Neutrales Papier" on={o.plain} set={(plain) => update({ plain })} />
+              <Check
+                label="Neutrales Papier"
+                original={printStyle.plain}
+                on={o.plain}
+                set={(plain) => update({ plain })}
+              />
               <Check
                 label="Nach Kapiteln sortieren"
                 on={o.chapterSort}
@@ -157,10 +165,21 @@ export function PrintDialog({ r }: { r: Workspace }) {
           )}
           {(o.mode === 'book' || o.withPages) && (
             <>
-              <Check label="Lesefilter übernehmen" on={o.filter} set={(filter) => update({ filter })} />
-              <Check label="Beschnitt übernehmen" on={o.crop} set={(crop) => update({ crop })} />
+              <Check
+                label="Lesefilter übernehmen"
+                original={printStyle.filter}
+                on={o.filter}
+                set={(filter) => update({ filter })}
+              />
+              <Check
+                label="Beschnitt übernehmen"
+                original={printStyle.crop}
+                on={o.crop}
+                set={(crop) => update({ crop })}
+              />
             </>
           )}
+          <Reset label="Druckgestaltung" reset={() => update(printStyle)} />
           <details>
             <summary>Anmerkungsarten</summary>
             {[...new Set(all.map(noteKind))].map((k) => (

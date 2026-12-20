@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Check as Done } from 'lucide-react'
 import { paths, rotated, wrap } from './art'
 import { family, loadFont } from './fonts'
-import { geometry, clamp } from './model'
+import { geometry, clamp, styleFor } from './model'
 import { inkPreview, readInk, recognitionModes, type InkMode } from './handwriting'
-import { Btn, Check, Field, FontField, Modal, Slider, alertError } from './ui'
+import { Btn, Check, Field, FontField, Modal, Slider, Reset, alertError } from './ui'
 import type { Workspace } from './workspace'
 
 export function InkDialog({
@@ -32,6 +32,7 @@ export function InkDialog({
   const [replace, toggle] = useState(true)
   const [style] = useState(() => r.blank('free', first.page, { x: 0, y: 0, w: 1, h: 1 }, first.sheet))
   const [font, change] = useState(family(style.font))
+  const original = styleFor('free')
   const [pt, resize] = useState(style.size)
   const close = () => {
     if (!save) r.setInkSelection(undefined)
@@ -121,8 +122,15 @@ export function InkDialog({
           value={text}
           onChange={(e) => setDrafts({ ...drafts, [mode]: e.target.value })}
         />
-        <FontField value={font} set={change} />
-        <Slider label="Schriftgröße" min={8} max={56} value={pt} set={resize} />
+        <FontField original={original.font} value={font} set={change} />
+        <Slider label="Schriftgröße" original={original.size} min={8} max={56} value={pt} set={resize} />
+        <Reset
+          label="Schrift und Größe"
+          reset={() => {
+            change(original.font)
+            resize(original.size)
+          }}
+        />
         <Check label="Ausgewählte Striche durch Text ersetzen" on={replace} set={toggle} />
         <div className="row wrap">
           <Btn disabled={save} onClick={close}>

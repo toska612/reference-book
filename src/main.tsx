@@ -33,11 +33,24 @@ import {
   type Bookmark as BookmarkData,
   type Sheet,
   fresh,
+  sheetDefaults,
 } from './model'
 import { importPDF, loadPDF, type PDF } from './pdf'
 import { Reader, KeySettings } from './Reader'
 import { SectionArt } from './SectionArt'
-import { Btn, Bow, Wordmark, Modal, usePref, Check, Slider, FontField, failure, alertError } from './ui'
+import {
+  Btn,
+  Bow,
+  Wordmark,
+  Modal,
+  usePref,
+  Check,
+  Slider,
+  FontField,
+  Reset,
+  failure,
+  alertError,
+} from './ui'
 import { tablet, APP, output } from './native'
 import { archive, restore } from './archive'
 import { DriveDialog, useSync } from './DriveDialog'
@@ -84,8 +97,8 @@ function App() {
     [closed, remember] = usePref<string[]>('closed', [])
   const [dark, theme] = usePref('dark', false),
     [reduced, motion] = usePref('motion', false)
-  const [noteSize, setSize] = usePref('noteSize', 16)
-  const [noteFont, setFont] = usePref('noteFont', 'Inter')
+  const [noteSize, setSize] = usePref('noteSize', sheetDefaults.size)
+  const [noteFont, setFont] = usePref('noteFont', sheetDefaults.font)
   const [active, session] = useState<Session>(),
     [nav, navigate] = useState<keyof typeof navigation>('Bibliothek')
   const [shelfBook, chooseBook] = useState('')
@@ -633,15 +646,30 @@ function App() {
       {modal === 'Einstellungen' && (
         <Modal title="Einstellungen" close={close}>
           <div className="form">
-            <Check label="Dunkle Oberfläche" on={dark} set={theme} />
-            <Check label="Bewegung reduzieren" on={reduced} set={motion} />
-            <FontField label="Neue Notizblätter · Schrift" value={noteFont} set={setFont} />
+            <Check label="Dunkle Oberfläche" original={false} on={dark} set={theme} />
+            <Check label="Bewegung reduzieren" original={false} on={reduced} set={motion} />
+            <FontField
+              label="Neue Notizblätter · Schrift"
+              original={sheetDefaults.font}
+              value={noteFont}
+              set={setFont}
+            />
             <Slider
               label="Neue Notizblätter · Schriftgröße"
+              original={sheetDefaults.size}
               value={noteSize}
               min={10}
               max={42}
               set={setSize}
+            />
+            <Reset
+              label="Oberfläche und Blattschrift"
+              reset={() => {
+                theme(false)
+                motion(false)
+                setFont(sheetDefaults.font)
+                setSize(sheetDefaults.size)
+              }}
             />
             <KeySettings />
             <details className="about">

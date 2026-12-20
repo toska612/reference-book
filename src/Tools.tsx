@@ -38,6 +38,7 @@ import {
   tools,
   colors,
   markerColors,
+  styleFor,
   uid,
   penKinds,
   type PenKind,
@@ -47,7 +48,19 @@ import {
   type Mark,
 } from './model'
 import { drawInk, smooth } from './ink'
-import { Btn, Bow, Modal, Rename, Check as Toggle, Field, FontField, Slider, alertError } from './ui'
+import {
+  Btn,
+  Modal,
+  Rename,
+  Reset,
+  ColorField,
+  Check as Toggle,
+  Field,
+  FontField,
+  Slider,
+  alertError,
+} from './ui'
+import { CardHandle } from './CardHandle'
 import { family } from './fonts'
 import { readAloud, output, png } from './native'
 import { db, pageKey, save } from './db'
@@ -141,6 +154,7 @@ function MarkerPalette({ r, mark }: { r: Workspace; mark?: Item<Mark> }) {
         />
         <output>{opacity} %</output>
       </label>
+      <Reset compact label="Textmarker" reset={() => change(styleFor('marker'))} />
     </div>
   )
 }
@@ -203,7 +217,7 @@ export function Toolbar({ r }: { r: Workspace }) {
             value={(m || r.style).penKind ?? penKinds[0]}
             onChange={(e) => {
               const penKind = e.target.value as PenKind
-              if (m) void r.commit([{ ...m, penKind }]).catch(alertError)
+              if (m) void r.styleMarks(m, { penKind }).catch(alertError)
               else r.changeStyle({ penKind })
             }}
           >
@@ -217,7 +231,7 @@ export function Toolbar({ r }: { r: Workspace }) {
         )}
         {configurable && (
           <>
-            {m?.tool === 'marker' || r.tool === 'marker' ? (
+            {tool === 'marker' ? (
               <MarkerPalette r={r} mark={m} />
             ) : (
               colors.map((c) => (
@@ -225,7 +239,11 @@ export function Toolbar({ r }: { r: Workspace }) {
                   key={c}
                   className={'swatch ' + ((m || r.style).color === c ? 'chosen' : '')}
                   aria-label={'Farbe ' + c}
-                  onClick={() => (m ? void r.commit([{ ...m, color: c }]) : r.changeStyle({ color: c }))}
+                  onClick={() =>
+                    m
+                      ? void r.styleMarks(m, { color: c }).catch(alertError)
+                      : r.changeStyle({ color: c })
+                  }
                 >
                   <span style={{ background: c }} />
                 </button>
@@ -235,6 +253,17 @@ export function Toolbar({ r }: { r: Workspace }) {
               {['free', 'comment', 'text'].includes(tool) ? (m || r.style).size : (m || r.style).width}{' '}
               pt
             </Btn>
+            {tool !== 'marker' && (
+              <Reset
+                compact
+                label={tools[tool] + ' · Gestaltung'}
+                reset={() => {
+                  const original = styleFor(tool)
+                  if (m) void r.styleMarks(m, original).catch(alertError)
+                  r.changeStyle(original, tool)
+                }}
+              />
+            )}
           </>
         )}
       </div>
@@ -350,6 +379,7 @@ export function Styles({ r }: { r: Workspace }) {
   const change = (v: Partial<Style>) => set({ ...s, ...v })
   const ends = { none: 'Ohne', dot: 'Punkt', arrow: 'Spitze' }
   const tool = m?.tool || r.tool
+  const original = styleFor(tool)
   const isText = ['text', 'free', 'comment'].includes(tool)
   function sort(i: number, j: number) {
     const a = [...r.presets]
@@ -364,12 +394,14 @@ export function Styles({ r }: { r: Workspace }) {
             <InkSample style={s} />
             <Field
               label="Stiftart"
+              original={original.penKind}
               options={[...penKinds]}
               value={s.penKind ?? penKinds[0]}
               set={(v) => change({ penKind: v as PenKind })}
             />
             <Slider
               label="Glättung"
+              original={original.smoothing}
               value={s.smoothing ?? 0}
               set={(smoothing) => change({ smoothing })}
             />
@@ -388,9 +420,10 @@ export function Styles({ r }: { r: Workspace }) {
             >
               Meine Notizen
             </div>
-            <FontField value={s.font} set={(font) => change({ font })} />
+            <FontField value={s.font} original={original.font} set={(font) => change({ font })} />
             <Slider
               label="Schriftgröße"
+              original={original.size}
               min={8}
               max={56}
               value={s.size}
@@ -398,27 +431,28 @@ export function Styles({ r }: { r: Workspace }) {
             />
             <Field
               label="Ausrichtung"
+              original={original.align}
               options={{ left: 'Links', center: 'Mittig', right: 'Rechts' }}
               value={s.align}
               set={(a) => change({ align: a as Style['align'] })}
             />
           </>
         )}
-        <div className="row wrap">
-          <label>
-            Farbe{' '}
-            <input type="color" value={s.color} onChange={(e) => change({ color: e.target.value })} />
-          </label>
+        <div className="colorFields">
+          <ColorField
+            label="Farbe"
+            original={original.color}
+            value={s.color}
+            set={(color) => change({ color })}
+          />
           {tool !== 'pen' && tool !== 'free' && (
             <>
-              <label>
-                Füllung{' '}
-                <input
-                  type="color"
-                  value={s.fill === 'transparent' ? '#ffffff' : s.fill}
-                  onChange={(e) => change({ fill: e.target.value })}
-                />
-              </label>
+              <ColorField
+                label="Füllung"
+                original={original.fill}
+                value={s.fill}
+                set={(fill) => change({ fill })}
+              />
               <Toggle
                 label="Transparent"
                 on={s.fill === 'transparent'}
@@ -430,6 +464,7 @@ export function Styles({ r }: { r: Workspace }) {
         {tool !== 'free' && (
           <Slider
             label="Strichstärke"
+            original={original.width}
             min={0.5}
             max={20}
             step={0.5}
@@ -439,6 +474,7 @@ export function Styles({ r }: { r: Workspace }) {
         )}
         <Slider
           label="Deckkraft"
+          original={original.alpha}
           min={0.05}
           max={tool === 'marker' ? Math.max(0.6, s.alpha) : 1}
           step={0.05}
@@ -447,13 +483,26 @@ export function Styles({ r }: { r: Workspace }) {
         />
         {['line', 'arrow'].includes(tool) && (
           <>
-            <Field label="Anfang" value={s.start} set={(start) => change({ start })} options={ends} />
-            <Field label="Ende" value={s.end} set={(end) => change({ end })} options={ends} />
+            <Field
+              label="Anfang"
+              original={original.start}
+              value={s.start}
+              set={(start) => change({ start })}
+              options={ends}
+            />
+            <Field
+              label="Ende"
+              original={original.end}
+              value={s.end}
+              set={(end) => change({ end })}
+              options={ends}
+            />
           </>
         )}
         {['line', 'arrow', 'ellipse', 'rect'].includes(tool) && (
           <Toggle
             label="Gleiche Seiten oder 45°-Schritte"
+            original={original.lock}
             on={s.lock}
             set={(lock) => change({ lock })}
           />
@@ -461,28 +510,37 @@ export function Styles({ r }: { r: Workspace }) {
         {tool === 'pen' && (
           <Toggle
             label="Stiftdruck verwenden (gerätabhängig)"
+            original={original.usePressure}
             on={s.usePressure}
             set={(usePressure) => change({ usePressure })}
           />
         )}
-        <Toggle label="Werkzeug aktiv lassen" on={r.repeat} set={r.setRepeat} />
+        <Toggle label="Werkzeug aktiv lassen" original={true} on={r.repeat} set={r.setRepeat} />
         {tool === 'sticker' && (
-          <Toggle label="Sticker verzerren erlauben" on={r.distort} set={r.setDistort} />
+          <Toggle
+            label="Sticker verzerren erlauben"
+            original={false}
+            on={r.distort}
+            set={r.setDistort}
+          />
         )}
-        <Btn
-          icon={Check}
-          className="primary"
-          onClick={() => {
-            if (tool === 'marker') r.changeMarker(s, m)?.catch(alertError)
-            else {
-              if (m) void r.commit([{ ...m, ...s }])
-              r.changeStyle(s, tool)
-            }
-            r.dialog('')
-          }}
-        >
-          Übernehmen
-        </Btn>
+        <div className="resetActions">
+          <Reset label="Gestaltung" reset={() => set(original)} />
+          <Btn
+            icon={Check}
+            className="primary"
+            onClick={() => {
+              if (tool === 'marker') r.changeMarker(s, m)?.catch(alertError)
+              else {
+                if (m) void r.styleMarks(m, s).catch(alertError)
+                r.changeStyle(s, tool)
+              }
+              r.dialog('')
+            }}
+          >
+            Übernehmen
+          </Btn>
+        </div>
         <h3>Werkzeugsets</h3>
         {editing && (
           <Rename
@@ -593,18 +651,21 @@ function Card({ r, m, margin }: { r: Workspace; m: Item<Mark>; margin?: boolean 
             }
           : {
               background: m.fill === 'transparent' ? 'var(--soft)' : m.fill,
-              borderColor: m.color,
-              color: m.color,
+              borderColor: m.color === colors[4] ? 'var(--line)' : m.color,
+              color: m.color === colors[4] && m.fill === 'transparent' ? 'var(--ink)' : m.color,
             }
       }
     >
       <div className="row">
-        <Bow />
-        <h3>
-          {tools[m.tool]} · {r.printed(m.page)}
-        </h3>
-        <i />
-        <Btn icon={SlidersHorizontal} label="Kartengestaltung" onClick={() => r.dialog('styles')} />
+        <CardHandle title={tools[m.tool]} page={r.printed(m.page)} margin={!!margin} />
+        <Btn
+          icon={SlidersHorizontal}
+          label="Kartengestaltung"
+          onClick={() => {
+            r.select(m.id)
+            r.dialog('styles')
+          }}
+        />
         <Btn
           icon={X}
           label="Kommentar schließen"
@@ -647,7 +708,8 @@ function Card({ r, m, margin }: { r: Workspace; m: Item<Mark>; margin?: boolean 
           fontSize: m.size,
           fontFamily: family(m.font),
           textAlign: m.align,
-          color: margin && m.color === colors[4] ? 'var(--ink)' : m.color,
+          color: (margin || m.fill === 'transparent') && m.color === colors[4] ? 'var(--ink)' : m.color,
+          backgroundColor: m.fill === 'transparent' ? 'var(--white)' : undefined,
         }}
       />
       <div className="row">
@@ -769,6 +831,13 @@ export function Context({ r }: { r: Workspace }) {
       >
         15°
       </Btn>
+      {m.rotation !== 0 && (
+        <Reset
+          compact
+          label="Drehung"
+          reset={() => void r.commit([{ ...m, rotation: 0 }]).catch(alertError)}
+        />
+      )}
       <Btn icon={SlidersHorizontal} label="Objekt einstellen" onClick={() => r.dialog('styles')} />
       <Btn icon={Copy} label="Kopieren" onClick={r.copyObject} />
       <Btn icon={Clipboard} label="Einfügen" onClick={r.pasteObject} />

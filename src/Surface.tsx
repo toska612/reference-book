@@ -419,7 +419,7 @@ export function Surface({
       d.initial = m
       d.corner = corner
     } else if (tool === 'sticker') {
-      putSticker(r.sticker, a)
+      if (r.sticker) putSticker(r.sticker, a)
       return
     } else if (['comment', 'text', 'free'].includes(tool)) {
       const w = tool === 'comment' ? 26 : Math.min(200, s.w),

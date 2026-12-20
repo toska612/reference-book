@@ -51,13 +51,25 @@ import {
   Trash2,
 } from 'lucide-react'
 import { type Workspace, type ReaderProps, useReader } from './workspace'
-import { Btn, Bow, Wordmark, Field, Slider, Check as Toggle, Modal, usePref, alertError } from './ui'
+import {
+  Btn,
+  Bow,
+  Wordmark,
+  Field,
+  Slider,
+  Check as Toggle,
+  Modal,
+  usePref,
+  alertError,
+  Reset,
+  ColorField,
+} from './ui'
 import { BookmarkRemoval } from './BookmarkRemoval'
 import { Document, SheetPane } from './Document'
 import { filters } from './Surface'
 import { Sidebar, TocDialog, CollectionPane, LabelDialog } from './Sidebar'
 import { Toolbar, Context, Styles, ToolsMenu, CommentPane } from './Tools'
-import { type View as ViewData, type Layout, clamp } from './model'
+import { type View as ViewData, type Layout, clamp, fresh, scanDefaults } from './model'
 import { tablet, readAloud, output, png, speech, android, call } from './native'
 import { save, valueOf } from './db'
 import { raster, optional } from './pdf'
@@ -330,6 +342,7 @@ export function Reader(props: ReaderProps) {
                 <>
                   <Slider
                     label="Spalten"
+                    original={fresh(innerWidth, tablet).cols}
                     min={1}
                     max={8}
                     value={v.cols}
@@ -671,12 +684,14 @@ function ScanHint() {
 }
 function ScanControls({ r }: { r: Workspace }) {
   const { v, update } = r
+  const original = scanDefaults()
   const fitted = r.sheet && !r.zoomPastFit && typeof v.zoom === 'number' && r.scale < v.zoom
   const turn = (d: number) => update({ rotate: (v.rotate + d + 360) % 360 })
   return (
     <>
       <Field
         label="Zoom"
+        original={original.zoom}
         options={{
           width: fitted ? 'Seitenbreite · ' + Math.round(r.scale * 100) + ' %' : 'Seitenbreite',
           page: 'Ganze Seite',
@@ -696,6 +711,7 @@ function ScanControls({ r }: { r: Workspace }) {
       </div>
       <Field
         label="Randbeschnitt"
+        original={original.crop}
         options={{ off: 'Aus', auto: 'Automatisch', manual: 'Manuell' }}
         value={v.crop}
         set={(crop) => update({ crop: crop as ViewData['crop'] })}
@@ -705,6 +721,7 @@ function ScanControls({ r }: { r: Workspace }) {
           <Slider
             key={i}
             label={['Links %', 'Oben %', 'Rechts %', 'Unten %'][i]}
+            original={original.edges[i]}
             value={a}
             max={45}
             set={(n) => update({ edges: v.edges.map((e, j) => (i === j ? n : e)) })}
@@ -720,6 +737,7 @@ function ScanControls({ r }: { r: Workspace }) {
       </div>
       <Slider
         label="Helligkeit %"
+        original={original.brightness}
         min={50}
         max={150}
         value={v.brightness}
@@ -727,6 +745,7 @@ function ScanControls({ r }: { r: Workspace }) {
       />
       <Slider
         label="Kontrast %"
+        original={original.contrast}
         min={50}
         max={200}
         value={v.contrast}
@@ -734,38 +753,29 @@ function ScanControls({ r }: { r: Workspace }) {
       />
       <Field
         label="Lesefilter"
+        original={original.filter}
         value={v.filter}
         options={Object.keys(filters)}
         set={(filter) => update({ filter })}
       />
       {v.filter === 'Eigene' && (
-        <div className="row">
-          Papier
-          <input type="color" value={v.light} onChange={(e) => update({ light: e.target.value })} />
-          Text
-          <input type="color" value={v.dark} onChange={(e) => update({ dark: e.target.value })} />
+        <div className="colorFields">
+          <ColorField
+            label="Papier"
+            original={original.light}
+            value={v.light}
+            set={(light) => update({ light })}
+          />
+          <ColorField
+            label="Text"
+            original={original.dark}
+            value={v.dark}
+            set={(dark) => update({ dark })}
+          />
         </div>
       )}
-      <label className="field">
-        Hintergrund
-        <input type="color" value={v.bg} onChange={(e) => update({ bg: e.target.value })} />
-      </label>
-      <Btn
-        onClick={() =>
-          update({
-            filter: 'Original',
-            bg: '#f3ebe9',
-            rotate: 0,
-            crop: 'off',
-            edges: [5, 5, 5, 5],
-            zoom: 'width',
-            brightness: 100,
-            contrast: 100,
-            light: '#fff9f6',
-            dark: '#49323d',
-          })
-        }
-      >
+      <ColorField label="Hintergrund" original={original.bg} value={v.bg} set={(bg) => update({ bg })} />
+      <Btn icon={RotateCcw} onClick={() => update(original)}>
         Originaldarstellung
       </Btn>
 
@@ -778,6 +788,7 @@ function ScanControls({ r }: { r: Workspace }) {
 }
 function ViewDialog({ r }: { r: Workspace }) {
   const { v, update } = r
+  const original = fresh(innerWidth - (v.side ? v.sideWidth : 0), tablet)
   const [groups, set] = useState<{ id: string; name: string; visible: boolean }[]>([])
   useEffect(() => {
     optional(r.pdf, v).then((config) =>
@@ -788,21 +799,61 @@ function ViewDialog({ r }: { r: Workspace }) {
   return (
     <Modal title="Ansicht" close={close}>
       <div className="form">
+        <Reset
+          label="Ansicht"
+          reset={() => {
+            const { layout, manual, gap, cols, rtl, continuous, links, bars, controls, layers } =
+              original
+            r.scrollSpeed(0)
+            r.timer(0)
+            update({
+              ...scanDefaults(),
+              layout,
+              manual,
+              gap,
+              cols,
+              rtl,
+              continuous,
+              links,
+              bars,
+              controls,
+              layers,
+            })
+          }}
+        />
         <Field
           label="Layout"
           value={v.layout}
+          original={original.layout}
           options={layouts}
           set={(layout) => update({ layout: layout as Layout, manual: true })}
         />
         <Toggle
           label="Durchgehend scrollen"
+          original={original.continuous}
           on={v.continuous}
           set={(continuous) => update({ continuous })}
         />
-        <Slider label="Seitenabstand" value={v.gap} max={60} set={(gap) => update({ gap })} />
-        <Toggle label="Rechts nach links" on={v.rtl} set={(rtl) => update({ rtl })} />
+        <Slider
+          label="Seitenabstand"
+          original={original.gap}
+          value={v.gap}
+          max={60}
+          set={(gap) => update({ gap })}
+        />
+        <Toggle
+          label="Rechts nach links"
+          original={original.rtl}
+          on={v.rtl}
+          set={(rtl) => update({ rtl })}
+        />
         <ScanControls r={r} />
-        <Toggle label="Links hervorheben" on={v.links} set={(links) => update({ links })} />
+        <Toggle
+          label="Links hervorheben"
+          original={original.links}
+          on={v.links}
+          set={(links) => update({ links })}
+        />
         {groups.map((g) => (
           <Toggle
             key={g.id}
@@ -817,10 +868,26 @@ function ViewDialog({ r }: { r: Workspace }) {
             }
           />
         ))}
-        <Toggle label="Scrollleisten" on={v.bars} set={(bars) => update({ bars })} />
-        <Toggle label="Seitensteuerung" on={v.controls} set={(controls) => update({ controls })} />
-        <Slider label="Automatisch scrollen · px/s" value={r.speed} set={r.scrollSpeed} />
-        <Slider label="Präsentation · Sekunden (0 manuell)" value={r.seconds} max={60} set={r.timer} />
+        <Toggle
+          label="Scrollleisten"
+          original={original.bars}
+          on={v.bars}
+          set={(bars) => update({ bars })}
+        />
+        <Toggle
+          label="Seitensteuerung"
+          original={original.controls}
+          on={v.controls}
+          set={(controls) => update({ controls })}
+        />
+        <Slider label="Automatisch scrollen · px/s" original={0} value={r.speed} set={r.scrollSpeed} />
+        <Slider
+          label="Präsentation · Sekunden (0 manuell)"
+          original={0}
+          value={r.seconds}
+          max={60}
+          set={r.timer}
+        />
         <div className="row wrap">
           <Btn
             icon={Expand}

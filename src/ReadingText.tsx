@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, ArrowRight, RotateCcw, ScanText } from 'lucide-react'
+import { BookOpen, ArrowRight, ScanText } from 'lucide-react'
 import { db, pageKey } from './db'
 import { indexOne } from './pdf'
 import { family } from './fonts'
 import { readingBlocks } from './reflow'
-import { Btn, FontField, Field, alertError } from './ui'
+import { Btn, FontField, Field, Reset, alertError } from './ui'
 import { readingDefaults, type Workspace } from './workspace'
 
 const papers = {
@@ -22,36 +22,47 @@ export function ReadingControls({ r }: { r: Workspace }) {
     <div className="readingControls" aria-label="Lesetext einstellen" role="group">
       <FontField
         label="Leseschrift"
+        original={readingDefaults.font}
         value={reading.font}
         set={(font) => setReading({ ...reading, font })}
       />
-      <label className="field">
-        Größe
-        <select
-          aria-label="Schriftgröße"
-          value={reading.size}
-          onChange={(e) => setReading({ ...reading, size: Number(e.target.value) })}
-        >
-          {Array.from({ length: 36 }, (_, i) => (
-            <option key={i} value={13 + i}>
-              {13 + i} px
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="setting">
+        <label className="field">
+          Größe
+          <select
+            aria-label="Schriftgröße"
+            value={reading.size}
+            onChange={(e) => setReading({ ...reading, size: Number(e.target.value) })}
+          >
+            {Array.from({ length: 36 }, (_, i) => (
+              <option key={i} value={13 + i}>
+                {13 + i} px
+              </option>
+            ))}
+          </select>
+        </label>
+        <Reset
+          compact
+          label="Schriftgröße"
+          disabled={reading.size === readingDefaults.size}
+          reset={() => setReading({ ...reading, size: readingDefaults.size })}
+        />
+      </div>
       <Field
         label="Zeilenabstand"
+        original={readingDefaults.spacing}
         value={reading.spacing}
         options={{ '1.3': '1,3', '1.5': '1,5', '1.7': '1,7', '2.0': '2,0', '2.3': '2,3' }}
         set={(spacing) => setReading({ ...reading, spacing })}
       />
       <Field
         label="Hintergrund"
+        original={readingDefaults.paper}
         value={reading.paper}
         options={Object.keys(papers)}
         set={(paper) => setReading({ ...reading, paper })}
       />
-      <Btn icon={RotateCcw} label="Lesetext zurücksetzen" onClick={() => setReading(readingDefaults)} />
+      <Reset compact label="Lesetext" reset={() => setReading(readingDefaults)} />
     </div>
   )
 }

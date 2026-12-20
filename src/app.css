@@ -283,7 +283,7 @@ i {
 .check {
   padding: 4px 0;
 }
-.form label > input:not([type='checkbox'], [type='range'], [type='color']) {
+.form label > input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']) {
   width: 100%;
 }
 .form label:not(.check, .field) {
@@ -292,6 +292,59 @@ i {
 }
 .form .field > input:not([type='checkbox']) {
   width: 50%;
+}
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.setting label {
+  min-width: 0;
+  flex: 1;
+}
+.setting .field > input[type='color'] {
+  width: 40px;
+}
+button.reset {
+  color: var(--rose);
+  flex: none;
+}
+.setting .reset:disabled {
+  opacity: 0.22;
+  background: none;
+}
+.reset svg {
+  width: 17px;
+}
+.colorFields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.colorFields .setting {
+  flex: 1 1 160px;
+}
+:is(.setting, .bookmarkEdit) input[type='color'] {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 3px;
+  background: var(--paper);
+}
+:is(.setting, .bookmarkEdit) input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+:is(.setting, .bookmarkEdit) input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: 8px;
+}
+.resetActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.resetActions > button {
+  flex: 1;
 }
 summary {
   padding: 10px;
@@ -698,6 +751,19 @@ footer.strip small {
 .entry small {
   color: var(--rose);
 }
+.bookmarkEdit {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 4px;
+}
+.bookmarkEdit input:not([type='color']) {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  width: 100%;
+}
+.bookmarkEdit > button:last-child {
+  justify-self: end;
+}
 .collectionHint {
   color: var(--muted);
   margin: 4px 8px 0;
@@ -1011,6 +1077,37 @@ footer.strip small {
 .stickers .row {
   justify-content: center;
   gap: 0;
+}
+.stickerFilter .field {
+  flex: 1;
+  min-width: 0;
+}
+.stickerFilter select {
+  flex: 1;
+  text-overflow: ellipsis;
+}
+.removeSticker {
+  color: var(--rose);
+  min-height: 44px;
+}
+.stickerSummary {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+.stickerSummary .row {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.stickerSummary img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
 }
 .stickerEditor {
   display: grid;
@@ -1446,6 +1543,40 @@ dialog,
   width: min(362px, 92vw);
   box-shadow: 0 12px 30px #4e253328;
 }
+.card.floating {
+  position: fixed;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+}
+.card h3 {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+}
+.card .cardGrip {
+  width: 100%;
+  min-height: 44px;
+  padding: 2px;
+  gap: 5px;
+  justify-content: flex-start;
+  font: inherit;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.cardGrip svg {
+  color: var(--rose);
+}
+.cardGrip span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.card .cardGrip:active {
+  cursor: grabbing;
+  background: var(--blush);
+  color: var(--rose);
+}
 .card textarea {
   width: 100%;
   min-height: 190px;
@@ -1456,6 +1587,10 @@ dialog,
 }
 .card small {
   color: inherit;
+}
+.card .row:last-child button {
+  flex: none;
+  white-space: nowrap;
 }
 dialog {
   padding: 22px 26px 26px;
@@ -1600,7 +1735,7 @@ pre {
 }
 .tablet button:not(.pdf-link),
 .tablet select,
-.tablet input:not([type='color'], [type='checkbox']),
+.tablet input:not([type='color'], [type='checkbox'], [type='radio']),
 .tablet .check {
   min-height: 44px;
   min-width: 44px;
@@ -2047,6 +2182,15 @@ pre {
   overflow-wrap: anywhere;
   cursor: pointer;
 }
+.bookmarkChoices input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  padding: 0;
+  margin: 0;
+  flex: none;
+  cursor: pointer;
+}
 .bookmarkChoices label:has(:checked) {
   background: var(--soft);
   border-radius: 10px;
@@ -2159,8 +2303,8 @@ pre {
 .sideCard .row {
   gap: 4px;
 }
-.sideCard .row:first-child > i {
-  display: none;
+.sideCard .cardGrip {
+  cursor: ns-resize;
 }
 .sideCard button {
   white-space: nowrap;
@@ -2290,7 +2434,7 @@ pre {
     border-left: 0;
     border-top: 1px solid var(--line);
     padding: 8px;
-    max-height: 49%;
+    max-height: 68%;
     box-shadow: 0 -4px 19px #4823350d;
     z-index: 5;
   }
@@ -2298,10 +2442,19 @@ pre {
     max-width: 640px;
     margin: auto;
     padding: 6px 12px;
+    display: flex;
+    flex-direction: column;
+    height: var(--drawer-height, auto);
+  }
+  .sideCard .cardGrip {
+    cursor: grab;
   }
   .sideCard textarea {
+    flex: 1 1 auto;
     min-height: 90px;
     height: 14dvh;
+    max-height: none;
+    resize: none;
     margin-top: 8px;
   }
 }

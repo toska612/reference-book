@@ -162,16 +162,10 @@ export type View = {
   autoOCR: boolean
   drawing: boolean
 }
-export const fresh = (width: number, tablet: boolean, outline = false): View => ({
-  layout: width >= 1050 ? 'cover' : 'single',
-  manual: false,
-  zoom: 'width',
-  gap: 12,
-  cols: tablet ? Math.min(5, Math.max(2, Math.floor(width / 240))) : 3,
-  rtl: false,
+export const scanDefaults = () => ({
+  zoom: 'width' as const,
   rotate: 0,
-  continuous: true,
-  crop: 'off',
+  crop: 'off' as const,
   edges: [5, 5, 5, 5],
   brightness: 100,
   contrast: 100,
@@ -179,6 +173,15 @@ export const fresh = (width: number, tablet: boolean, outline = false): View => 
   light: '#fff9f6',
   dark: '#49323d',
   bg: '#f3ebe9',
+})
+export const fresh = (width: number, tablet: boolean, outline = false): View => ({
+  ...scanDefaults(),
+  layout: width >= 1050 ? 'cover' : 'single',
+  manual: false,
+  gap: 12,
+  cols: tablet ? Math.min(5, Math.max(2, Math.floor(width / 240))) : 3,
+  rtl: false,
+  continuous: true,
   links: false,
   bars: true,
   controls: true,
@@ -199,6 +202,8 @@ export const fresh = (width: number, tablet: boolean, outline = false): View => 
   drawing: false,
 })
 export const colors = ['#fa87ae', '#b199e9', '#79c8a9', '#ffab79', '#49323d', '#9e4768']
+export const bookmarkColor = colors[5]
+export const sheetDefaults = { paper: 'Punktiert', size: 16, font: 'Inter' }
 export const markerColors = [
   ['Rosa', colors[0]],
   ['Lavendel', colors[1]],

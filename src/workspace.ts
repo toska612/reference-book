@@ -7,7 +7,6 @@ import {
   type IndexPage,
   type Mark,
   type Sheet,
-  type Sticker,
   type Bookmark,
   type Collection,
   type Value,
@@ -23,6 +22,8 @@ import {
   pagesOf,
   collectionPages,
   styleFor,
+  sheetDefaults,
+  bookmarkColor,
   uid,
   clamp,
 } from './model'
@@ -39,11 +40,14 @@ import {
   byLine,
 } from './text'
 import { type PDF, indexOne, stopOCR } from './pdf'
-import { builtinStickers } from './stickers'
+import { stickerLibrary } from './stickers'
 import { alertError, pause, usePref, type Notice } from './ui'
 import { tablet, speech } from './native'
 
-type Change = { id: string; old: Value | null; next: Value | null }
+type Change = { id: string } & (
+  | { style?: false; old: Value | null; next: Value | null }
+  | { style: true; old: Partial<Style>; next: Partial<Style> }
+)
 type Location = { page: number; y: number; collection: string }
 export type ModalName =
   | 'view'
@@ -109,6 +113,7 @@ export function useReader(props: ReaderProps) {
           .anyOf([
             ...['mark', 'sheet', 'labels', 'toc', 'collection', 'bookmark'].map((k) => [id, k]),
             ['*', 'sticker'],
+            ['*', 'deleted'],
             ['*', 'preset'],
           ])
           .toArray(),
@@ -126,10 +131,7 @@ export function useReader(props: ReaderProps) {
   const bookmarks = items<Bookmark>(live, 'bookmark').sort((a, b) => a.page - b.page || a.y - b.y)
   const pageBookmarks = bookmarks.filter((b) => b.page === v.page)
   const [bookmarkIds, setBookmarkIds] = useState<string[]>([])
-  const stickers = [
-    ...builtinStickers.filter((s) => !live.some((x) => x.key === s.id)),
-    ...items<Sticker>(live, 'sticker'),
-  ]
+  const stickers = useMemo(() => stickerLibrary(live), [live])
   const presets = items<Preset>(live, 'preset').sort((a, b) => a.order - b.order)
   const own = items<Extract<Value, { kind: 'toc' }>>(live, 'toc')[0]?.items || []
   const maps = items<Extract<Value, { kind: 'labels' }>>(live, 'labels')[0]?.items || []
@@ -156,11 +158,12 @@ export function useReader(props: ReaderProps) {
       ...(innerWidth <= 920 || (tablet && innerWidth <= 1100) ? { side: false } : {}),
     })
   }
-  const [sticker, pick] = useState(stickers[0])
+  const [stickerId, pick] = useState('')
+  const sticker = stickers.find((s) => s.id === stickerId)
   const [styles, storeStyles] = usePref<Partial<Record<Tool, Style>>>('styles', {})
   const [repeat, setRepeat] = usePref('repeat', true),
     [distort, setDistort] = usePref('distort', false),
-    [paper, setPaper] = usePref('paper', 'Punktiert')
+    [paper, setPaper] = usePref('paper', sheetDefaults.paper)
   const [focus, setFocus] = useState(false),
     [presentation, present] = useState(false),
     [speed, scrollSpeed] = useState(0),
@@ -218,6 +221,9 @@ export function useReader(props: ReaderProps) {
     setClip(null)
     if (!['read', 'hand'].includes(t)) update({ drawing: true })
   }
+  useEffect(() => {
+    if (tool === 'sticker' && !sticker) choose('select')
+  }, [sticker, tool])
   // Each badge click starts a fresh sheet selection, even if Notes is already open.
   const [sheetListKey, setSheetListKey] = useState(0)
   const panel = (name: Panel | 'pageSheets') => {
@@ -326,8 +332,20 @@ export function useReader(props: ReaderProps) {
         if (latest.some((h, i) => !h || h.versions[0].rev !== replaced.revisions[i]))
           throw Error('Die Handschrift wurde inzwischen geändert. Bitte wähle sie erneut aus.')
       }
-      for (const c of changes) await save(id, c.id, back ? c.old : c.next)
+      for (const c of changes) {
+        if (c.style) {
+          // A blur may just have saved the last keystrokes. Style undo must also keep later edits.
+          const latest = current(await db.heads.get(c.id))
+          if (latest?.kind === 'mark') await save(id, c.id, { ...latest, ...(back ? c.old : c.next) })
+        } else await save(id, c.id, back ? c.old : c.next)
+      }
     })
+  }
+  async function record(changes: Change[], replaced?: typeof inkSelection) {
+    await apply(changes, false, replaced)
+    undo.current.push(changes)
+    if (undo.current.length > 100) undo.current.shift()
+    redo.current = []
   }
   async function commit(list: Item[], remove = false, replaced?: typeof inkSelection) {
     const changes = list.map((obj) => ({
@@ -337,10 +355,7 @@ export function useReader(props: ReaderProps) {
     }))
     for (const stroke of replaced?.strokes ?? [])
       changes.push({ id: stroke.id, old: valueOf(stroke), next: null })
-    await apply(changes, false, replaced)
-    undo.current.push(changes)
-    if (undo.current.length > 100) undo.current.shift()
-    redo.current = []
+    await record(changes, replaced)
   }
   async function revert(back = true) {
     const a = back ? undo : redo,
@@ -373,9 +388,21 @@ export function useReader(props: ReaderProps) {
         )
       : [m]
   }
+  function styleMarks(selected: Item<Mark>, delta: Partial<Style>) {
+    window.dispatchEvent(new Event('flush'))
+    const keys = Object.keys(delta) as (keyof Style)[]
+    return record(
+      members(selected).map((m) => ({
+        id: m.id,
+        style: true,
+        old: Object.fromEntries(keys.map((key) => [key, m[key]])),
+        next: delta,
+      })),
+    )
+  }
   function changeMarker(delta: Partial<Style>, selected?: Item<Mark>) {
     changeStyle(delta, 'marker')
-    if (selected?.tool === 'marker') return commit(members(selected).map((m) => ({ ...m, ...delta })))
+    if (selected?.tool === 'marker') return styleMarks(selected, delta)
   }
   function erase(targets: Item<Mark>[]) {
     // Surface has already resolved grouped lines against this page's paint stack.
@@ -476,7 +503,7 @@ export function useReader(props: ReaderProps) {
       name:
         selection?.text.slice(0, 60) ||
         [chapter?.name, 'S. ' + printed(v.page)].filter(Boolean).join(' · '),
-      color: '#9e4768',
+      color: bookmarkColor,
     })
   }
   function newCollection(c?: Item<Collection>) {
@@ -699,6 +726,7 @@ export function useReader(props: ReaderProps) {
     pick,
     style,
     changeStyle,
+    styleMarks,
     markerStyle,
     changeMarker,
     erase,

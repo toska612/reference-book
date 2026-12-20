@@ -1,32 +1,113 @@
 import { type ButtonHTMLAttributes, type ReactNode, useEffect, useRef, useState } from 'react'
-import { X, type LucideIcon, GripVertical, ChevronDown, FolderOpen } from 'lucide-react'
+import {
+  X,
+  type LucideIcon,
+  GripVertical,
+  ChevronDown,
+  FolderOpen,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react'
 import { APP } from './native'
 import { family, fonts } from './fonts'
+export function Reset({
+  label,
+  reset,
+  disabled,
+  compact,
+}: {
+  label: string
+  reset: () => void
+  disabled?: boolean
+  compact?: boolean
+}) {
+  return (
+    <Btn
+      className="reset"
+      label={label + ' zurücksetzen'}
+      icon={RotateCcw}
+      onClick={reset}
+      disabled={disabled}
+    >
+      {compact ? null : 'Zurücksetzen'}
+    </Btn>
+  )
+}
+function Setting<T>({
+  label,
+  original,
+  value,
+  set,
+  children,
+}: {
+  label: string
+  original?: T
+  value: T
+  set: (v: T) => void
+  children: ReactNode
+}) {
+  if (original === undefined) return children
+  return (
+    <div className="setting">
+      {children}
+      <Reset compact label={label} disabled={original === value} reset={() => set(original)} />
+    </div>
+  )
+}
+export function ColorField({
+  label,
+  value,
+  original,
+  set,
+}: {
+  label: string
+  value: string
+  original: string
+  set: (v: string) => void
+}) {
+  return (
+    <Setting label={label} original={original} value={value} set={set}>
+      <label className="field">
+        {label}
+        <input
+          type="color"
+          aria-label={label}
+          value={value === 'transparent' ? '#ffffff' : value}
+          onChange={(e) => set(e.target.value)}
+        />
+      </label>
+    </Setting>
+  )
+}
 export function FontField({
   label = 'Schrift',
   value,
   set,
+  original,
 }: {
   label?: string
   value?: string
   set: (font: string) => void
+  original?: string
 }) {
   return (
-    <label className="field fontField">
-      {label}
-      <select
-        aria-label={label}
-        value={family(value)}
-        onChange={(e) => set(e.target.value)}
-        style={{ fontFamily: family(value) }}
-      >
-        {fonts.map((f) => (
-          <option key={f} value={f} style={{ fontFamily: f }}>
-            {f === 'serif' ? 'Serifen' : f === 'monospace' ? 'Schreibmaschine' : f}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Setting label={label} original={original} value={family(value)} set={set}>
+      <label className="field fontField">
+        {label}
+        <select
+          aria-label={label}
+          value={family(value)}
+          onChange={(e) => set(e.target.value)}
+          style={{ fontFamily: family(value) }}
+        >
+          {fonts.map((f) => (
+            <option key={f} value={f} style={{ fontFamily: f }}>
+              {f === 'serif' ? 'Serifen' : f === 'monospace' ? 'Schreibmaschine' : f}
+            </option>
+          ))}
+        </select>
+      </label>
+    </Setting>
   )
 }
 export function Wordmark() {
@@ -126,12 +207,14 @@ export function Rename({
   title,
   item,
   stickerSets,
+  remove,
   save,
   close,
 }: {
   title: string
   item: { name: string; set: string; src?: string }
   stickerSets?: string[]
+  remove?: () => void
   save: (fields: { name: string; set: string }) => Promise<unknown>
   close: () => void
 }) {
@@ -196,19 +279,38 @@ export function Rename({
             <input required value={group} onChange={(e) => move(e.target.value)} />
           </label>
         )}
-        <Btn type="submit" className="primary" disabled={!valid}>
-          Speichern
-        </Btn>
+        <div className="resetActions">
+          {remove && (
+            <Btn icon={Trash2} className="removeSticker" onClick={remove}>
+              Sticker löschen
+            </Btn>
+          )}
+          <Btn type="submit" className="primary" disabled={!valid}>
+            Speichern
+          </Btn>
+        </div>
       </form>
     </Modal>
   )
 }
-export function Check({ label, on, set }: { label: string; on: boolean; set: (b: boolean) => void }) {
+export function Check({
+  label,
+  on,
+  set,
+  original,
+}: {
+  label: string
+  on: boolean
+  set: (b: boolean) => void
+  original?: boolean
+}) {
   return (
-    <label className="check">
-      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
-      {label}
-    </label>
+    <Setting label={label} original={original} value={on} set={set}>
+      <label className="check">
+        <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
+        {label}
+      </label>
+    </Setting>
   )
 }
 export function Field({
@@ -216,25 +318,29 @@ export function Field({
   value,
   set,
   options,
+  original,
 }: {
   label: string
   value: string
   set: (s: string) => void
   options: Record<string, string> | string[]
+  original?: string
 }) {
   return (
-    <label className="field">
-      {label}
-      <select aria-label={label} value={value} onChange={(e) => set(e.target.value)}>
-        {(Array.isArray(options) ? options.map((s) => [s, s]) : Object.entries(options)).map(
-          ([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ),
-        )}
-      </select>
-    </label>
+    <Setting label={label} original={original} value={value} set={set}>
+      <label className="field">
+        {label}
+        <select aria-label={label} value={value} onChange={(e) => set(e.target.value)}>
+          {(Array.isArray(options) ? options.map((s) => [s, s]) : Object.entries(options)).map(
+            ([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ),
+          )}
+        </select>
+      </label>
+    </Setting>
   )
 }
 export function Slider({
@@ -244,6 +350,7 @@ export function Slider({
   min = 0,
   max = 100,
   step = 1,
+  original,
 }: {
   label: string
   value: number
@@ -251,20 +358,23 @@ export function Slider({
   min?: number
   max?: number
   step?: number
+  original?: number
 }) {
   return (
-    <label className="field">
-      {label} · {value}
-      <input
-        aria-label={label}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => set(+e.target.value)}
-      />
-    </label>
+    <Setting label={label} original={original} value={value} set={set}>
+      <label className="field">
+        {label} · {value}
+        <input
+          aria-label={label}
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(e) => set(+e.target.value)}
+        />
+      </label>
+    </Setting>
   )
 }
 export function Grip({

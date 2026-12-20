@@ -25,12 +25,13 @@ import {
   Check,
 } from 'lucide-react'
 import type { Workspace } from './workspace'
-import { Bow, Btn, Check as Toggle, Field, Grip, Modal, Rename, alertError, useSize } from './ui'
+import { Bow, Btn, Check as Toggle, Field, Grip, Modal, Rename, Reset, alertError, useSize } from './ui'
 import { Thumbnail } from './Surface'
 import { save } from './db'
 import { chapterAt, readPages, suggestions } from './text'
 import {
   clamp,
+  bookmarkColor,
   uid,
   tools,
   range,
@@ -43,6 +44,7 @@ import {
   type Sticker,
 } from './model'
 import { picture, tablet } from './native'
+import { StickerRemoval, type StickerSelection } from './StickerRemoval'
 
 const panels = {
   toc: ['Inhalt', List],
@@ -362,12 +364,18 @@ function Bookmarks({ r, filter }: Props) {
             <i />
             {r.printed(b.page)}
           </Btn>
-          <div className="row">
+          <div className="row bookmarkEdit">
             <input
               type="color"
               aria-label="Lesezeichenfarbe"
               value={b.color}
-              onChange={(e) => void r.write({ ...b, color: e.target.value })}
+              onChange={(e) => void r.write({ ...b, color: e.target.value }).catch(alertError)}
+            />
+            <Reset
+              compact
+              label="Lesezeichenfarbe"
+              disabled={b.color === bookmarkColor}
+              reset={() => void r.write({ ...b, color: bookmarkColor }).catch(alertError)}
             />
             <input
               aria-label="Umbenennen"
@@ -577,11 +585,15 @@ function Notes({ r, filter }: Props) {
   )
 }
 function Stickers({ r, filter }: Props) {
-  const [set, group] = useState('Alle')
+  const [selected, group] = useState('Alle')
   const [editing, edit] = useState<Item<Sticker>>()
+  const [removal, confirm] = useState<StickerSelection>()
   const sets = [...new Set(r.stickers.map((s) => s.set))].sort((a, b) =>
     a.localeCompare(b, 'de', { numeric: true }),
   )
+  const set = selected === 'Favoriten' || sets.includes(selected) ? selected : 'Alle'
+  const members = r.stickers.filter((s) => s.set === set)
+  const realSet = set !== 'Alle' && set !== 'Favoriten'
   const ref = useRef<HTMLInputElement>(null)
   async function add(file: File) {
     const image = await picture(file)
@@ -603,10 +615,29 @@ function Stickers({ r, filter }: Props) {
           title="Sticker bearbeiten"
           item={editing}
           stickerSets={sets}
+          remove={() => confirm({ list: [editing] })}
           close={() => edit(undefined)}
           save={async (fields) => {
             await r.write({ ...editing, ...fields })
             if (set === editing.set) group(fields.set)
+          }}
+        />
+      )}
+      {removal && (
+        <StickerRemoval
+          selection={removal}
+          cancel={() => confirm(undefined)}
+          done={(target) => {
+            confirm(undefined)
+            edit(undefined)
+            if (removal.setName || (realSet && members.length === 1)) group(target ?? 'Alle')
+            r.notice(
+              target
+                ? 'Sticker nach „' + target + '“ verschoben.'
+                : removal.setName
+                  ? 'Set und Sticker gelöscht.'
+                  : 'Sticker gelöscht.',
+            )
           }}
         />
       )}
@@ -624,7 +655,18 @@ function Stickers({ r, filter }: Props) {
           e.target.value = ''
         }}
       />
-      <Field label="Set" value={set} set={group} options={['Alle', 'Favoriten', ...sets]} />
+      <div className="stickerFilter row">
+        <Field label="Set" value={set} set={group} options={['Alle', 'Favoriten', ...sets]} />
+        {realSet && (
+          <Btn
+            label="Sticker-Set löschen"
+            icon={Trash2}
+            className="removeSticker"
+            onClick={() => confirm({ list: members, setName: set })}
+          />
+        )}
+      </div>
+      {!r.stickers.length && <p>Importiere ein Bild, um es als Sticker zu verwenden.</p>}
       <div className="stickers">
         {r.stickers
           .filter(
@@ -640,7 +682,7 @@ function Stickers({ r, filter }: Props) {
                 draggable
                 onDragStart={(e) => e.dataTransfer.setData('text/buch-sticker', s.id)}
                 onClick={() => {
-                  r.pick(s)
+                  r.pick(s.id)
                   r.choose('sticker')
                   if (tablet || innerWidth <= 920) r.update({ side: false })
                 }}
