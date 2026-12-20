@@ -1671,6 +1671,13 @@ button.pageBadge {
 .sheetBody {
   min-height: 160px;
   padding: 10px 6px;
+  /* The paper scales with clientWidth. Keep it independent of vertical overflow. */
+  scrollbar-gutter: stable;
+}
+@supports not (scrollbar-gutter: stable) {
+  .sheetBody {
+    overflow-y: scroll;
+  }
 }
 .sheetPane.big .sheetBody {
   scrollbar-gutter: stable both-edges;

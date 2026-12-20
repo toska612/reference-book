@@ -3,6 +3,13 @@ import { btn, field, load, report, stored, drag, download } from './reader'
 import { readFile } from 'node:fs/promises'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
+// Headless Chromium normally hides the scrollbars, masking changes to the available paper width.
+test.use({
+  launchOptions: async ({ launchOptions }, use) => {
+    await use({ ...launchOptions, ignoreDefaultArgs: ['--hide-scrollbars'] })
+  },
+})
+
 const paper = (p: Page) => p.locator('.sheetBody')
 const sheet = (p: Page) => p.locator('.sheetPane .surface')
 const editor = (p: Page) => field(p, 'Notizblatt-Text')
@@ -25,6 +32,45 @@ async function dimensions(p: Page) {
     }
   })
 }
+
+test('Seitliches Notizblatt bleibt an der Scrollgrenze ruhig, auch nach dem Verkleinern', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 1463, height: 898 })
+  await load(p)
+  await btn(p, 'Notizblatt').click()
+  await editor(p).fill('Meine Notiz')
+  await drag(p, p.locator('.sheetPane .grip'), 8, 80, -20, 0)
+  await btn(p, 'Blatt schließen').click()
+  await btn(p, 'Notizblatt').click()
+
+  async function stableWidth() {
+    const frames = await paper(p).evaluate(async (body) => {
+      const sheet = body.querySelector('.surface')!
+      const frames = []
+      for (let i = 0; i < 20; i++) {
+        await new Promise(requestAnimationFrame)
+        if (i < 4) continue // Allow the initial resize and render to settle.
+        const { x, y, width, height } = sheet.getBoundingClientRect()
+        frames.push({ x, y, width, height, overflow: body.scrollWidth - body.clientWidth })
+      }
+      return frames
+    })
+    expect(frames[0].overflow).toBe(0)
+    for (const frame of frames) expect(frame).toEqual(frames[0])
+    return frames[0].width
+  }
+
+  const width = await stableWidth()
+  await btn(p, 'Notizblatt vergrößern').click()
+  await expect(sheet(p)).toBeVisible()
+  await btn(p, 'Notizblatt verkleinern').click()
+  expect(await stableWidth()).toBe(width)
+  await btn(p, 'Blatt verlängern').click()
+  await expect.poll(() => paper(p).evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  expect(await stableWidth()).toBe(width)
+  await expect(editor(p)).toHaveValue('Meine Notiz')
+})
 
 test('Großes Blatt zentriert Titel und Werkzeuge. Text, Papier und Sticker scrollen zusammen', async ({
   page: p,
