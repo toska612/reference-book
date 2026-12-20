@@ -2,6 +2,7 @@ import {
   memo,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointer,
@@ -25,7 +26,7 @@ import {
   type Size,
   type View,
 } from './model'
-import { A4, hitTarget, markPath, paint, paper, prepare, rotated, sheetText, images, paths } from './art'
+import { hitTarget, markPath, paint, paper, prepare, rotated, images, paths } from './art'
 import {
   indexOne,
   render,
@@ -42,7 +43,7 @@ import {
 import { inside, extract } from './text'
 import { external, tablet } from './native'
 import { alertError, Btn } from './ui'
-import { family } from './fonts'
+import { A4, markBounds, writingStyle, lineHeight, sheetInset } from './sheetLayout'
 import type { Workspace } from './workspace'
 export function cropFor(v: View, s: Size, crop?: Box) {
   return v.crop === 'auto' ? crop : v.crop === 'manual' ? manualCrop(s, v.edges) : undefined
@@ -228,6 +229,79 @@ type Drag = {
   pointer: number
   erased?: Set<string>
 }
+type OverlayProps = {
+  s: Size
+  z: number
+  marks: Mark[]
+  sheet?: Sheet
+  top?: number
+}
+
+function Overlay({ s, z, marks, sheet, top = 0 }: OverlayProps) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useLayoutEffect(() => {
+    const c = canvas.current!
+    const k = Math.min(z * devicePixelRatio, 3, Math.sqrt(6000000 / (s.w * s.h)))
+    const visible = sheet
+      ? marks.filter((m) => {
+          const bounds = markBounds(m)
+          return bounds.bottom + m.width >= top && bounds.top - m.width <= top + s.h
+        })
+      : marks
+    let on = true
+    function draw() {
+      if (!on) return
+      c.width = Math.ceil(s.w * k)
+      c.height = Math.ceil(s.h * k)
+      const ctx = c.getContext('2d')!
+      ctx.scale(c.width / s.w, c.height / s.h)
+      if (sheet) paper(ctx, sheet, true)
+      ctx.translate(0, -top)
+      for (const mark of visible) paint(ctx, mark)
+    }
+    if (visible.some((m) => m.text || (m.image && !images.has(m.image))))
+      prepare(visible).then(draw).catch(alertError)
+    else draw()
+    return () => {
+      on = false
+    }
+  }, [z, s.w, s.h, marks, sheet?.paper, top])
+  return <canvas className="overlay" style={sheet ? { top, height: s.h } : undefined} ref={canvas} />
+}
+
+// Each part of the sheet has the same document coordinates. Keep only the visible
+// parts and their neighbors in memory, even for notes longer than a canvas can be.
+function SheetPaper(props: OverlayProps) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState({ first: 0, last: 1 })
+  const count = props.s.h / A4.h
+  useLayoutEffect(() => {
+    const scroller = ref.current!.closest('.sheetBody')!
+    const height = A4.h * props.z
+    function refresh() {
+      const first = Math.max(0, Math.floor(scroller.scrollTop / height) - 1)
+      const last = Math.ceil((scroller.scrollTop + scroller.clientHeight) / height)
+      setVisible((old) => (old.first === first && old.last === last ? old : { first, last }))
+    }
+    refresh()
+    const observer = new ResizeObserver(refresh)
+    observer.observe(scroller)
+    scroller.addEventListener('scroll', refresh)
+    return () => {
+      scroller.removeEventListener('scroll', refresh)
+      observer.disconnect()
+    }
+  }, [props.z, count])
+  const tiles = []
+  for (let n = visible.first; n <= visible.last && n < count; n++)
+    tiles.push(<Overlay {...props} key={n} top={n * A4.h} s={A4} />)
+  return (
+    <div ref={ref} aria-hidden="true">
+      {tiles}
+    </div>
+  )
+}
+
 export function Surface({
   r,
   page,
@@ -236,6 +310,7 @@ export function Surface({
   p,
   crop,
   sheet,
+  onTextHeight,
   config,
 }: {
   r: Workspace
@@ -245,11 +320,11 @@ export function Surface({
   p?: Page
   crop?: Box
   sheet?: Item<Sheet>
+  onTextHeight?: (height: number) => void
   config?: ReturnType<PDF['getOptionalContentConfig']>
 }) {
   const { v, tool } = r
   const ref = useRef<HTMLDivElement>(null),
-    canvas = useRef<HTMLCanvasElement>(null),
     drag = useRef<Drag | null>(null)
   const [tmp, draft] = useState<Item<Mark>>(),
     [area, setArea] = useState<Box>(),
@@ -262,9 +337,18 @@ export function Surface({
   const words = idx?.words
   const g = geometry(s, crop, sheet ? 0 : v.rotate)
   const [erased, previewErase] = useState<Set<string>>()
-  const marks = r.marks.filter(
-    (m) => m.page === page && (m.sheet || '') === (sheet?.id || '') && (sheet || m.tool !== 'comment'),
+  const marks = useMemo(
+    () =>
+      r.marks.filter(
+        (m) =>
+          m.page === page && (m.sheet || '') === (sheet?.id || '') && (sheet || m.tool !== 'comment'),
+      ),
+    [r.marks, page, sheet?.id],
   )
+  const visible = useMemo(() => {
+    const current = tmp ? [...marks.filter((m) => m.id !== tmp.id), tmp] : marks
+    return erased ? current.filter((m) => !erased.has(m.id)) : current
+  }, [marks, tmp, erased])
   const chosen = marks.find((m) => m.id === r.selected)
   const active = tmp && tmp.id === chosen?.id ? tmp : chosen
   const read = tool === 'read' && !r.space
@@ -296,30 +380,6 @@ export function Surface({
     document.addEventListener('touchstart', cancelPinch, { passive: true })
     return () => document.removeEventListener('touchstart', cancelPinch)
   }, [tool])
-  useLayoutEffect(() => {
-    const c = canvas.current!,
-      k = Math.min(z * devicePixelRatio, 3, Math.sqrt(6000000 / (s.w * s.h)))
-    const visible = tmp ? [...marks.filter((m) => m.id !== tmp.id), tmp] : marks
-    let on = true
-    function draw() {
-      if (!on) return
-      c.width = s.w * k
-      c.height = s.h * k
-      const ctx = c.getContext('2d')!
-      ctx.scale(k, k)
-      if (sheet) {
-        paper(ctx, sheet, true)
-        if (!textEdit) sheetText(ctx, sheet)
-      }
-      for (const m of visible) if (!erased?.has(m.id)) paint(ctx, m)
-    }
-    if (sheet?.text || visible.some((m) => m.text || (m.image && !images.has(m.image))))
-      prepare(visible, sheet).then(draw).catch(alertError)
-    else draw()
-    return () => {
-      on = false
-    }
-  }, [z, s.w, s.h, r.marks, tmp, erased, textEdit, sheet?.paper, sheet?.text, sheet?.size, sheet?.font])
   function point(e: { clientX: number; clientY: number; pressure?: number }): Point {
     const b = ref.current!.getBoundingClientRect(),
       a = g.toDoc((e.clientX - b.left) / z, (e.clientY - b.top) / z)
@@ -701,7 +761,11 @@ export function Surface({
             filter={scanFilter(v)}
           />
         )}
-        <canvas className="overlay" ref={canvas} />
+        {sheet ? (
+          <SheetPaper s={s} z={z} sheet={sheet} marks={visible} />
+        ) : (
+          <Overlay s={s} z={z} marks={visible} />
+        )}
         {!grid &&
           !sheet &&
           hitsHere.flatMap((h, i) =>
@@ -715,7 +779,7 @@ export function Surface({
           )}
         {read && words && !grid && <TextLayer words={words} />}
         {read && p && !grid && <Links p={p} r={r} />}
-        {textEdit && <SheetInput r={r} sheet={sheet} />}
+        {sheet && <SheetInput r={r} sheet={sheet} editing={!!textEdit} measure={onTextHeight!} />}
         {area && <div className="crop" style={boxStyle(area)} />}
         {active && (
           <div
@@ -830,11 +894,86 @@ export function Surface({
     </div>
   )
 }
-export function SheetInput({ r, sheet }: { r: Workspace; sheet: Item<Sheet> }) {
-  const [text, set] = useState(sheet.text),
+function SheetInput({
+  r,
+  sheet,
+  editing,
+  measure,
+}: {
+  r: Workspace
+  sheet: Item<Sheet>
+  editing: boolean
+  measure: (height: number) => void
+}) {
+  const mirror = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const reveal = useRef(false)
+  // Tapping below the last line on an extension moves the caret there. Only
+  // commit the intervening line breaks when the user actually starts typing.
+  const [spacer, space] = useState('')
+  function placeCaret(field: HTMLTextAreaElement, clientY: number) {
+    // On touch, the browser can focus offset zero even when tapping far below the text.
+    if (field.selectionStart !== field.selectionEnd) return
+    const box = field.getBoundingClientRect()
+    const y = ((clientY - box.top) * A4.w) / box.width
+    if (y < A4.h && !spacer) return
+    const pitch = lineHeight(sheet)
+    const currentRows = Math.round((mirror.current!.offsetHeight - 2 * sheetInset.y) / pitch)
+    const maxRows = Math.floor((field.clientHeight - 2 * sheetInset.y) / pitch)
+    const row = Math.min(maxRows, 1 + Math.floor((y - sheetInset.y) / pitch))
+    const gap = y < A4.h ? 0 : Math.max(0, row - currentRows)
+    if (gap === spacer.length) return
+    const pos = gap ? text.length + gap : Math.min(field.selectionStart, text.length)
+    space('\n'.repeat(gap))
+    caret.current = pos
+  }
+  const caret = useRef<number | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (caret.current === undefined) return
+    input.current!.setSelectionRange(caret.current, caret.current)
+    caret.current = undefined
+  }, [spacer])
+  const [draft, set] = useState<string>(),
+    text = draft ?? sheet.text,
     latest = useRef(sheet.text),
-    base = useRef(r.live.find((h) => h.key === sheet.id)?.versions[0].clock),
+    revision = r.live.find((h) => h.key === sheet.id)?.versions[0],
+    base = useRef(revision?.clock),
     dirty = useRef(false)
+  // Follow synchronized revisions while idle, including when the tool is read-only.
+  // Keep the local edit until it is visible in the live query.
+  useLayoutEffect(() => {
+    if (dirty.current || (draft !== undefined && draft !== sheet.text)) return
+    base.current = revision?.clock
+    if (draft !== undefined) set(undefined)
+  }, [revision, draft, sheet.text])
+  // Measure the text separately. Temporarily shrinking the textarea to measure
+  // its scrollHeight would scroll the caret independently of the paper.
+  useLayoutEffect(() => {
+    const copy = mirror.current!
+    const observer = new ResizeObserver(() => measure(copy.offsetHeight))
+    observer.observe(copy)
+    return () => observer.disconnect()
+  }, [measure])
+  useLayoutEffect(() => {
+    const copy = mirror.current!
+    const field = input.current!
+    measure(copy.offsetHeight)
+    field.scrollTop = 0
+    if (!reveal.current) return
+    reveal.current = false
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement !== field) return
+      const scroller = field.closest('.sheetBody')!
+      const bounds = scroller.getBoundingClientRect()
+      const range = document.createRange()
+      range.setStart(copy.firstChild!, Math.min(field.selectionEnd, text.length))
+      range.collapse(true)
+      const caret = range.getBoundingClientRect()
+      if (caret.bottom > bounds.bottom - 12) scroller.scrollTop += caret.bottom - bounds.bottom + 12
+      else if (caret.top < bounds.top + 12) scroller.scrollTop += caret.top - bounds.top - 12
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [text, sheet.size, sheet.font, measure])
   function flush() {
     if (dirty.current) {
       dirty.current = false
@@ -862,18 +1001,36 @@ export function SheetInput({ r, sheet }: { r: Workspace; sheet: Item<Sheet> }) {
       document.removeEventListener('visibilitychange', cb)
     }
   }, [])
+  const style = writingStyle(sheet)
   return (
-    <textarea
-      className="sheetInput"
-      aria-label="Notizblatt-Text"
-      value={text}
-      style={{ fontSize: sheet.size, fontFamily: family(sheet.font) }}
-      onChange={(e) => {
-        dirty.current = true
-        latest.current = e.target.value
-        set(e.target.value)
-      }}
-      onBlur={flush}
-    />
+    <>
+      <div className="sheetMeasure" ref={mirror} aria-hidden="true" style={style}>
+        {text + '\u200b'}
+      </div>
+      <textarea
+        ref={input}
+        className="sheetInput"
+        aria-label="Notizblatt-Text"
+        readOnly={!editing}
+        tabIndex={editing ? 0 : -1}
+        value={text + spacer}
+        style={style}
+        onClick={(e) => placeCaret(e.currentTarget, e.clientY)}
+        onScroll={(e) => {
+          if (e.currentTarget.scrollTop) e.currentTarget.scrollTop = 0
+        }}
+        onChange={(e) => {
+          dirty.current = true
+          reveal.current = true
+          space('')
+          latest.current = e.target.value
+          set(e.target.value)
+        }}
+        onBlur={() => {
+          space('')
+          flush()
+        }}
+      />
+    </>
   )
 }

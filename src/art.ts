@@ -2,7 +2,6 @@ import type { Mark, Point, Box, Sheet } from './model'
 import { bitmap } from './native'
 import { family, loadFont } from './fonts'
 import { smooth, drawInk, inkWidth } from './ink'
-export const A4 = { w: 595, h: 842 }
 export const papers = ['Punktiert', 'Liniert', 'Kariert', 'Blanko']
 export function paper(g: CanvasRenderingContext2D, s: Sheet, screen: boolean, neutral = false) {
   g.fillStyle = screen ? '#fffaf1' : '#fff'
@@ -48,14 +47,6 @@ export function wrap(text: string, width: number, measure: (t: string) => number
     lines.push(line)
   }
   return lines
-}
-export function sheetText(g: CanvasRenderingContext2D, s: Sheet) {
-  g.fillStyle = '#49323d'
-  g.font = s.size + 'px ' + family(s.font)
-  g.textBaseline = 'top'
-  wrap(s.text, 539, (t) => g.measureText(t).width).forEach((l, i) =>
-    g.fillText(l, 28, 30 + i * s.size * 1.5),
-  )
 }
 export function paths(m: Mark) {
   const pts =

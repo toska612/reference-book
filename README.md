@@ -16,6 +16,8 @@ Mit **Bearbeiten** blendest du die Zeichenleiste ein oder aus. Das Notizblocksym
 
 Unter **Bearbeiten → Sticker → Set → Vögel** findest du [sechs Vogelsticker für Buchseiten und Notizblätter](docs/Vogelsticker.png). Wähle ein Motiv und tippe auf die gewünschte Stelle. [Auf dem Tablet](docs/Vogelsticker-Tablet.png) klappt die Auswahl nach dem Antippen des Motivs wieder zu. Ziehe an einer Ecke, um die Größe zu ändern. Mit dem Stern speicherst du einen Favoriten.
 
+Mit [**Sortierung** unter der Set-Auswahl](docs/Sticker-Reihenfolge.png) wechselst du zwischen **Standard**, **Neueste zuerst**, **Älteste zuerst** und **Name (A–Z)**. Die Auswahl gilt auch für Favoriten und Suchtreffer und bleibt auf diesem Gerät gespeichert. Mitgelieferte Sticker zählen als älteste Motive. Neue Importe behalten ihr Datum beim Umbenennen und beim Setwechsel. Fehlt bei früheren Importen das Datum, verwendet die App näherungsweise den letzten gespeicherten Änderungszeitpunkt.
+
 Mit dem **Stift unter einem Sticker** öffnest du die Bearbeitung. Wähle im [Dropdown **Set**](docs/Sticker-Sets.png) ein vorhandenes Set oder gib über **＋ Neues Set …** einen Namen ein. Ein Häkchen zeigt die aktuelle Auswahl auch [im Dunkelmodus](docs/Sticker-Sets-Tablet.png). Mit **Speichern** verschiebst du den Sticker. Sein Favoritenstatus und bereits platzierte Exemplare bleiben erhalten.
 
 Für ein einzelnes Motiv wählst du im selben Fenster [**Sticker löschen**](docs/Sticker-entfernen.png) und bestätigst mit **Ja, löschen**. Für ein ganzes Set wählst du links das Set und dann den [Papierkorb neben der Set-Auswahl](docs/Sticker-Set-entfernen.png). **Nur Set löschen** behält die Motive in „Eigene“. Beim Löschen von „Eigene“ kommen sie in „Einzelsticker“. **Set und Sticker löschen** entfernt alle Motive des Sets aus der Stickerleiste, auch die von der Suche ausgeblendeten. Bereits platzierte Bilder bleiben in deinen Büchern und Notizblättern.
@@ -116,6 +118,12 @@ Die Blätter folgen der Reihenfolge im Buch. Blätter derselben Seite sind nach 
 Die Leseansicht beginnt auf geeigneten breiten Flächen mit einer zentrierten Titelseite. **Ansicht** enthält Layout, Zoom, Drehung, Beschnitt, Leserichtung, Lesefarben, Fokus und Präsentation. Ein manuell gewähltes Layout bleibt beim Ändern der Fenstergröße erhalten. **Einstellungen** enthält dunkle Oberfläche, reduzierte Bewegung, Schriftgröße und Tastaturbelegung.
 
 Ziehe die Trennlinie zum Notizblatt, um die Breite zu ändern. In [schmalen Fenstern](docs/Notizblatt-hoch.png) lässt sich die Höhe am Griff über dem Blatt einstellen. Die App merkt sich beide Größen pro Buch auf diesem Gerät und passt Einzel- und Doppelseiten, Doppelseiten mit einzelner Titelseite und das Raster an den freien Platz an. Der gespeicherte Lesezoom bleibt beim Einpassen erhalten. Du kannst weiterhin gezielt hineinzoomen.
+
+Über dem [vergrößerten Notizblatt](docs/Notizblatt-gross.png) stehen der Titel und die Werkzeuge **Text** und **Stift** mittig. Beim Scrollen bewegen sich Papier, Text, Sticker und Zeichnungen gemeinsam. Das gilt auch beim Wechsel zwischen **Lesen** und **Auswahl**.
+
+Beim Schreiben wächst das Blatt automatisch nach unten. Für mehr Platz zum Zeichnen oder für Sticker wähle am unteren Rand **Blatt verlängern**. Tippe auf die gewünschte Zeile der Verlängerung, um dort zu schreiben. Über **−** kannst du einen noch leeren letzten Abschnitt wieder entfernen. Das **+** oben legt ein separates Notizblatt an.
+
+Die [PDF-Ausgabe](docs/Notizblatt-Export.png) lässt leere Abschnitte und Leerzeilen am Ende aus. Text, Zeichnungen und Sticker auf der Verlängerung erscheinen mit dem Buchseitenbezug auf den genutzten Druckseiten. Ein ganz leeres Notizblatt behält eine Seite mit Titel und Buchseitenbezug.
 
 ![Doppelseite mit Lesezeichen oben links, Notizsymbol oben rechts und geöffnetem Notizblatt](docs/Notizblatt.png)
 

@@ -4,7 +4,8 @@ import { type Mark, type Sheet, type Item, type View, type Chapter, tools, manua
 import { type PDF, raster, size, findCrop, slice, optional } from './pdf'
 import { db, items, pageKey } from './db'
 import { chapterAt, extract, inside } from './text'
-import { A4, wrap, prepare, paint, paper } from './art'
+import { wrap, prepare, paint, paper } from './art'
+import { A4, sheetLines, sheetSlices, sheetInset, type SheetSlice } from './sheetLayout'
 import { png } from './native'
 import { family } from './fonts'
 
@@ -124,18 +125,18 @@ export async function makeReport(
     draw(out, String(doc.getPageCount()), w - 52, 23, 9)
     return out
   }
-  function paragraph(page: number, name: string, text: string, existing?: PDFPage, face = font) {
-    let out = existing || header(page, name),
+  function paragraph(page: number, name: string, text: string) {
+    let out = header(page, name),
       y = h - 117
     const size = 12 * factor
     for (const line of wrap(text.replace(/\r\n?/g, '\n').replace(/\t/g, '    '), w - 80, (s) =>
-      face.widthOfTextAtSize(s, size),
+      font.widthOfTextAtSize(s, size),
     )) {
       if (y < 46) {
         out = header(page, name + ' · Fortsetzung')
         y = h - 117
       }
-      out.drawText(line, { x: 40, y, size, font: face, color: ink })
+      out.drawText(line, { x: 40, y, size, font, color: ink })
       y -= size * 1.52
     }
   }
@@ -204,7 +205,7 @@ export async function makeReport(
     }
     return drawings
   }
-  async function artwork(page: number, list: Mark[], sheet?: Sheet) {
+  async function artwork(page: number, list: Mark[], sheet?: Sheet, slice?: SheetSlice) {
     const dims = sheet ? A4 : size(await sourcePage(page))
     const c = document.createElement('canvas'),
       z = Math.min(2, Math.sqrt(6000000 / (dims.w * dims.h)))
@@ -213,6 +214,12 @@ export async function makeReport(
     const g = c.getContext('2d')!
     g.scale(z, z)
     if (sheet) paper(g, sheet, false, o.plain || o.ink)
+    if (slice) {
+      g.beginPath()
+      g.rect(0, 0, A4.w, slice.height)
+      g.clip()
+      g.translate(0, -slice.top)
+    }
     await prepare(list)
     for (const m of list) paint(g, m)
     if (o.ink) tint(c, v, o)
@@ -236,31 +243,31 @@ export async function makeReport(
         if (s.kind !== 'sheet' || s.page !== page) continue
         signal.throwIfAborted()
         const attached = relevant.filter((m): m is Item<Mark> => m.kind === 'mark' && m.sheet === s.id)
-        const out = header(page, s.name)
-        sheetStart?.(s.id, doc.getPageCount())
-        const canvas = await artwork(page, attached, s)
-        const k = Math.min((w - 72) / 595, (h - 152) / 842) * factor
-        await place(out, canvas, [36, 46, w - 72, h - 152])
         const face = await reportFont(s.font)
-        const lines = wrap(s.text.replace(/\t/g, '    '), 539, (t) => face.widthOfTextAtSize(t, s.size)),
-          rows = Math.floor(780 / (s.size * 1.5))
-        lines.slice(0, rows).forEach((l, i) =>
-          out.drawText(l, {
-            x: (w - 595 * k) / 2 + 28 * k,
-            y: (h - 60 + 842 * k) / 2 - (32 + s.size + i * s.size * 1.5) * k,
-            size: s.size * k,
-            font: face,
-            color: ink,
-          }),
-        )
-        if (lines.length > rows)
-          paragraph(page, s.name + ' · Fortsetzung', lines.slice(rows).join('\n'), undefined, face)
-        const text = attached.filter((m) => m.text)
+        const slices = sheetSlices(s, await sheetLines(s), attached)
+        const k = Math.min((w - 72) / A4.w, (h - 152) / A4.h) * factor
+        for (const [part, section] of slices.entries()) {
+          signal.throwIfAborted()
+          const out = header(page, part ? s.name + ' · Fortsetzung' : s.name)
+          if (!part) sheetStart?.(s.id, doc.getPageCount())
+          const canvas = await artwork(page, section.marks, s, section)
+          await place(out, canvas, [36, 46, w - 72, h - 152])
+          for (const line of section.lines) {
+            out.drawText(line.text, {
+              x: (w - A4.w * k) / 2 + sheetInset.x * k,
+              y: (h - 60 + A4.h * k) / 2 - (line.y - section.top + 2 + s.size) * k,
+              size: s.size * k,
+              font: face,
+              color: ink,
+            })
+          }
+        }
+        const text = attached.filter((m) => m.text?.trim())
         if (text.length)
           paragraph(
             page,
             s.name + ' · Anmerkungen',
-            text.map((m) => tools[m.tool] + ' · ' + m.text).join('\n\n'),
+            text.map((m) => tools[m.tool] + ' · ' + m.text!.trimEnd()).join('\n\n'),
           )
       }
     }

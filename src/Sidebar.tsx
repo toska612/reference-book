@@ -25,7 +25,20 @@ import {
   Check,
 } from 'lucide-react'
 import type { Workspace } from './workspace'
-import { Bow, Btn, Check as Toggle, Field, Grip, Modal, Rename, Reset, alertError, useSize } from './ui'
+import {
+  Bow,
+  Btn,
+  Check as Toggle,
+  Field,
+  Grip,
+  Modal,
+  Rename,
+  Reset,
+  alertError,
+  useSize,
+  usePref,
+} from './ui'
+import { sortStickers, stickerOrders } from './stickers'
 import { Thumbnail } from './Surface'
 import { save } from './db'
 import { chapterAt, pageSummary, readPages, suggestions } from './text'
@@ -684,6 +697,7 @@ function Notes({ r, filter }: Props) {
 }
 function Stickers({ r, filter }: Props) {
   const [selected, group] = useState('Alle')
+  const [order, sort] = usePref('stickerOrder', 'default')
   const [editing, edit] = useState<Item<Sticker>>()
   const [removal, confirm] = useState<StickerSelection>()
   const sets = [...new Set(r.stickers.map((s) => s.set))].sort((a, b) =>
@@ -694,9 +708,11 @@ function Stickers({ r, filter }: Props) {
   const realSet = set !== 'Alle' && set !== 'Favoriten'
   const ref = useRef<HTMLInputElement>(null)
   async function add(file: File) {
+    const addedAt = Date.now()
     const image = await picture(file)
     const item: Item<Sticker> = {
       kind: 'sticker',
+      addedAt,
       id: uid(),
       name: file.name.replace(/\.[^.]+$/, ''),
       ...image,
@@ -764,9 +780,12 @@ function Stickers({ r, filter }: Props) {
           />
         )}
       </div>
+      <div className="stickerSort row">
+        <Field label="Sortierung" value={order} options={stickerOrders} set={sort} />
+      </div>
       {!r.stickers.length && <p>Importiere ein Bild, um es als Sticker zu verwenden.</p>}
       <div className="stickers">
-        {r.stickers
+        {sortStickers(r.stickers, order)
           .filter(
             (s) =>
               contains(s.name + ' ' + s.set, filter) &&

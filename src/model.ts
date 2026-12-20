@@ -75,6 +75,7 @@ export type Mark = Box &
   }
 export type Sheet = {
   kind: 'sheet'
+  sections?: number
   name: string
   page: number
   paper: string
@@ -86,6 +87,7 @@ export type Sheet = {
 export type Bookmark = { kind: 'bookmark'; name: string; page: number; y: number; color: string }
 export type Sticker = {
   kind: 'sticker'
+  addedAt?: number
   name: string
   src: string
   ratio: number

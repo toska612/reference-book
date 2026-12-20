@@ -72,6 +72,7 @@ const value = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('sheet'),
+    sections: page.optional(),
     page,
     font: str.optional(),
     text: str,
@@ -90,6 +91,7 @@ const value = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('sticker'),
+    addedAt: number.nonnegative().optional(),
     name: str,
     src: image,
     ratio: number.positive(),

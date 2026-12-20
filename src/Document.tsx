@@ -16,8 +16,11 @@ import { Surface, cropFor, Filter } from './Surface'
 import { useSize, Btn, Bow, Grip, Field, FontField, Slider, Reset, alertError } from './ui'
 import { db, pageKey } from './db'
 import { tablet } from './native'
-import { A4, papers } from './art'
+import { papers } from './art'
+import { A4, usedSections } from './sheetLayout'
 import {
+  ArrowDownToLine,
+  Minus,
   Layers,
   MessageSquareText,
   X,
@@ -334,6 +337,30 @@ export function SheetPane({ r }: { r: Workspace }) {
     [big, enlarge] = useState(false),
     [ref, screen] = useSize<HTMLDivElement>()
   const [settings, show] = useState(false)
+  const [textHeight, measure] = useState(0)
+  const used = useMemo(
+    () =>
+      usedSections(
+        textHeight,
+        r.marks.filter((m) => m.sheet === sheet?.id),
+      ),
+    [textHeight, r.marks, sheet?.id],
+  )
+  const sections = Math.max(used, sheet?.sections ?? 1)
+  const zoom = Math.max(0.4, Math.min((screen.w - 24) / A4.w, 1.55))
+  const previousZoom = useRef(zoom)
+  const reveal = useRef(0)
+  useLayoutEffect(() => {
+    const body = ref.current
+    if (!body) return
+    if (reveal.current && sections > reveal.current) {
+      body.scrollTop = reveal.current * A4.h * zoom - Math.min(90, body.clientHeight * 0.18)
+      reveal.current = 0
+    } else if (previousZoom.current !== zoom) {
+      body.scrollTop *= zoom / previousZoom.current
+    }
+    previousZoom.current = zoom
+  }, [sections, zoom])
   // A scroll can replace this pane before the title input receives a blur event.
   const pendingTitle = useRef('')
   function flushTitle() {
@@ -349,11 +376,16 @@ export function SheetPane({ r }: { r: Workspace }) {
     }
   }, [sheet?.id, sheet?.name])
   const stacked = innerWidth <= 920
+  const barWidth = big ? { width: A4.w * zoom, maxWidth: '100%' } : undefined
   return (
     <aside
       ref={pane}
       className={'sheetPane ' + (big ? 'big' : '')}
-      style={{ width: r.v.sheetWidth, height: stacked ? r.v.sheetHeightPercent + '%' : undefined }}
+      style={{
+        width: big ? 'auto' : r.v.sheetWidth,
+        height: stacked && !big ? r.v.sheetHeightPercent + '%' : undefined,
+        left: big && !stacked && r.v.side && r.v.panel === 'stickers' ? r.v.sideWidth : undefined,
+      }}
     >
       {!big && (
         <Grip
@@ -370,7 +402,7 @@ export function SheetPane({ r }: { r: Workspace }) {
       )}
       {!sheet ? (
         <>
-          <div className="row">
+          <div className="row sheetBar" style={barWidth}>
             <h3>Notizblatt</h3>
             <i />
             <Btn label="Blatt schließen" icon={X} onClick={() => r.openSheet()} />
@@ -386,7 +418,7 @@ export function SheetPane({ r }: { r: Workspace }) {
         </>
       ) : (
         <>
-          <div className="row">
+          <div className="row sheetBar sheetHeading" style={barWidth}>
             <Btn
               label="Papier und Schrift"
               icon={Type}
@@ -404,15 +436,21 @@ export function SheetPane({ r }: { r: Workspace }) {
                 flushTitle()
               }}
             />
-            <Btn label="Notizblatt löschen" icon={Trash2} onClick={() => r.confirmSheetRemoval(sheet)} />
-            <Btn
-              label={big ? 'Notizblatt verkleinern' : 'Notizblatt vergrößern'}
-              icon={big ? Minimize2 : Maximize2}
-              onClick={() => enlarge(!big)}
-            />
-            <Btn label="Blatt schließen" icon={X} onClick={() => r.openSheet()} />
+            <div className="sheetActions">
+              <Btn
+                label="Notizblatt löschen"
+                icon={Trash2}
+                onClick={() => r.confirmSheetRemoval(sheet)}
+              />
+              <Btn
+                label={big ? 'Notizblatt verkleinern' : 'Notizblatt vergrößern'}
+                icon={big ? Minimize2 : Maximize2}
+                onClick={() => enlarge(!big)}
+              />
+              <Btn label="Blatt schließen" icon={X} onClick={() => r.openSheet()} />
+            </div>
           </div>
-          <div className="row">
+          <div className="row sheetBar sheetTools" style={barWidth}>
             <Btn
               active={r.tool === 'read' && r.editingSheet}
               onClick={() => {
@@ -426,14 +464,15 @@ export function SheetPane({ r }: { r: Workspace }) {
             <Btn active={r.tool === 'pen'} onClick={() => r.choose('pen')} icon={PenLine}>
               Stift
             </Btn>
-            <i />
-            <Btn
-              label="Notizblatt zu Sammlungen hinzufügen oder entfernen"
-              icon={Layers}
-              disabled={!!r.draft}
-              onClick={() => r.manageSheet(sheet)}
-            />
-            <Btn icon={Plus} label="Weiteres Blatt" onClick={() => r.note()} />
+            <div className="sheetActions">
+              <Btn
+                label="Notizblatt zu Sammlungen hinzufügen oder entfernen"
+                icon={Layers}
+                disabled={!!r.draft}
+                onClick={() => r.manageSheet(sheet)}
+              />
+              <Btn icon={Plus} label="Weiteres Blatt" onClick={() => r.note()} />
+            </div>
           </div>
           {r.collection && r.pageSheets.length > 1 && (
             <label className="field pageSheetPicker">
@@ -498,10 +537,29 @@ export function SheetPane({ r }: { r: Workspace }) {
               key={sheet.id}
               r={r}
               page={sheet.page}
-              s={A4}
+              s={{ w: A4.w, h: sections * A4.h }}
               sheet={sheet}
-              z={Math.max(0.4, Math.min((screen.w - 24) / 595, 1.55))}
+              onTextHeight={measure}
+              z={zoom}
             />
+            <div className="row extendSheet">
+              <Btn
+                icon={ArrowDownToLine}
+                onClick={() => {
+                  reveal.current = sections
+                  r.updateSheet(sheet.id, { sections: sections + 1 })
+                }}
+              >
+                Blatt verlängern
+              </Btn>
+              {sections > used && (
+                <Btn
+                  icon={Minus}
+                  label="Leeren Abschnitt entfernen"
+                  onClick={() => r.updateSheet(sheet.id, { sections: sections - 1 })}
+                />
+              )}
+            </div>
           </div>
           <Btn onClick={() => r.go(sheet.page)}>
             S. {r.printed(sheet.page)} · {sheet.paper} · Zur Buchstelle

@@ -407,7 +407,7 @@ export function useReader(props: ReaderProps) {
   // Apply only the edited fields, keeping the editor's clock for concurrent text edits.
   function patchSheet(
     key: string,
-    patch: Partial<Pick<Sheet, 'name' | 'size' | 'font' | 'paper' | 'text'>>,
+    patch: Partial<Pick<Sheet, 'name' | 'size' | 'font' | 'paper' | 'text' | 'sections'>>,
     base?: Clock,
   ) {
     return transaction(async () => {
@@ -415,7 +415,10 @@ export function useReader(props: ReaderProps) {
       if (last?.kind === 'sheet') return save(id, key, { ...last, ...patch }, false, base)
     })
   }
-  function updateSheet(key: string, patch: Partial<Pick<Sheet, 'name' | 'size' | 'font' | 'paper'>>) {
+  function updateSheet(
+    key: string,
+    patch: Partial<Pick<Sheet, 'name' | 'size' | 'font' | 'paper' | 'sections'>>,
+  ) {
     void patchSheet(key, patch).catch(alertError)
   }
   function members(m: Item<Mark>) {

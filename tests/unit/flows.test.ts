@@ -12,7 +12,8 @@ import {
   transaction,
 } from '../../src/db'
 import { archive, restore, revisions } from '../../src/archive'
-import { builtinStickers, removeStickers, stickerLibrary } from '../../src/stickers'
+import { builtinStickers, removeStickers, sortStickers, stickerLibrary } from '../../src/stickers'
+import { A4, sheetSlices, usedSections } from '../../src/sheetLayout'
 import { reconcile, Drive, type Remote } from '../../src/sync'
 import {
   styleFor,
@@ -83,6 +84,54 @@ test('sticker paths in backups and sync stay limited to the shipped catalog and 
   for (const src of ['/birds/unknown.webp', '/birds/../bow.png', 'https://example.org/image.webp']) {
     expect(() => revisions([{ ...saved, value: { ...first, src } }])).toThrow()
   }
+})
+test('extended sheets and sticker dates survive editing, revision validation and backup', async () => {
+  const [bow] = builtinStickers
+  const legacy = await save('*', 'old', { ...bow, name: 'Altes Bild' })
+  const fresh = await save('*', 'new', { ...bow, name: 'Neues Bild', addedAt: legacy.time + 10 })
+  const library = async () => stickerLibrary(await db.heads.where('book').equals('*').toArray())
+  const old = (await library()).find((s) => s.id === 'old')!
+  expect(old.addedAt).toBe(legacy.time)
+  await removeStickers([old], 'Anderes Set')
+  const value = { ...sheet, sections: 3 }
+  const changed = await save(id, 'long-sheet', value)
+  expect(revisions([changed, fresh]).map((r) => r.value)).toEqual([
+    value,
+    expect.objectContaining({ addedAt: legacy.time + 10 }),
+  ])
+  expect(() => revisions([{ ...changed, value: { ...value, sections: 1.5 } }])).toThrow()
+  const zip = await archive(id)
+  await reset()
+  await restore(zip)
+  expect(current(await db.heads.get('long-sheet'))).toEqual(value)
+  const stickers = await library()
+  const latest = sortStickers(stickers, 'newest')
+  expect(latest.slice(0, 2).map((s) => s.id)).toEqual(['new', 'old'])
+  expect(latest[1]).toMatchObject({ set: 'Anderes Set', addedAt: legacy.time })
+  expect(sortStickers(stickers, 'oldest')[0].id).toBe(bow.id)
+  expect(sortStickers(stickers, 'default')).toBe(stickers)
+})
+test('only occupied sheet sections print and a rotated sticker spanning a cut keeps both halves', () => {
+  const sticker: Mark = {
+    kind: 'mark',
+    page: sheet.page,
+    tool: 'sticker',
+    x: 10,
+    y: 802,
+    w: 150,
+    h: 20,
+    rotation: 90,
+    ...styleFor('sticker'),
+  }
+  expect(usedSections(170, [sticker])).toBe(2)
+  expect(usedSections(A4.h + 1, [])).toBe(2)
+  const lines = ['Start', ...Array(120).fill('  '), 'Schluss', ...Array(75).fill('')]
+  const parts = sheetSlices(sheet, lines, [sticker])
+  expect(parts.map((p) => p.top)).toEqual([0, A4.h, A4.h * 3])
+  expect(parts.map((p) => p.marks.length)).toEqual([1, 1, 0])
+  expect(parts.flatMap((p) => p.lines.map((l) => l.text))).toEqual(['Start', 'Schluss'])
+  expect(sheetSlices(sheet, lines.slice(0, 100), [])).toHaveLength(1)
+  expect(sheetSlices(sheet, [], [])).toHaveLength(1)
 })
 test('sticker removals survive sync and ZIP, while placed images and relocated favorites stay intact', async () => {
   const files = new Map<string, Blob>()

@@ -1162,13 +1162,19 @@ footer.strip small {
   justify-content: center;
   gap: 0;
 }
-.stickerFilter .field {
+.stickerFilter .field,
+.stickerSort .field {
   flex: 1;
   min-width: 0;
 }
-.stickerFilter select {
+.stickerFilter select,
+.stickerSort select {
   flex: 1;
   text-overflow: ellipsis;
+}
+.stickerSort select {
+  padding-inline: 5px;
+  font-size: 13px;
 }
 .removeSticker {
   color: var(--rose);
@@ -1556,8 +1562,7 @@ button.pageBadge {
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 100% !important;
-  height: 100% !important;
+  container: sheet / inline-size;
   max-width: none;
   box-shadow: var(--shadow);
 }
@@ -1566,6 +1571,40 @@ button.pageBadge {
   background: none;
   font-size: 18px;
   width: 100%;
+}
+.sheetBar {
+  margin-inline: auto;
+  width: 100%;
+}
+.sheetActions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.sheetPane.big > .setting,
+.sheetPane.big > .reset {
+  max-width: 640px;
+  width: 100%;
+  margin-inline: auto;
+}
+@container sheet (min-width: 510px) {
+  .sheetHeading {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 2fr) 1fr;
+  }
+  .sheetHeading > button {
+    justify-self: start;
+  }
+  .sheetHeading .title {
+    text-align: center;
+  }
+  .sheetTools {
+    display: grid;
+    grid-template-columns: 1fr auto auto 1fr;
+  }
+  .sheetTools::before {
+    content: '';
+  }
 }
 .sheetGap {
   display: grid;
@@ -1633,18 +1672,50 @@ button.pageBadge {
   min-height: 160px;
   padding: 10px 6px;
 }
+.sheetPane.big .sheetBody {
+  scrollbar-gutter: stable both-edges;
+}
 .sheetBody .surface {
   margin: auto;
+  overflow: clip;
+  background: #fffaf1;
+}
+.extendSheet {
+  justify-content: center;
+  margin: 14px auto 4px;
+  color: var(--rose);
+}
+.extendSheet button {
+  border: 1px dashed var(--line);
+  background: var(--soft);
+}
+.sheetMeasure,
+.sheetInput {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 4;
+  border: 0;
+}
+.sheetMeasure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  top: 0;
+  left: 0;
 }
 .sheetInput {
-  padding: 30px 28px;
+  overflow: hidden;
   background: transparent;
   color: #49323d;
   resize: none;
-  border: 0;
   outline: none;
-  font-family: Inter, sans-serif;
-  line-height: 1.5;
+  border-radius: 0;
+}
+.sheetInput:read-only {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .floating,
 dialog,
