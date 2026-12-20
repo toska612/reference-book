@@ -17,7 +17,8 @@ import { useSize, Btn, Bow, Grip, Field, FontField, Slider, Reset, alertError } 
 import { db, pageKey } from './db'
 import { tablet } from './native'
 import { papers } from './art'
-import { A4, usedSections } from './sheetLayout'
+import { useZoomGestures } from './useZoomGestures'
+import { A4, sheetZoomRange, usedSections } from './sheetLayout'
 import {
   ArrowDownToLine,
   Minus,
@@ -94,7 +95,7 @@ export function Document({ r }: { r: Workspace }) {
   const split = (r.sheetPane || !!r.draft) && !r.focus && !r.presentation
   const fitSplit = split && !r.zoomPastFit
   useLayoutEffect(() => {
-    r.setZoomPastFit(false)
+    if (!r.sheetScale) r.setZoomPastFit(false)
   }, [screen.w, split, v.sheet, layout, v.rotate, v.crop, v.edges])
   const scene = useMemo(() => {
     const margin = layout === 'grid' ? 20 : margins ? commentGutter + 4 : 16,
@@ -147,8 +148,6 @@ export function Document({ r }: { r: Workspace }) {
   ])
   const current = scene.entries.find((e) => e.boxes.some((b) => b.n === v.page)) || scene.entries[0]
   const z = current?.z || 1
-  const zoomRef = useRef(z)
-  zoomRef.current = z
   useLayoutEffect(() => {
     r.reportScale(z)
   }, [z])
@@ -188,45 +187,7 @@ export function Document({ r }: { r: Workspace }) {
       r.setZoomBox(undefined)
     }
   }, [r.zoomBox])
-  useEffect(() => {
-    const el = ref.current!
-    let start = 0,
-      base = 1,
-      last = 0
-    const distance = (t: TouchList) =>
-      Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)
-    function begin(e: TouchEvent) {
-      if (e.touches.length === 2) {
-        start = distance(e.touches)
-        base = zoomRef.current
-        last = (e.touches[0].clientY + e.touches[1].clientY) / 2
-      }
-    }
-    function move(e: TouchEvent) {
-      if (start && e.touches.length === 2) {
-        e.preventDefault()
-        const y = (e.touches[0].clientY + e.touches[1].clientY) / 2
-        el.scrollTop += last - y
-        last = y
-        r.zoom((base * distance(e.touches)) / start)
-      }
-    }
-    function wheel(e: WheelEvent) {
-      if (e.ctrlKey || e.metaKey) {
-        e.preventDefault()
-        zoomRef.current = clamp(zoomRef.current * Math.exp(-e.deltaY * 0.008), 0.08, 6)
-        r.zoom(zoomRef.current)
-      }
-    }
-    el.addEventListener('touchstart', begin, { passive: true })
-    el.addEventListener('touchmove', move, { passive: false })
-    el.addEventListener('wheel', wheel, { passive: false })
-    return () => {
-      el.removeEventListener('touchstart', begin)
-      el.removeEventListener('touchmove', move)
-      el.removeEventListener('wheel', wheel)
-    }
-  }, [v.page, screen.w, layout, !!v.zoom])
+  useZoomGestures(ref, z, r.zoom)
   useEffect(() => {
     if (!r.speed) return
     const el = ref.current!
@@ -347,8 +308,36 @@ export function SheetPane({ r }: { r: Workspace }) {
     [textHeight, r.marks, sheet?.id],
   )
   const sections = Math.max(used, sheet?.sections ?? 1)
-  const zoom = Math.max(0.4, Math.min((screen.w - 24) / A4.w, 1.55))
+  const fit = clamp((screen.w - 24) / A4.w, sheetZoomRange.min / 100, 1.55)
+  const zoom = big ? (r.v.sheetZoom ?? fit) : fit
+  useLayoutEffect(() => {
+    if (!big) return
+    r.reportSheetFit(fit)
+    return () => r.reportSheetFit(undefined)
+  }, [big, fit])
   const previousZoom = useRef(zoom)
+  const anchor = useRef<{ x: number; y: number; clientX: number; clientY: number } | null>(null)
+  function zoomAt(scale: number, clientX: number, clientY: number) {
+    const box = ref.current!.querySelector('.surface')!.getBoundingClientRect()
+    const next = Math.round(scale * 100) / 100
+    anchor.current =
+      next === zoom
+        ? null
+        : {
+            x: (clientX - box.left) / zoom,
+            y: (clientY - box.top) / zoom,
+            clientX,
+            clientY,
+          }
+    r.zoomSheet(next)
+  }
+  useZoomGestures(
+    ref,
+    zoom,
+    big ? zoomAt : undefined,
+    sheetZoomRange.min / 100,
+    sheetZoomRange.max / 100,
+  )
   const reveal = useRef(0)
   useLayoutEffect(() => {
     const body = ref.current
@@ -357,8 +346,22 @@ export function SheetPane({ r }: { r: Workspace }) {
       body.scrollTop = reveal.current * A4.h * zoom - Math.min(90, body.clientHeight * 0.18)
       reveal.current = 0
     } else if (previousZoom.current !== zoom) {
-      body.scrollTop *= zoom / previousZoom.current
+      const point = anchor.current
+      if (big && point) {
+        const box = body.querySelector('.surface')!.getBoundingClientRect()
+        body.scrollLeft += box.left + point.x * zoom - point.clientX
+        body.scrollTop += box.top + point.y * zoom - point.clientY
+      } else {
+        // Keep the horizontal reading position when the paper outgrows the viewport.
+        const center = body.clientWidth / 2
+        const ratio = zoom / previousZoom.current
+        const inset = (scale: number) => Math.max(6, center - (A4.w * scale) / 2)
+        const x = body.scrollLeft + center - inset(previousZoom.current)
+        body.scrollLeft = x * ratio + inset(zoom) - center
+        body.scrollTop *= ratio
+      }
     }
+    anchor.current = null
     previousZoom.current = zoom
   }, [sections, zoom])
   // A scroll can replace this pane before the title input receives a blur event.
@@ -376,14 +379,12 @@ export function SheetPane({ r }: { r: Workspace }) {
     }
   }, [sheet?.id, sheet?.name])
   const stacked = innerWidth <= 920
-  const barWidth = big ? { width: A4.w * zoom, maxWidth: '100%' } : undefined
+  const barWidth = big ? { width: Math.max(600, A4.w * zoom), maxWidth: '100%' } : undefined
   return (
     <aside
       ref={pane}
       className={'sheetPane ' + (big ? 'big' : '')}
       style={{
-        width: big ? 'auto' : r.v.sheetWidth,
-        height: stacked && !big ? r.v.sheetHeightPercent + '%' : undefined,
         left: big && !stacked && r.v.side && r.v.panel === 'stickers' ? r.v.sideWidth : undefined,
       }}
     >
@@ -394,7 +395,7 @@ export function SheetPane({ r }: { r: Workspace }) {
             const el = pane.current!
             const { width, height } = el.getBoundingClientRect()
             if (stacked) {
-              const percent = ((height - delta) * 100) / el.parentElement!.clientHeight
+              const percent = ((height - delta) * 100) / el.closest('.readingArea')!.clientHeight
               r.update({ sheetHeightPercent: clamp(percent, 30, 75) })
             } else r.update({ sheetWidth: clamp(width - delta, 300, innerWidth * 0.7) })
           }}

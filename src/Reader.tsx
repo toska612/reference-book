@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, type CSSProperties } from 'react'
 import {
   BookOpen,
   BookOpenText,
@@ -66,6 +66,7 @@ import {
 } from './ui'
 import { BookmarkRemoval } from './BookmarkRemoval'
 import { Document, SheetPane } from './Document'
+import { sheetZoomRange } from './sheetLayout'
 import { filters } from './Surface'
 import { Sidebar, TocDialog, CollectionPane, LabelDialog } from './Sidebar'
 import { Toolbar, Context, Styles, ToolsMenu, CommentPane } from './Tools'
@@ -151,12 +152,15 @@ export function Reader(props: ReaderProps) {
   }
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (
-        (e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable=true]') ||
-        document.querySelector('dialog[open]')
-      )
-        return
+      if (document.querySelector('dialog[open]')) return
       const k = e.key.toLowerCase()
+      const input = (e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable=true]')
+      const sheetShortcut =
+        r.sheetScale &&
+        (e.metaKey || e.ctrlKey) &&
+        !e.altKey &&
+        [keys.plus, '=', keys.minus, keys.fit].includes(k)
+      if (input && !sheetShortcut) return
       if (e.metaKey || e.ctrlKey) {
         if (k === keys.open) r.openFile()
         else if (k === keys.search) r.panel('search')
@@ -173,7 +177,8 @@ export function Reader(props: ReaderProps) {
         else if (k === keys.plus || k === '=') zoomBy(r, 1)
         else if (k === keys.minus) zoomBy(r, -1)
         else if (k === keys.fit) {
-          if (r.flow) r.setReading({ ...r.reading, size: 21 })
+          if (r.sheetScale) r.zoomSheet()
+          else if (r.flow) r.setReading({ ...r.reading, size: 21 })
           else r.zoom('page')
         } else return
       } else if (e.altKey && e.code.startsWith('Digit')) {
@@ -368,7 +373,16 @@ export function Reader(props: ReaderProps) {
             {r.draft && !hidden && <CollectionPane r={r} />}
             {r.flow ? <ReadingText key={v.page} r={r} /> : <Document r={r} />}
           </div>
-          {r.sheetPane && !hidden && <SheetPane r={r} key={r.sheet?.id} />}
+          {r.sheetPane && !hidden && (
+            <div
+              className="sheetSlot"
+              style={
+                { width: v.sheetWidth, '--sheet-height': v.sheetHeightPercent + '%' } as CSSProperties
+              }
+            >
+              <SheetPane r={r} key={r.sheet?.id} />
+            </div>
+          )}
         </div>
         <CommentPane r={r} />
       </div>
@@ -613,8 +627,44 @@ export function Reader(props: ReaderProps) {
   )
 }
 function zoomBy(r: Workspace, step: number) {
-  if (r.flow) r.setReading({ ...r.reading, size: clamp(r.reading.size + step, 13, 48) })
+  if (r.sheetScale) r.zoomSheet(r.sheetScale + (step * sheetZoomRange.step) / 100)
+  else if (r.flow) r.setReading({ ...r.reading, size: clamp(r.reading.size + step, 13, 48) })
   else r.zoom(r.scale * 1.15 ** step)
+}
+function SheetZoom({ r, percent }: { r: Workspace; percent: number }) {
+  const { min, max } = sheetZoomRange
+  return (
+    <div className="sheetZoom" role="group" aria-label="Zoom für das Notizblatt">
+      <span>
+        <NotebookPen size={16} aria-hidden="true" />
+        Notizblatt
+      </span>
+      <Btn
+        icon={Minus}
+        label="Notizblatt herauszoomen"
+        disabled={percent <= min}
+        onClick={() => zoomBy(r, -1)}
+      />
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={percent}
+        aria-label="Notizblatt-Zoom"
+        aria-valuetext={percent + ' %'}
+        onChange={(e) => r.zoomSheet(e.currentTarget.valueAsNumber / 100)}
+      />
+      <Btn
+        icon={Plus}
+        label="Notizblatt heranzoomen"
+        disabled={percent >= max}
+        onClick={() => zoomBy(r, 1)}
+      />
+      <Btn label="Notizblatt-Zoom zurücksetzen" icon={RotateCcw} onClick={() => r.zoomSheet()}>
+        {percent} %
+      </Btn>
+    </div>
+  )
 }
 function Footer({ r }: { r: Workspace }) {
   const { v } = r
@@ -662,15 +712,21 @@ function Footer({ r }: { r: Workspace }) {
       <Btn icon={ChevronRight} label="Nächste Seite" onClick={() => r.step(1)} />
       <Btn icon={ChevronsRight} label="Ende" onClick={() => r.go(r.pages.at(-1)!)} />
       <i />
-      <Btn label="Verkleinern" icon={Minus} onClick={() => zoomBy(r, -1)} />
-      {r.flow ? (
-        <output>{r.reading.size} px</output>
+      {r.sheetScale ? (
+        <SheetZoom r={r} percent={Math.round(r.sheetScale * 100)} />
       ) : (
-        <Btn label="Zoom" onClick={() => r.dialog('view')}>
-          {Math.round(r.scale * 100)} %
-        </Btn>
+        <>
+          <Btn label="Verkleinern" icon={Minus} onClick={() => zoomBy(r, -1)} />
+          {r.flow ? (
+            <output>{r.reading.size} px</output>
+          ) : (
+            <Btn label="Zoom" onClick={() => r.dialog('view')}>
+              {Math.round(r.scale * 100)} %
+            </Btn>
+          )}
+          <Btn label="Vergrößern" icon={Plus} onClick={() => zoomBy(r, 1)} />
+        </>
       )}
-      <Btn label="Vergrößern" icon={Plus} onClick={() => zoomBy(r, 1)} />
     </footer>
   )
 }

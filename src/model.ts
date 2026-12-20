@@ -159,6 +159,7 @@ export type View = {
   sideWidth: number
   sheetWidth: number
   sheetHeightPercent: number
+  sheetZoom?: number
   sheet: string
   followSheets?: boolean
   collection: string

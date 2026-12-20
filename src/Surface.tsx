@@ -969,6 +969,10 @@ function SheetInput({
       range.setStart(copy.firstChild!, Math.min(field.selectionEnd, text.length))
       range.collapse(true)
       const caret = range.getBoundingClientRect()
+      const left = bounds.left + scroller.clientLeft
+      const right = left + scroller.clientWidth
+      if (caret.right > right - 12) scroller.scrollLeft += caret.right - right + 12
+      else if (caret.left < left + 12) scroller.scrollLeft += caret.left - left - 12
       if (caret.bottom > bounds.bottom - 12) scroller.scrollTop += caret.bottom - bounds.bottom + 12
       else if (caret.top < bounds.top + 12) scroller.scrollTop += caret.top - bounds.top - 12
     })

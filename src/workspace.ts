@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { sheetZoomRange } from './sheetLayout'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   type Book,
@@ -224,6 +225,15 @@ export function useReader(props: ReaderProps) {
   const [hit, setHit] = useState(-1)
   const [space, hold] = useState(false)
   const [scale, reportScale] = useState(1)
+  // Only an expanded sheet reports its automatic scale. The PDF keeps its own zoom.
+  const [sheetFit, reportSheetFit] = useState<number>()
+  const sheetScale = sheetFit === undefined ? undefined : (v.sheetZoom ?? sheetFit)
+  function zoomSheet(scale?: number) {
+    const { min, max } = sheetZoomRange
+    update({
+      sheetZoom: scale === undefined ? undefined : clamp(Math.round(scale * 100), min, max) / 100,
+    })
+  }
   const [zoomPastFit, setZoomPastFit] = useState(false)
   const [zoomBox, setZoomBox] = useState<{ page: number; box: Box }>()
   const [source, setSource] = useState<'pdf' | 'own'>(book.outline.length ? 'pdf' : 'own')
@@ -844,6 +854,9 @@ export function useReader(props: ReaderProps) {
     hold,
     scale,
     reportScale,
+    sheetScale,
+    reportSheetFit,
+    zoomSheet,
     zoomPastFit,
     setZoomPastFit,
     zoomBox,

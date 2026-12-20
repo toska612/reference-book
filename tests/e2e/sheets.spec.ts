@@ -72,6 +72,117 @@ test('Seitliches Notizblatt bleibt an der Scrollgrenze ruhig, auch nach dem Verk
   await expect(editor(p)).toHaveValue('Meine Notiz')
 })
 
+test('Im Vollbild zoomt nur das Notizblatt und die PDF behält Zoom und Ausschnitt', async ({
+  page: p,
+}) => {
+  await load(p)
+  await btn(p, 'Notizblatt').click()
+  await editor(p).fill('Die Schriftgröße bleibt erhalten.')
+  const footer = p.locator('footer')
+  const slider = footer.getByRole('slider', { name: 'Notizblatt-Zoom' })
+  const pdfPlus = footer.getByRole('button', { name: 'Vergrößern', exact: true })
+  const pdf = p.locator('.document')
+  const view = () =>
+    pdf.evaluate((el) => ({
+      width: el.querySelector('.surface')!.getBoundingClientRect().width,
+      x: el.scrollLeft,
+      y: el.scrollTop,
+    }))
+  const width = async () => (await sheet(p).boundingBox())!.width
+  await pdfPlus.click()
+  await expect.poll(() => pdf.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(40)
+  await pdf.evaluate((el) => {
+    el.scrollLeft = 35
+    el.scrollTop = 90
+  })
+  const before = await view()
+  const side = await width()
+  const percent = await btn(p, 'Zoom').innerText()
+  await btn(p, 'Notizblatt vergrößern').click()
+  await expect(pdfPlus).toHaveCount(0)
+  await expect(btn(p, 'Zoom')).toHaveCount(0)
+  await expect(slider).toHaveValue('155')
+  await btn(p, 'Notizblatt heranzoomen').click()
+  await expect(slider).toHaveValue('165')
+  await expect.poll(width).toBeCloseTo(595 * 1.65, 0)
+  await btn(p, 'Notizblatt herauszoomen').click()
+  await expect(slider).toHaveValue('155')
+  await slider.fill('300')
+  await expect.poll(width).toBeCloseTo(1785, 0)
+  await expect(btn(p, 'Notizblatt heranzoomen')).toBeDisabled()
+  expect((await dimensions(p)).title).toBeLessThan(2)
+  await slider.fill('40')
+  await expect.poll(width).toBeCloseTo(238, 0)
+  await expect(btn(p, 'Notizblatt herauszoomen')).toBeDisabled()
+  expect((await dimensions(p)).tools).toBeLessThan(2)
+  await btn(p, 'Notizblatt-Zoom zurücksetzen').click()
+  await expect(slider).toHaveValue('155')
+  await editor(p).press('Control+=')
+  await expect(slider).toHaveValue('165')
+  await editor(p).press('Control+0')
+  await expect(slider).toHaveValue('155')
+  await slider.fill('240')
+  await paper(p).dispatchEvent('wheel', { ctrlKey: true, deltaY: -10, clientX: 600, clientY: 400 })
+  await expect(slider).toHaveValue('260')
+  await expect.poll(width).toBeCloseTo(595 * 2.6, 0)
+  expect(await view()).toEqual(before)
+  await btn(p, 'Notizblatt verkleinern').click()
+  await expect(slider).toHaveCount(0)
+  await expect.poll(width).toBeCloseTo(side, 0)
+  await expect(btn(p, 'Zoom')).toHaveText(percent)
+  expect(await view()).toEqual(before)
+  await btn(p, 'Notizblatt vergrößern').click()
+  await expect(slider).toHaveValue('260')
+  await btn(p, 'Blatt schließen').click()
+  await expect(pdfPlus).toBeVisible()
+  await expect(slider).toHaveCount(0)
+  expect(await stored(p, 'sheet')).toMatchObject([{ text: 'Die Schriftgröße bleibt erhalten.' }])
+  await btn(p, 'Bibliothek').click()
+  await p.reload()
+  await btn(p, 'Weiterlesen').click()
+  await btn(p, 'Notizblatt').click()
+  await expect(slider).toHaveCount(0)
+  await btn(p, 'Notizblatt vergrößern').click()
+  await expect(slider).toHaveValue('260')
+  await btn(p, 'Notizblatt-Zoom zurücksetzen').click()
+  await expect(slider).toHaveValue('155')
+  await expect(editor(p)).toHaveValue('Die Schriftgröße bleibt erhalten.')
+})
+
+test('Tablet steuert den Blattzoom mit zwei Fingern und der Fußleiste', async ({ browser }) => {
+  const p = await browser.newPage({
+    viewport: { width: 820, height: 1180 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  try {
+    await load(p)
+    await btn(p, 'Notizblatt').tap()
+    await btn(p, 'Notizblatt vergrößern').tap()
+    const slider = field(p, 'Notizblatt-Zoom')
+    await expect(slider).toBeInViewport()
+    await expect(btn(p, 'Notizblatt-Zoom zurücksetzen')).toBeInViewport({ ratio: 1 })
+    await slider.fill('100')
+    const touch = await p.context().newCDPSession(p)
+    const points = (d: number) => [
+      { x: 410 - d, y: 500 },
+      { x: 410 + d, y: 500 },
+    ]
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(60) })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(120) })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(slider).toHaveValue('200')
+    await btn(p, 'Notizblatt herauszoomen').tap()
+    await expect(slider).toHaveValue('190')
+    await btn(p, 'Notizblatt-Zoom zurücksetzen').tap()
+    await expect.poll(async () => (await sheet(p).boundingBox())!.width).toBeLessThan(820)
+    await expect(editor(p)).toHaveValue('')
+    await expect.poll(() => stored(p, 'mark')).toHaveLength(0)
+  } finally {
+    await p.close()
+  }
+})
+
 test('Großes Blatt zentriert Titel und Werkzeuge. Text, Papier und Sticker scrollen zusammen', async ({
   page: p,
 }) => {

@@ -121,6 +121,8 @@ Ziehe die Trennlinie zum Notizblatt, um die Breite zu ändern. In [schmalen Fens
 
 Über dem [vergrößerten Notizblatt](docs/Notizblatt-gross.png) stehen der Titel und die Werkzeuge **Text** und **Stift** mittig. Beim Scrollen bewegen sich Papier, Text, Sticker und Zeichnungen gemeinsam. Das gilt auch beim Wechsel zwischen **Lesen** und **Auswahl**.
 
+Im Vollbild steuerst du unten rechts den **Notizblatt-Zoom** mit **−**, **+** oder dem Schieberegler von **40 bis 300 %**. Ein Klick auf die Prozentanzeige mit dem Rückstellpfeil aktiviert wieder die automatische Größe. [Auf dem Tablet](docs/Notizblatt-Zoom-Tablet.png) kannst du auch mit zwei Fingern zoomen, am Rechner mit **Strg** oder **⌘** und dem Mausrad. Die App merkt sich die Vergrößerung für die Notizblätter des Buchs auf diesem Gerät. Sobald du das Blatt verkleinerst oder schließt, steuert die Leiste wieder die PDF.
+
 Beim Schreiben wächst das Blatt automatisch nach unten. Für mehr Platz zum Zeichnen oder für Sticker wähle am unteren Rand **Blatt verlängern**. Tippe auf die gewünschte Zeile der Verlängerung, um dort zu schreiben. Über **−** kannst du einen noch leeren letzten Abschnitt wieder entfernen. Das **+** oben legt ein separates Notizblatt an.
 
 Die [PDF-Ausgabe](docs/Notizblatt-Export.png) lässt leere Abschnitte und Leerzeilen am Ende aus. Text, Zeichnungen und Sticker auf der Verlängerung erscheinen mit dem Buchseitenbezug auf den genutzten Druckseiten. Ein ganz leeres Notizblatt behält eine Seite mit Titel und Buchseitenbezug.
@@ -243,7 +245,7 @@ npm audit
 | ⌘O · ⌘F · ⌘G · ⇧⌘G | Öffnen, suchen, nächster und vorheriger Treffer |
 | ⌘S · ⌘P · ⌘B | Speichern, Ausgabe, Lesezeichen umschalten |
 | ⌘Z · ⇧⌘Z · ⌘C · ⌘V | Rückgängig, wiederholen, kopieren, einfügen |
-| ⌘+ · ⌘− · ⌘0 | Zoom und ganze Seite einpassen |
+| ⌘+ · ⌘− · ⌘0 | PDF zoomen und einpassen oder im Notizblatt-Vollbild das Blatt zoomen und zurücksetzen |
 | Leertaste beim Ziehen · Esc | Verschieben und aktuelle Aktion beenden |
 | ⌥1 bis ⌥9 · ⇧⌘T | Favorisiertes Werkzeug und letztes geschlossenes Buch |
 

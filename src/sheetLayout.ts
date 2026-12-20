@@ -2,6 +2,7 @@ import type { Mark, Sheet } from './model'
 import { family, loadFont } from './fonts'
 
 export const A4 = { w: 595, h: 842 }
+export const sheetZoomRange = { min: 40, max: 300, step: 10 }
 export const sheetInset = { x: 28, y: 30 }
 export const lineHeight = (s: Sheet) => s.size * 1.5
 
