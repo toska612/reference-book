@@ -151,12 +151,15 @@ export function Document({ r }: { r: Workspace }) {
   useLayoutEffect(() => {
     r.reportScale(z)
   }, [z])
+  // Revealing a saved bookmark should not split the spread being bookmarked.
+  const keepSpread = !!r.newBookmarkId && layout === 'cover' && innerWidth >= 1050
   useEffect(() => {
     if (!v.manual && screen.w > 0 && !r.card && !split)
       r.update({
-        layout: screen.w >= 1050 && (!tablet || innerWidth > innerHeight) ? 'cover' : 'single',
+        layout:
+          (screen.w >= 1050 || keepSpread) && (!tablet || innerWidth > innerHeight) ? 'cover' : 'single',
       })
-  }, [screen.w, v.manual, split])
+  }, [screen.w, v.manual, split, keepSpread])
   const ignoring = useRef(false)
   useLayoutEffect(() => {
     const el = ref.current
@@ -385,7 +388,10 @@ export function SheetPane({ r }: { r: Workspace }) {
       ref={pane}
       className={'sheetPane ' + (big ? 'big' : '')}
       style={{
-        left: big && !stacked && r.v.side && r.v.panel === 'stickers' ? r.v.sideWidth : undefined,
+        left:
+          big && !stacked && r.v.side && ['stickers', 'bookmarks'].includes(r.v.panel)
+            ? r.v.sideWidth
+            : undefined,
       }}
     >
       {!big && (

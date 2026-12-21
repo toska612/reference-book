@@ -40,7 +40,8 @@ import {
   destination,
   size,
 } from './pdf'
-import { inside, extract } from './text'
+import { inside, extract, bounds, byLine } from './text'
+import { textDrag } from './textDrag'
 import { external, tablet } from './native'
 import { alertError, Btn } from './ui'
 import { A4, markBounds, writingStyle, lineHeight, sheetInset } from './sheetLayout'
@@ -219,6 +220,7 @@ function Links({ p, r }: { p: Page; r: Workspace }) {
   )
 }
 const boxStyle = (b: Box) => ({ left: b.x, top: b.y, width: b.w, height: b.h })
+const textTools = ['underline', 'wave', 'strike', 'marker']
 type Drag = {
   start: Point
   initial?: Item<Mark>
@@ -228,6 +230,7 @@ type Drag = {
   pan?: Point
   pointer: number
   erased?: Set<string>
+  text?: ReturnType<typeof textDrag>
 }
 type OverlayProps = {
   s: Size
@@ -326,7 +329,7 @@ export function Surface({
   const { v, tool } = r
   const ref = useRef<HTMLDivElement>(null),
     drag = useRef<Drag | null>(null)
-  const [tmp, draft] = useState<Item<Mark>>(),
+  const [preview, draft] = useState<Item<Mark>[]>(),
     [area, setArea] = useState<Box>(),
     [polygon, poly] = useState<Point[]>([]),
     [lens, setLens] = useState<{ x: number; y: number; data: string }>()
@@ -345,10 +348,11 @@ export function Surface({
       ),
     [r.marks, page, sheet?.id],
   )
+  const tmp = preview?.[0]
   const visible = useMemo(() => {
-    const current = tmp ? [...marks.filter((m) => m.id !== tmp.id), tmp] : marks
+    const current = preview ? [...marks.filter((m) => m.id !== tmp?.id), ...preview] : marks
     return erased ? current.filter((m) => !erased.has(m.id)) : current
-  }, [marks, tmp, erased])
+  }, [marks, preview, erased])
   const chosen = marks.find((m) => m.id === r.selected)
   const active = tmp && tmp.id === chosen?.id ? tmp : chosen
   const read = tool === 'read' && !r.space
@@ -437,13 +441,22 @@ export function Surface({
     const hand = r.space || tool === 'hand'
     const selectable =
       tool === 'select' || (read && m && ['comment', 'text', 'free', 'sticker'].includes(m.tool))
-    if (read && !m) {
-      r.select('')
-      r.setText(null)
+    const d: Drag = { pointer: e.pointerId, start: a, points: [a] }
+    if (read && !selectable) {
+      if (!m) {
+        r.select('')
+        r.setText(null)
+      }
+      // Touch keeps the browser's long-press handles and scrolling.
+      if (!touch && !e.shiftKey && words?.length && (e.target as Element).closest('.words')) {
+        d.text = textDrag(words, a)
+        if (d.text) {
+          drag.current = d
+          ;(e.target as Element).setPointerCapture(e.pointerId)
+        }
+      }
       return
     }
-    if (read && !selectable) return
-    const d: Drag = { pointer: e.pointerId, start: a, points: [a] }
     if (
       hand ||
       (touch && !m && tool === 'select') ||
@@ -499,15 +512,48 @@ export function Surface({
     } else if (tool === 'polygon') {
       const points = [...polygon, a]
       poly(points)
-      draft(markPath(points, r.blank(tool, page, { x: 0, y: 0, w: 1, h: 1 }, sheet?.id)))
+      draft([markPath(points, r.blank(tool, page, { x: 0, y: 0, w: 1, h: 1 }, sheet?.id))])
       return
     } else if (tool === 'erase') {
       d.erased = new Set()
       eraseTo(d, a)
+    } else if (textTools.includes(tool) && words?.length) {
+      d.text = textDrag(words, a)
     }
     drag.current = d
     e.currentTarget.setPointerCapture(e.pointerId)
     e.preventDefault()
+  }
+  function markedWords(d: Drag, end: Point) {
+    if (d.text) return d.text(end).words
+    const box = rect(d.start, end)
+    return words?.filter((w) => inside(w, box)) ?? []
+  }
+  function selectRange(d: Drag, end: Point) {
+    const sel = window.getSelection()
+    const layer = ref.current?.querySelector('.words')
+    if (!d.text || !words || !sel || !layer) return
+    if (Math.hypot(d.start.x - end.x, d.start.y - end.y) * z < 3 && sel.isCollapsed) return
+    const { words: chosen, reverse, lo, hi } = d.text(end)
+    if (!chosen.length) return sel.removeAllRanges()
+    const box = ref.current!.getBoundingClientRect()
+    // Keep character-level selection inside a word. Project the cursor onto
+    // the chosen line before asking the browser for the nearest glyph.
+    const caret = (index: number, x: number, fallback: number): [Node, number] => {
+      const w = words[index]
+      const node = layer.children[index].firstChild!
+      if (x > w.x && x < w.x + w.w) {
+        const p = g.fromDoc({ x, y: w.y + w.h / 2 })
+        const hit = document.caretPositionFromPoint?.(box.left + p.x * z, box.top + p.y * z)
+        if (hit?.offsetNode === node) return [node, hit.offset]
+      }
+      return [node, fallback]
+    }
+    if (words[lo] !== chosen[0]) return
+    const a = caret(lo, reverse ? end.x : d.start.x, 0)
+    const b = caret(hi - 1, reverse ? d.start.x : end.x, words[hi - 1].s.length)
+    if (reverse) sel.setBaseAndExtent(...b, ...a)
+    else sel.setBaseAndExtent(...a, ...b)
   }
   function move(e: ReactPointer<HTMLDivElement>) {
     const d = drag.current
@@ -521,6 +567,10 @@ export function Surface({
     let a = point(e)
     const b = d.start,
       m = d.initial
+    if (read && d.text) {
+      selectRange(d, a)
+      return
+    }
     if (m) {
       if (d.corner) {
         const local = rotated(a, m, -m.rotation)
@@ -570,16 +620,29 @@ export function Surface({
         if (a.x !== last.x || a.y !== last.y) d.points.push(a)
       }
       const seed = r.blank(tool, page, box, sheet?.id)
+      if (textTools.includes(tool) && words?.length) {
+        const lines = byLine(markedWords(d, a))
+        if (lines.length) {
+          d.draft = undefined
+          draft(lines.map((line) => ({ ...seed, ...bounds(line) })))
+          return
+        }
+      }
       d.draft = ['pen', 'line', 'arrow'].includes(tool)
         ? markPath(tool === 'pen' ? d.points : [b, a], seed)
         : seed
     }
-    draft(d.draft)
+    draft(d.draft ? [d.draft] : undefined)
   }
   async function finish(e: ReactPointer<HTMLDivElement>) {
     const d = drag.current
     if (!d || d.pointer !== e.pointerId) return
     drag.current = null
+    if (read && d.text) {
+      selectRange(d, point(e))
+      selection()
+      return
+    }
     draft(undefined)
     setArea(undefined)
     setLens(undefined)
@@ -597,7 +660,8 @@ export function Surface({
       if (d.draft) await r.commit([d.draft])
       return
     }
-    const box = rect(d.start, point(e))
+    const end = point(e)
+    const box = rect(d.start, end)
     if (tool === 'inkText') {
       const strokes = marks.filter(
         (m) =>
@@ -641,9 +705,9 @@ export function Surface({
         })
       return
     }
-    if (['underline', 'wave', 'strike', 'marker'].includes(tool)) {
-      const overlap = words?.filter((w) => inside(w, { ...box, y: box.y - 6, h: box.h + 12 }))
-      if (overlap?.length) {
+    if (textTools.includes(tool)) {
+      const overlap = markedWords(d, end)
+      if (overlap.length) {
         await r.markWords(tool, page, overlap, sheet?.id)
         if (!r.repeat) r.choose('read')
         return
@@ -657,6 +721,7 @@ export function Surface({
     const sel = window.getSelection()
     if (
       !read ||
+      drag.current?.text ||
       !sel?.rangeCount ||
       sel.isCollapsed ||
       !words ||
@@ -665,9 +730,13 @@ export function Surface({
     )
       return
     const range = sel.getRangeAt(0)
-    const chosen = [...ref.current.querySelectorAll('span[data-word]')].flatMap((n, i) =>
-      range.intersectsNode(n) ? [words[i]] : [],
-    )
+    const chosen = [...ref.current.querySelectorAll('span[data-word]')].flatMap((n, i) => {
+      const text = n.firstChild!
+      if (!range.intersectsNode(text)) return []
+      if (range.startContainer === text && range.startOffset === words[i].s.length) return []
+      if (range.endContainer === text && !range.endOffset) return []
+      return [words[i]]
+    })
     const text = sel.toString().trim()
     if (chosen.length) r.picked(page, chosen, chosen.length === 1 ? text : extract(chosen))
   }
@@ -703,6 +772,17 @@ export function Surface({
         touchAction: read || tool === 'hand' || grid ? 'pan-x pan-y' : 'none',
       }}
       onPointerDown={start}
+      onMouseDown={(e) => {
+        if (!read || !drag.current?.text) return
+        if (e.detail > 1) {
+          drag.current = null
+          return
+        }
+        // A native mouse drag would replace the aligned range after each move.
+        e.preventDefault()
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+        window.getSelection()?.removeAllRanges()
+      }}
       onPointerMove={move}
       onPointerUp={(e) => {
         if (read && !sheet) selection()

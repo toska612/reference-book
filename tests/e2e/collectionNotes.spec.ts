@@ -66,9 +66,10 @@ test('linker Reiter und Hauptmenü öffnen Blätter, Scrollen folgt bis zum Schl
     .toContainEqual(expect.objectContaining({ name: 'Neuer Titel', text: 'Am Ende' }))
   await btn(p, 'Notizblatt').click()
   await expect(p.locator('.sheetPane')).toHaveCount(0)
-  await doc.evaluate((el) => {
-    el.scrollTop = el.scrollHeight
-  })
+  // Target the resized book before scrolling. The previous scrollHeight still
+  // describes the split view in the frame that removes the sheet.
+  await doc.hover()
+  await p.mouse.wheel(0, await doc.evaluate((el) => el.scrollHeight))
   await expect(field(p, 'Buchseite')).toHaveValue('7')
   await expect(p.locator('.sheetPane')).toHaveCount(0)
   await fromHome(p, 'Sammlungen')

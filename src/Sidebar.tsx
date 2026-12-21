@@ -84,6 +84,10 @@ export function Sidebar({ r }: { r: Workspace }) {
     limit('Alle')
     if (r.sheetListKey && list.current) list.current.scrollTop = 0
   }, [panel, r.sheetListKey])
+  const created = r.bookmarks.find((b) => b.id === r.newBookmarkId)
+  useEffect(() => {
+    if (created) set((query) => (contains(created.name, query) ? query : ''))
+  }, [created?.id])
   useEffect(() => {
     if (panel === 'pages' && Date.now() - last.current > 1600)
       list.current?.querySelector('.current')?.scrollIntoView({ block: 'nearest' })
@@ -107,6 +111,14 @@ export function Sidebar({ r }: { r: Workspace }) {
       <div className="row">
         <h2>{panels[panel][0]}</h2>
         <i />
+        {panel === 'bookmarks' && (
+          <Btn
+            className="addBookmark"
+            label="Position merken"
+            icon={Plus}
+            onClick={() => r.bookmark()}
+          />
+        )}
         {panel === 'search' && (
           <Btn
             className="searchOcr"
@@ -168,9 +180,6 @@ export function Sidebar({ r }: { r: Workspace }) {
           <>
             <Btn className="primary" icon={Plus} disabled={!!r.draft} onClick={() => r.newCollection()}>
               Neue Sammlung
-            </Btn>
-            <Btn active={!r.collection} icon={CornerUpLeft} onClick={() => r.useCollection()}>
-              Ganzes Buch
             </Btn>
             {r.collections.length > 0 && (
               <small className="collectionHint">
@@ -442,10 +451,14 @@ function Toc({ r, filter }: Props) {
     </>
   )
 }
+// The live query may deliver the saved bookmark after its panel has opened.
+function revealBookmark(entry: HTMLDivElement | null) {
+  entry?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
 function Bookmarks({ r, filter }: Props) {
   const [scoped, scope] = useState(false)
   const list = r.bookmarks.filter(
-    (b) => contains(b.name, filter) && (!scoped || r.pages.includes(b.page)),
+    (b) => contains(b.name, filter) && (!scoped || !r.collection || r.pages.includes(b.page)),
   )
   function go(dir: number) {
     const pos = (b: BookmarkData) => (b.page - r.v.page) * 1e6 + b.y - r.v.y
@@ -455,17 +468,20 @@ function Bookmarks({ r, filter }: Props) {
   }
   return (
     <>
-      <Btn icon={Plus} onClick={() => r.bookmark()}>
-        Position merken
-      </Btn>
       {r.collection && <Toggle label="Nur Sammlung" on={scoped} set={scope} />}
-      <div className="row">
+      <div className="row bookmarkNav">
         <Btn icon={ChevronLeft} label="Vorheriges Lesezeichen" onClick={() => go(-1)} />
-        <small>{list.length} Einträge</small>
+        <small>
+          {list.length} {list.length === 1 ? 'Eintrag' : 'Einträge'}
+        </small>
         <Btn icon={ChevronRight} label="Nächstes Lesezeichen" onClick={() => go(1)} />
       </div>
       {list.map((b) => (
-        <div className="entry" key={b.id}>
+        <div
+          className={b.id === r.newBookmarkId ? 'entry newBookmark' : 'entry'}
+          key={b.id}
+          ref={b.id === r.newBookmarkId ? revealBookmark : undefined}
+        >
           <Btn onClick={() => r.go(b.page, b.y)}>
             <Bookmark size={18} fill={b.color} color={b.color} />
             {b.name}

@@ -157,6 +157,10 @@ export function useReader(props: ReaderProps) {
   const bookmarks = items<Bookmark>(live, 'bookmark').sort((a, b) => a.page - b.page || a.y - b.y)
   const pageBookmarks = bookmarks.filter((b) => b.page === v.page)
   const [bookmarkIds, setBookmarkIds] = useState<string[]>([])
+  const [newBookmarkId, setNewBookmarkId] = useState('')
+  useEffect(() => {
+    if (!v.side || v.panel !== 'bookmarks') setNewBookmarkId('')
+  }, [v.side, v.panel])
   const stickers = useMemo(() => stickerLibrary(live), [live])
   const presets = items<Preset>(live, 'preset').sort((a, b) => a.order - b.order)
   const directory = items<Extract<Value, { kind: 'toc' }>>(live, 'toc')[0]
@@ -579,7 +583,7 @@ export function useReader(props: ReaderProps) {
   }
   function bookmark(toggle = false) {
     if (toggle && pageBookmarks.length) return confirmBookmark(pageBookmarks)
-    const selection = !toggle || selectedText?.page === v.page ? selectedText : null
+    const selection = selectedText?.page === v.page ? selectedText : null
     return write({
       id: uid(),
       kind: 'bookmark',
@@ -590,6 +594,11 @@ export function useReader(props: ReaderProps) {
         [chapter?.name, 'S. ' + printed(v.page)].filter(Boolean).join(' · '),
       color: bookmarkColor,
     })
+      .then(({ key }) => {
+        panel('bookmarks')
+        setNewBookmarkId(key)
+      })
+      .catch(alertError)
   }
   function newCollection(c?: Item<Collection>) {
     setDraft({
@@ -821,6 +830,7 @@ export function useReader(props: ReaderProps) {
     bookmarks,
     pageBookmarks,
     bookmarkIds,
+    newBookmarkId,
     confirmBookmark,
     collections,
     collection,

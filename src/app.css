@@ -827,6 +827,31 @@ footer.strip .sheetZoom input {
   padding-block: 4px;
   line-height: 1.45;
 }
+.sidebar .row:has(> .addBookmark) {
+  gap: 2px;
+}
+.addBookmark.icon {
+  min-width: 44px;
+  height: 44px;
+  color: var(--rose);
+  background: var(--blush);
+}
+.addBookmark:hover {
+  box-shadow: inset 0 0 0 1px var(--rose);
+}
+.entry.newBookmark {
+  scroll-margin-block: 8px;
+  background: linear-gradient(145deg, var(--blush), var(--soft) 75%);
+  border-color: color-mix(in srgb, var(--rose) 60%, var(--line));
+  box-shadow: 0 3px 8px #9e476815;
+}
+.newBookmark > button {
+  color: var(--rose);
+  font-weight: 600;
+}
+.bookmarkNav {
+  justify-content: space-between;
+}
 .bookmarkEdit {
   display: grid;
   grid-template-columns: auto auto 1fr;
@@ -1207,8 +1232,8 @@ footer.strip .sheetZoom input {
   color: var(--rose);
   background: var(--blush);
 }
-.sidebar:has(.stickers) {
-  /* Die Motivauswahl bleibt auch über einem aufgeklappten Notizblatt bedienbar. */
+.sidebar:has(.stickers, .addBookmark) {
+  /* Sticker und Lesezeichen bleiben auch über einem aufgeklappten Notizblatt bedienbar. */
   z-index: 4;
 }
 .stickers {
@@ -1389,6 +1414,10 @@ footer.strip .sheetZoom input {
   min-height: 0;
   overscroll-behavior: contain;
   overflow-anchor: none;
+}
+.document {
+  /* At page fit a disappearing scrollbar must not move the text under the cursor. */
+  scrollbar-gutter: stable;
 }
 .noBars {
   scrollbar-width: none;

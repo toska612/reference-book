@@ -139,6 +139,8 @@ test('Im Tablet-Querformat bleibt das automatisch gewählte Seitenpaar neben dem
   await load(p)
   await pageNo(p, 2)
   await btn(p, 'Lesezeichen hinzufügen').tap()
+  await expect(p.locator('.sidebar .newBookmark')).toBeInViewport()
+  await expect(p.locator('.spread:has([data-page="2"]) [data-page="3"]')).toBeInViewport()
   await btn(p, 'Notizblatt').tap()
   await expect(p.locator('.spread:has([data-page="2"]) [data-page="3"]')).toBeInViewport()
   await expect.poll(() => excess(p)).toBe(0)
