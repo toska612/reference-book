@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  ListTree,
   Search,
   Bookmark,
   Printer,
@@ -460,6 +461,7 @@ export function Reader(props: ReaderProps) {
         </Modal>
       )}
       {modal === 'toc' && <TocDialog r={r} />}
+      {modal === 'contentsTarget' && <ContentsTarget r={r} />}
       {modal === 'labels' && <LabelDialog r={r} />}
       {modal === 'ocr' && <OCR r={r} />}
       {modal === 'print' && <PrintDialog r={r} />}
@@ -666,6 +668,72 @@ function SheetZoom({ r, percent }: { r: Workspace; percent: number }) {
     </div>
   )
 }
+function ContentsTarget({ r }: { r: Workspace }) {
+  const [input, set] = useState(String(r.systematicPage ?? r.contentsPage ?? ''))
+  const page = Number(input)
+  return (
+    <Modal title="Systematisches Inhaltsverzeichnis" close={() => r.dialog('')}>
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void r
+            .saveDirectory({ systematicPage: page })
+            .then(() => r.goToContents(page))
+            .catch(alertError)
+        }}
+      >
+        <p>
+          {r.contentsPage
+            ? '„Inhaltsverzeichnis“ führt in diesem Buch zu PDF-Seite ' + r.contentsPage + '.'
+            : r.progress.active
+              ? 'Die Texterfassung läuft noch. Du kannst das Ziel auch selbst festlegen.'
+              : 'Die Überschrift wurde nicht gefunden. Gib die erste PDF-Seite des Verzeichnisses an oder nutze bei einem Scan die lokale OCR.'}
+        </p>
+        <div className="row wrap">
+          <label className="row">
+            PDF-Seite
+            <input
+              className="num"
+              type="number"
+              min={1}
+              max={r.book.count}
+              required
+              value={input}
+              onChange={(e) => set(e.target.value)}
+            />
+          </label>
+          <Btn onClick={() => set(String(r.v.page))}>Aktuelle Seite · {r.v.page}</Btn>
+        </div>
+        <div className="row wrap">
+          {r.systematicPage ? (
+            <Btn
+              icon={RotateCcw}
+              onClick={() =>
+                void r
+                  .saveDirectory({ systematicPage: undefined })
+                  .then(() => r.dialog(''))
+                  .catch(alertError)
+              }
+            >
+              Automatisch erkennen
+            </Btn>
+          ) : r.contentsPage ? (
+            <Btn onClick={() => r.goToContents()}>Erkanntes Ziel öffnen</Btn>
+          ) : null}
+          <i />
+          <Btn
+            type="submit"
+            className="primary"
+            disabled={!Number.isInteger(page) || page < 1 || page > r.book.count}
+          >
+            Speichern & öffnen
+          </Btn>
+        </div>
+      </form>
+    </Modal>
+  )
+}
 function Footer({ r }: { r: Workspace }) {
   const { v } = r
   const [input, set] = useState<string>()
@@ -711,6 +779,14 @@ function Footer({ r }: { r: Workspace }) {
       </small>
       <Btn icon={ChevronRight} label="Nächste Seite" onClick={() => r.step(1)} />
       <Btn icon={ChevronsRight} label="Ende" onClick={() => r.go(r.pages.at(-1)!)} />
+      <Btn
+        className="contentsJump"
+        icon={ListTree}
+        label="Inhaltsverzeichnis"
+        onClick={() => r.goToContents()}
+      >
+        <span>Inhaltsverzeichnis</span>
+      </Btn>
       <i />
       {r.sheetScale ? (
         <SheetZoom r={r} percent={Math.round(r.sheetScale * 100)} />

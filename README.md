@@ -36,8 +36,8 @@ Fehlt bei einem Scan die Textebene, wähle **Text dieser Seite erkennen**. Bei m
 | [Schreibkarte verschieben](docs/Schreibkarte.png) | Ziehe die Titelleiste mit den sechs Punkten an die gewünschte Stelle. Die [Kommentarkarte](docs/Randkarte.png) bewegst du im Seitenbereich hoch und runter. Auf schmalen Bildschirmen ziehst du ihren oberen Rand auf oder zu. Die Buchstelle bleibt gleich. Ein Doppelklick auf den Griff setzt die Karte zurück. Mit der Tastatur funktionieren am Griff die Pfeiltasten und **Pos1**. |
 | [Gestaltung zurücksetzen](docs/Kommentarstil.png) | Der runde Pfeil neben einem geänderten Wert stellt dessen Vorgabe wieder her. Unter **Kartengestaltung** oder **Werkzeug einstellen** setzt **Zurücksetzen** die gesamte Gestaltung auf die Vorgaben des Werkzeugs. Mit **Übernehmen** bestätigst du sie. Der Text und die Buchstelle bleiben erhalten. |
 | [Schrift ändern](docs/Notizschrift.png) | **Papier und Schrift** im Notizblatt oder **Kartengestaltung** am Textfeld, Freitext oder Kommentar öffnen. Neben Inter und Lora gibt es Playfair Display, Cormorant Garamond, Dancing Script und Caveat. Die Vorgabe für neue Blätter findest du unter **Einstellungen**. |
-| [Mit dem Stift schreiben](docs/Schreibgeraete.png) | **Bearbeiten → Stift** öffnen. Kugelschreiber, Füller, Bleistift oder Kalligrafiestift wählen. Unter **Werkzeug einstellen** zeigen die Schleifen, wie Glättung, Stärke und Deckkraft wirken. Bei einem vorhandenen Strich **Auswahl → Objekt einstellen** nutzen. |
-| [Handschrift in Text umwandeln](docs/Handschrift.png) | Auf der Buchseite oder dem Blatt [**Stift → Erkennen**](docs/Stift-Tablet.png) wählen. Einen Rahmen ganz um die gewünschten Striche ziehen, den Vorschlag prüfen und korrigieren. Schrift und Größe wählen und **Als Freitext übernehmen** anklicken. Ohne Haken bei **Ausgewählte Striche durch Text ersetzen** bleibt das Handgeschriebene daneben stehen. **Rückgängig** nimmt die gesamte Umwandlung zurück. |
+| [Mit dem Stift schreiben](docs/Stift-Tablet.png) | **Bearbeiten → Stift** öffnen und das Schreibgerät wählen. Der bunte Kreis hinter den Farbfeldern öffnet die freie Farbwahl. Mit dem Regler daneben stellst du die Strichstärke von 0,5 bis 20 pt ein. Unter [**Werkzeug einstellen**](docs/Schreibgeraete.png) siehst du die Wirkung von Glättung, Stärke und Deckkraft. |
+| [Handschrift in Text umwandeln](docs/Handschrift.png) | Auf der Buchseite oder dem Blatt **Weitere Werkzeuge → Handschrift erkennen** wählen. Einen Rahmen ganz um die gewünschten Striche ziehen, den Vorschlag prüfen und korrigieren. Schrift und Größe wählen und **Als Freitext übernehmen** anklicken. Ohne Haken bei **Ausgewählte Striche durch Text ersetzen** bleibt das Handgeschriebene daneben stehen. **Rückgängig** nimmt die gesamte Umwandlung zurück. |
 
 Die Erkennung läuft lokal und erfasst nur selbst gezeichnete Stiftstriche im Rahmen. Schreibe für gute Ergebnisse in getrennten Druckbuchstaben. Für reine Zahlen wähle **Ziffern**. Bei verbundener Schreibschrift kannst du **Ganze Zeilen (OCR)** ausprobieren. Die Ergebnisse können lückenhaft sein.
 
@@ -64,6 +64,18 @@ Die Erkennung läuft lokal und erfasst nur selbst gezeichnete Stiftstriche im Ra
 4. Über **Inhalt → Erstellen & bearbeiten** die PDF-Seiten des gedruckten Verzeichnisses eingeben, Vorschläge prüfen und übernehmen. Alternativ eine Überschrift im Buch auswählen. Für Bildstellen gibt es das Werkzeug **OCR-Bereich**. Das eingebettete Verzeichnis bleibt separat zugänglich.
 5. Über das **Notizblocksymbol** ein Blatt zur aktuellen Seite öffnen. Im Buch bietet **Notizen** auch Kapitelblätter. Mit **Text** schreiben, mit **Stift** zeichnen. Der [Papierkorb im Blatt](docs/Notizblatt-loeschen.png) fragt vor dem Löschen nach. **Rückgängig** holt das Blatt samt Text, Zeichnungen und Stickern zurück.
 6. Unter **Sammlungen → Neue Sammlung** einen Namen eingeben und **Speichern** wählen. Die offene Seite ist bereits eingetragen. Über [**+** und **−** neben dem Sammlungsnamen](docs/Sammeln.png) fügst du die aktuelle Seite direkt hinzu oder entfernst sie wieder.
+
+### Zum systematischen Inhaltsverzeichnis springen
+
+Unten neben **Ende** führt [**Inhaltsverzeichnis**](docs/Inhaltsverzeichnis.png) direkt zur Überschrift „Systematisches Inhaltsverzeichnis“. Die App prüft dein eigenes Verzeichnis, die PDF-Gliederung und die erfassten PDF- und OCR-Texte. Über **Zurück im Verlauf** kommst du zur vorherigen Buchstelle oder Sammlung.
+
+Fehlt die Überschrift, kannst du die PDF-Seite für dieses Buch angeben. Unter **Inhalt → Sprungziel festlegen** änderst du das Ziel oder schaltest mit **Automatisch erkennen** wieder auf die automatische Suche um.
+
+### Eigene Kapitel ordnen
+
+Markiere eine Überschrift im Buch und wähle **Als Kapitel hinzufügen** oder **Mehr → Unterkapitel**. Die App fügt den neuen Eintrag anhand der PDF-Seite und der Höhe der Textauswahl ein und hebt ihn rosa hervor.
+
+Unter [**Inhalt → Erstellen & bearbeiten**](docs/Kapitel-ordnen.png) verschiebst du einen Eintrag am gepunkteten Griff links. Alternativ fokussiere den Griff mit der Tabulatortaste und drücke ↑ oder ↓. Die Pfeile links und rechts dienen zum Aus- und Einrücken. **Übernehmen** speichert deine Reihenfolge.
 
 ### Nur bestimmte Buchseiten durchsuchen
 

@@ -127,7 +127,7 @@ export type Value =
   | Sticker
   | Preset
   | Collection
-  | { kind: 'toc'; items: Chapter[] }
+  | { kind: 'toc'; items: Chapter[]; systematicPage?: number }
   | { kind: 'labels'; items: Mapping[] }
   | { kind: 'position'; page: number; y: number }
   | { kind: 'ocr'; index: IndexPage }

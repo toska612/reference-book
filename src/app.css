@@ -286,9 +286,12 @@ i {
 .form label > input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']) {
   width: 100%;
 }
-.form label:not(.check, .field) {
+.form label:not(.check, .field, .row) {
   display: grid;
   gap: 6px;
+}
+.form label.row {
+  white-space: nowrap;
 }
 .form .field > input:not([type='checkbox']) {
   width: 50%;
@@ -683,6 +686,21 @@ footer.strip input {
 footer.strip small {
   padding-inline: 6px;
   white-space: nowrap;
+}
+.contentsJump {
+  color: var(--rose);
+  gap: 6px;
+  padding-inline: 10px;
+}
+@media (min-width: 860px) {
+  footer .contentsJump span {
+    display: inline;
+  }
+}
+@media (min-width: 800px) {
+  footer:not(:has(.sheetZoom)) .contentsJump span {
+    display: inline;
+  }
 }
 .reader:not(.tablet) footer.strip:has(.sheetZoom) {
   padding-block: 5px;
@@ -1970,9 +1988,71 @@ dialog p {
   align-items: flex-end;
 }
 .mapping label,
-.chapter input:first-child {
+.chapter input:first-of-type {
   flex: 1;
   min-width: 70px;
+}
+.chapterHint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--rose);
+}
+dialog[open]:has(.chapters) {
+  display: flex;
+  flex-direction: column;
+}
+.form:has(> .chapters) {
+  min-height: 0;
+  gap: 10px;
+}
+.form:has(> .chapters) p {
+  margin: 0;
+}
+.chapters {
+  position: relative;
+  overscroll-behavior: contain;
+  min-height: min(112px, 30dvh);
+}
+.chapters:empty {
+  min-height: 0;
+}
+.chapterGrip {
+  color: var(--muted);
+  touch-action: none;
+  cursor: grab;
+}
+.chapter.newChapter,
+.chapter.dragging {
+  border-radius: 12px;
+  background: var(--blush);
+}
+.chapter.newChapter input:first-of-type {
+  border-color: var(--rose);
+}
+.chapter.dragging {
+  position: relative;
+  z-index: 1;
+  opacity: 0.88;
+  box-shadow: var(--shadow);
+}
+.chapter.dragging .chapterGrip {
+  cursor: grabbing;
+  color: var(--rose);
+}
+.chapter[data-drop='before'] {
+  box-shadow: inset 0 3px var(--rose);
+}
+.chapter[data-drop='after'] {
+  box-shadow: inset 0 -3px var(--rose);
+}
+@media (max-width: 610px) {
+  .chapter input:first-of-type {
+    flex-basis: calc(100% - 52px);
+  }
+  .chapter .num {
+    width: 65px;
+  }
 }
 .mapping .field {
   display: block;
@@ -2555,7 +2635,8 @@ pre {
 .opacity output {
   font-size: 13px;
   font-weight: 600;
-  min-width: 42px;
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
 }
 .selectionInk {
   flex: 0 0 100%;
@@ -2826,7 +2907,7 @@ pre {
   .mainbar .docTitle {
     max-width: 15vw;
   }
-  .toolbar:has(.markerPalette) .markerPalette {
+  .toolbar:not(:has(select)):has(.markerPalette) .markerPalette {
     order: 10;
   }
 }

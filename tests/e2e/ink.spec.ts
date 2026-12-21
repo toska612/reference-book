@@ -176,6 +176,7 @@ async function handwrite(p: Page, paper: Locator) {
     await p.mouse.up()
   }
   await expect.poll(() => stored(p, 'mark')).toHaveLength(tracks.length)
+  await btn(p, 'Weitere Werkzeuge').click()
   await btn(p, 'Handschrift erkennen').click()
   await drag(p, paper, 34, 52, 219, 75)
   await expect(field(p, 'Erkannter Text')).toHaveValue('HALLO')
@@ -300,6 +301,7 @@ test('Tablet zeigt Freitext, Stiftoptionen und Lesetext ohne seitliches Schieben
   await load(p)
   await btn(p, 'Bearbeiten').tap()
   for (const name of ['Freitext', 'Stift', 'Handschrift erkennen']) {
+    if (name === 'Handschrift erkennen') await btn(p, 'Weitere Werkzeuge').tap()
     await btn(p, name).tap()
     expect(await p.locator('.toolbar').evaluate((bar) => bar.scrollWidth - bar.clientWidth)).toBe(0)
   }

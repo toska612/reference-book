@@ -31,6 +31,8 @@ import {
 import { current, db, items, pageKey, save, transaction, valueOf, type Head, type Clock } from './db'
 import {
   chapterAt,
+  isSystematicTitle,
+  systematicHeading,
   defaultSearch,
   label,
   matches,
@@ -60,6 +62,7 @@ export type ModalName =
   | 'more'
   | 'styles'
   | 'toc'
+  | 'contentsTarget'
   | 'labels'
   | 'ocr'
   | 'print'
@@ -156,7 +159,26 @@ export function useReader(props: ReaderProps) {
   const [bookmarkIds, setBookmarkIds] = useState<string[]>([])
   const stickers = useMemo(() => stickerLibrary(live), [live])
   const presets = items<Preset>(live, 'preset').sort((a, b) => a.order - b.order)
-  const own = items<Extract<Value, { kind: 'toc' }>>(live, 'toc')[0]?.items || []
+  const directory = items<Extract<Value, { kind: 'toc' }>>(live, 'toc')[0]
+  const own = directory?.items ?? []
+  const systematicPage = directory?.systematicPage
+  const [detected, setDetected] = useState<Pick<Chapter, 'page' | 'y'>>()
+  const contents = useMemo(
+    () =>
+      directory?.items.find((c) => isSystematicTitle(c.name)) ??
+      book.outline.find((c) => isSystematicTitle(c.name)) ??
+      detected,
+    [directory?.items, book.outline, detected],
+  )
+  const contentsPage = systematicPage ?? contents?.page
+  function saveDirectory(patch: { items: Chapter[] } | { systematicPage: number | undefined }) {
+    const key = id + ':toc'
+    return transaction(async () => {
+      const currentValue = current(await db.heads.get(key))
+      const previous = currentValue?.kind === 'toc' ? currentValue : { kind: 'toc' as const, items: [] }
+      await save(id, key, { ...previous, ...patch })
+    })
+  }
   const maps = items<Extract<Value, { kind: 'labels' }>>(live, 'labels')[0]?.items || []
   const toc = own.length ? own : book.outline
   const chapter = chapterAt(toc, v.page)
@@ -331,6 +353,15 @@ export function useReader(props: ReaderProps) {
     }
     b.current.push({ page: v.page, y: v.y, collection: v.collection })
     go(target.page, target.y, false, target.collection)
+  }
+  function goToContents(manual = systematicPage) {
+    const page = manual ?? contents?.page
+    if (!page || page > book.count) return dialog('contentsTarget')
+    window.dispatchEvent(new Event('flush'))
+    if (sheetScale) openSheet()
+    if (v.layout === 'grid') setLayout('single')
+    dialog('')
+    go(page, manual ? 0 : contents?.y)
   }
   function step(delta: number) {
     const i = pages.indexOf(v.page),
@@ -586,8 +617,11 @@ export function useReader(props: ReaderProps) {
   }
   function addHeading(depth: number) {
     const p = selectedText?.page || v.page
-    addCandidate({ page: p, depth, name: selectedText?.text || '', y: selectedText?.words[0]?.y ?? v.y })
+    const words = selectedText?.words
+    const y = words?.length ? Math.min(...words.map((w) => w.y)) : v.y
+    addCandidate({ page: p, depth, name: selectedText?.text || '', y })
     setText(null)
+    window.getSelection()?.removeAllRanges()
     dialog('toc')
   }
   function takePreset(p: Preset) {
@@ -665,6 +699,7 @@ export function useReader(props: ReaderProps) {
       let scans = 0,
         done = 0
       const order = forcePage ? [forcePage] : [...new Set([v.page, ...pagesOf(book.count)])]
+      let firstHeading: number | undefined
       for (const n of order) {
         if (signal.aborted) return
         setProgress({ done, scans, active: true, page: n })
@@ -682,6 +717,13 @@ export function useReader(props: ReaderProps) {
           )
           if (Math.abs(view.current.page - n) > 3) p.cleanup()
         }
+        if (signal.aborted) return
+        // Reuse the normal PDF/OCR indexing pass, even when reading a collection.
+        const heading = idx && n < (firstHeading ?? Infinity) && systematicHeading(idx.words)
+        if (heading) {
+          firstHeading = n
+          setDetected((prior) => (prior && prior.page < n ? prior : { page: n, y: heading.y }))
+        } else if (forcePage) setDetected((prior) => (prior?.page === n ? undefined : prior))
         if (!idx?.words.length && !idx?.ocr) scans++
         done++
         if (done % 4 === 0) await pause(15)
@@ -786,6 +828,10 @@ export function useReader(props: ReaderProps) {
     stickers,
     presets,
     own,
+    systematicPage,
+    contentsPage,
+    goToContents,
+    saveDirectory,
     maps,
     toc,
     chapter,

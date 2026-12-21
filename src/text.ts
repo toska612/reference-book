@@ -173,11 +173,41 @@ export function label(page: number, original: string[], maps: Mapping[]) {
   const n = m.first + page - m.page
   return m.prefix + (m.format === 'i' ? roman(n).toLowerCase() : m.format === 'I' ? roman(n) : String(n))
 }
+const chapterPosition = (a: Chapter, b: Chapter) => a.page - b.page || (a.y ?? 0) - (b.y ?? 0)
 export function chapterAt(toc: Chapter[], p: number, y = Infinity) {
   return toc
     .filter((t) => t.page < p || (t.page === p && (t.y || 0) <= y))
-    .sort((a, b) => a.page - b.page || (a.y || 0) - (b.y || 0))
+    .sort(chapterPosition)
     .at(-1)
+}
+// Anchor a new selection to its nearest predecessor without undoing manual moves.
+export function insertChapter(list: Chapter[], chapter: Chapter) {
+  let after = -1
+  for (const [i, entry] of list.entries()) {
+    const position = chapterPosition(entry, chapter)
+    if (position > 0 || (position === 0 && entry.depth > chapter.depth)) continue
+    if (after < 0 || chapterPosition(entry, list[after]) >= 0) after = i
+  }
+  return [...list.slice(0, after + 1), chapter, ...list.slice(after + 1)]
+}
+
+// Match the heading itself, not a reference in running text or another directory.
+export function isSystematicTitle(title: string) {
+  const text = title
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/^\s*(?:[ivxlcdm]+|\d+)[.)\s]+/, '')
+  return text.replace(/[\s\u00ad‐‑–—.\-:]/g, '') === 'systematischesinhaltsverzeichnis'
+}
+export function systematicHeading(words: Word[]) {
+  if (!words.some((w) => /sys|^sy?$/i.test(w.s))) return
+  const lines = byLine(words)
+  for (let i = 0; i < lines.length; i++) {
+    const text = extract(lines[i])
+    if (!/s\s*y\s*s/i.test(text)) continue
+    if (isSystematicTitle(text) || (lines[i + 1] && isSystematicTitle(text + extract(lines[i + 1]))))
+      return lines[i][0]
+  }
 }
 export function suggestions(index: IndexPage, printed: boolean, lookup: (s: string) => number) {
   const lines = byLine(index.words),

@@ -26,7 +26,6 @@ import {
   Volume2,
   BookmarkPlus,
   MoreHorizontal,
-  ScanText,
   ImageDown,
   NotebookPen,
   MousePointer,
@@ -91,19 +90,28 @@ const others: Tool[] = [
   'zoom',
   'lens',
   'ocr',
+  'inkText',
 ]
-function MarkerPalette({ r, mark }: { r: Workspace; mark?: Item<Mark> }) {
-  const { color, alpha } = mark || r.markerStyle
+const penColors = [...markerColors.slice(0, 4), ['Tinte', colors[4]], ['Altrosa', colors[5]]]
+function InkPalette({ r, mark, pen = false }: { r: Workspace; mark?: Item<Mark>; pen?: boolean }) {
+  const { color, alpha, width } = mark || (pen ? r.style : r.markerStyle)
+  const palette = pen ? penColors : markerColors
+  const colorLabel = pen ? 'Stiftfarbe' : 'Markerfarbe'
+  const sliderLabel = pen ? 'Strichstärke' : 'Deckkraft'
   const pointer = useRef(-1)
   const [preview, setPreview] = useState<number>()
-  const opacity = preview ?? Math.round(alpha * 100)
+  const value = preview ?? (pen ? width : Math.round(alpha * 100))
+  const formatted = pen ? value.toLocaleString('de') + ' pt' : value + ' %'
   function change(delta: Partial<Style>) {
-    r.changeMarker(delta, mark)?.catch(alertError)
+    if (!pen) r.changeMarker(delta, mark)?.catch(alertError)
+    else if (mark) void r.styleMarks(mark, delta).catch(alertError)
+    else r.changeStyle(delta, 'pen')
   }
-  const custom = !markerColors.some(([, c]) => c === color)
+  const setValue = (n: number) => change(pen ? { width: n } : { alpha: n / 100 })
+  const custom = !palette.some(([, c]) => c === color)
   return (
-    <div className="markerPalette" role="group" aria-label="Markerfarbe">
-      {markerColors.map(([name, c]) => (
+    <div className="markerPalette" role="group" aria-label={colorLabel}>
+      {palette.map(([name, c]) => (
         <button
           key={c}
           className={'swatch ' + (color === c ? 'chosen' : '')}
@@ -112,34 +120,43 @@ function MarkerPalette({ r, mark }: { r: Workspace; mark?: Item<Mark> }) {
           aria-pressed={color === c}
           onClick={() => change({ color: c })}
         >
-          <span style={{ background: c }}>{color === c && <Check size={16} strokeWidth={2.6} />}</span>
+          <span style={{ background: c }}>
+            {color === c && (
+              <Check
+                size={16}
+                strokeWidth={2.6}
+                color={colors.slice(4).includes(c) ? 'white' : undefined}
+              />
+            )}
+          </span>
         </button>
       ))}
       <label
         className={'customInk ' + (custom ? 'chosen' : '')}
         style={{ color }}
-        title="Eigene Markerfarbe"
+        title={'Eigene ' + colorLabel}
       >
         <input
           type="color"
-          aria-label="Eigene Markerfarbe"
+          aria-label={'Eigene ' + colorLabel}
           value={color}
           onChange={(e) => change({ color: e.target.value })}
         />
         <Plus size={15} />
       </label>
-      <label className="opacity" title="Deckkraft">
+      <label className="opacity" title={sliderLabel}>
         <input
           type="range"
-          min={5}
-          max={Math.max(60, Math.round(alpha * 100))}
-          step={5}
-          value={opacity}
-          aria-label="Deckkraft"
+          min={pen ? 0.5 : 5}
+          max={pen ? 20 : Math.max(60, Math.round(alpha * 100))}
+          step={pen ? 0.5 : 5}
+          value={value}
+          aria-label={sliderLabel}
+          aria-valuetext={formatted}
           onChange={(e) => {
             const next = +e.target.value
             if (e.target.hasPointerCapture?.(pointer.current)) setPreview(next)
-            else change({ alpha: next / 100 })
+            else setValue(next)
           }}
           onPointerDown={(e) => {
             pointer.current = e.pointerId
@@ -147,14 +164,18 @@ function MarkerPalette({ r, mark }: { r: Workspace; mark?: Item<Mark> }) {
           }}
           onLostPointerCapture={(e) => {
             if (preview !== undefined) {
-              change({ alpha: +e.currentTarget.value / 100 })
+              setValue(+e.currentTarget.value)
               setPreview(undefined)
             }
           }}
         />
-        <output>{opacity} %</output>
+        <output>{formatted}</output>
       </label>
-      <Reset compact label="Textmarker" reset={() => change(styleFor('marker'))} />
+      <Reset
+        compact
+        label={pen ? 'Stift · Gestaltung' : 'Textmarker'}
+        reset={() => change(styleFor(pen ? 'pen' : 'marker'))}
+      />
     </div>
   )
 }
@@ -200,16 +221,6 @@ export function Toolbar({ r }: { r: Workspace }) {
       </Btn>
       <b className="split" />
       <div className="toolOptions">
-        {(tool === 'pen' || tool === 'inkText') && (
-          <Btn
-            label="Handschrift erkennen"
-            icon={ScanText}
-            active={tool === 'inkText'}
-            onClick={() => r.choose(tool === 'inkText' ? 'pen' : 'inkText')}
-          >
-            Erkennen
-          </Btn>
-        )}
         {tool === 'inkText' && <small className="inkHint">Rahmen um deine Handschrift ziehen</small>}
         {tool === 'pen' && (
           <select
@@ -231,8 +242,8 @@ export function Toolbar({ r }: { r: Workspace }) {
         )}
         {configurable && (
           <>
-            {tool === 'marker' ? (
-              <MarkerPalette r={r} mark={m} />
+            {tool === 'marker' || tool === 'pen' ? (
+              <InkPalette r={r} mark={m} pen={tool === 'pen'} />
             ) : (
               colors.map((c) => (
                 <button
@@ -250,10 +261,12 @@ export function Toolbar({ r }: { r: Workspace }) {
               ))
             )}
             <Btn label="Werkzeug einstellen" icon={SlidersHorizontal} onClick={() => r.dialog('styles')}>
-              {['free', 'comment', 'text'].includes(tool) ? (m || r.style).size : (m || r.style).width}{' '}
-              pt
+              {tool !== 'pen' &&
+                (['free', 'comment', 'text'].includes(tool)
+                  ? (m || r.style).size
+                  : (m || r.style).width) + ' pt'}
             </Btn>
-            {tool !== 'marker' && (
+            {tool !== 'marker' && tool !== 'pen' && (
               <Reset
                 compact
                 label={tools[tool] + ' · Gestaltung'}
@@ -742,7 +755,7 @@ export function Context({ r }: { r: Workspace }) {
       <div className="context floating wrap row">
         {sel.words.length > 0 && (
           <div className="selectionInk">
-            <MarkerPalette r={r} />
+            <InkPalette r={r} />
           </div>
         )}
         <Btn
@@ -820,7 +833,7 @@ export function Context({ r }: { r: Workspace }) {
   return (
     <div className="context floating row wrap">
       <strong>{tools[m.tool]}</strong>
-      {m.tool === 'marker' && !r.v.drawing && <MarkerPalette r={r} mark={m} />}
+      {m.tool === 'marker' && !r.v.drawing && <InkPalette r={r} mark={m} />}
       {['text', 'free', 'comment'].includes(m.tool) && (
         <Btn icon={Type} label="Text bearbeiten" onClick={() => r.edit(m.id)} />
       )}

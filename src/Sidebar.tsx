@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   FileText,
   List,
+  ListTree,
   Bookmark,
   NotebookPen,
   Layers,
@@ -17,8 +18,7 @@ import {
   Trash2,
   Pencil,
   Star,
-  ArrowUp,
-  ArrowDown,
+  GripVertical,
   ScanText,
   ImagePlus,
   CornerUpLeft,
@@ -41,7 +41,7 @@ import {
 import { sortStickers, stickerOrders } from './stickers'
 import { Thumbnail } from './Surface'
 import { save } from './db'
-import { chapterAt, pageSummary, readPages, suggestions } from './text'
+import { chapterAt, insertChapter, pageSummary, readPages, suggestions } from './text'
 import {
   clamp,
   bookmarkColor,
@@ -60,6 +60,7 @@ import { picture, tablet } from './native'
 import { StickerRemoval, type StickerSelection } from './StickerRemoval'
 import { collectionSheets } from './collectionNotes'
 import { CollectionSheetPicker } from './SheetCollections'
+import { useChapterDrag } from './useChapterDrag'
 
 const panels = {
   toc: ['Inhalt', List],
@@ -378,7 +379,7 @@ type Props = { r: Workspace; filter: string }
 function Toc({ r, filter }: Props) {
   const [closed, set] = useState<number[]>([])
   const list = r.source === 'own' ? r.own : r.book.outline
-  const active = chapterAt(list, r.v.page)
+  const active = chapterAt(list, r.v.page, r.v.y + 1) ?? list.find((c) => c.page === r.v.page)
   let hide = Infinity
   return (
     <>
@@ -402,6 +403,9 @@ function Toc({ r, filter }: Props) {
       <Btn icon={FileText} onClick={() => r.dialog('labels')}>
         Seiten zuordnen
       </Btn>
+      <Btn icon={ListTree} onClick={() => r.dialog('contentsTarget')}>
+        Sprungziel festlegen
+      </Btn>
       {list.length === 0 && (
         <p>Kein Eintrag. Übernimm eine Textauswahl als Kapitel oder prüfe Vorschläge aus dem Buch.</p>
       )}
@@ -409,18 +413,20 @@ function Toc({ r, filter }: Props) {
         if (c.depth <= hide) hide = Infinity
         if (hide !== Infinity && !filter) return
         if (closed.includes(i)) hide = c.depth
-        const relevant = r.collection
-          ? r.pages.find(
-              (p) =>
-                p >= c.page && p < (list.slice(i + 1).find((n) => n.depth <= c.depth)?.page ?? Infinity),
-            )
-          : c.page
+        let relevant: number | undefined = c.page
+        if (r.collection && !r.pages.includes(c.page)) {
+          const end = list.slice(i + 1).find((n) => n.depth <= c.depth)?.page ?? Infinity
+          relevant = r.pages.find((p) => p > c.page && p < end)
+        }
         if (!relevant || !contains(c.name, filter)) return
         return (
           <div key={i} className="line" style={{ paddingLeft: c.depth * 10 }}>
             {list[i + 1]?.depth > c.depth && (
               <Btn
-                label="Unterkapitel"
+                label={
+                  (closed.includes(i) ? 'Unterkapitel einblenden · ' : 'Unterkapitel ausblenden · ') +
+                  c.name
+                }
                 icon={closed.includes(i) ? ChevronRight : ChevronDown}
                 onClick={() => set(closed.includes(i) ? closed.filter((x) => x !== i) : [...closed, i])}
               />
@@ -1150,7 +1156,9 @@ export function LabelDialog({ r }: { r: Workspace }) {
   )
 }
 export function TocDialog({ r }: { r: Workspace }) {
-  const [list, set] = useState<Chapter[]>([...r.own, ...(r.candidate ? [r.candidate] : [])])
+  const [list, set] = useState<Chapter[]>(() =>
+    r.candidate ? insertChapter(r.own, r.candidate) : r.own,
+  )
   const [input, edit] = useState(String(r.v.page)),
     [status, msg] = useState(''),
     running = useRef(false)
@@ -1170,7 +1178,7 @@ export function TocDialog({ r }: { r: Workspace }) {
       found.push(...suggestions(idx, printed, (t) => r.lookup(t)))
     }
     const add = found.filter((c) => !list.some((a) => a.page === c.page && a.name === c.name))
-    set([...list, ...add])
+    set((previous) => [...previous, ...add])
     running.current = false
     msg(
       add.length
@@ -1179,23 +1187,33 @@ export function TocDialog({ r }: { r: Workspace }) {
     )
   }
   function move(i: number, k: number) {
-    const a = [...list]
-    a.splice(k, 0, ...a.splice(i, 1))
-    set(a)
+    set((current) => {
+      const a = [...current]
+      a.splice(k, 0, ...a.splice(i, 1))
+      return a
+    })
   }
+  const drag = useChapterDrag(move)
+  useEffect(() => {
+    drag.list.current?.querySelector('.newChapter')?.scrollIntoView({ block: 'nearest' })
+  }, [])
   return (
     <Modal title="Eigenes Inhaltsverzeichnis" close={() => r.dialog('')} wide>
       <div className="form">
         <p>
-          Erkennung nutzt die bereits erfassten Seiten. Das Verzeichnis der PDF bleibt erhalten. Ziele
-          sind PDF-Seiten und der Abstand von oben in Punkten.
+          Die Suche nutzt bereits erfasste Seiten. Das ursprüngliche PDF-Verzeichnis bleibt erhalten.
         </p>
         <div className="row wrap">
-          <input
-            aria-label="Gedrucktes Verzeichnis auf PDF-Seiten"
-            value={input}
-            onChange={(e) => edit(e.target.value)}
-          />
+          <label className="row">
+            PDF-Seiten
+            <input
+              aria-label="Gedrucktes Verzeichnis auf PDF-Seiten"
+              size={13}
+              placeholder="z. B. 2–5"
+              value={input}
+              onChange={(e) => edit(e.target.value)}
+            />
+          </label>
           <Btn onClick={() => scan(true).catch(alertError)}>Verzeichnis erkennen</Btn>
           <Btn onClick={() => scan(false).catch(alertError)}>Überschriften suchen</Btn>
           <Btn
@@ -1208,12 +1226,30 @@ export function TocDialog({ r }: { r: Workspace }) {
           </Btn>
         </div>
         {status && <p>{status}</p>}
-        <div className="scrollList">
+        {list.length > 0 && (
+          <small className="chapterHint">
+            <GripVertical size={17} />
+            Am Griff ziehen oder mit ↑ und ↓ verschieben. Die Zahlen zeigen PDF-Seite und Abstand von
+            oben in Punkten.
+          </small>
+        )}
+        <div className="scrollList chapters" ref={drag.list}>
           {list.map((c, i) => {
             const change = (delta: Partial<Chapter>) =>
               set(list.map((a, j) => (j === i ? { ...a, ...delta } : a)))
             return (
-              <div key={i} className="chapter" style={{ paddingLeft: c.depth * 12 }}>
+              <div
+                key={i}
+                className={'chapter' + (r.candidate === c ? ' newChapter' : '')}
+                style={{ paddingLeft: c.depth * 12 }}
+              >
+                <Btn
+                  label={'Verschieben · ' + (c.name || 'Kapitel ' + (i + 1))}
+                  className="chapterGrip"
+                  icon={GripVertical}
+                  aria-keyshortcuts="ArrowUp ArrowDown"
+                  {...drag.handle(i)}
+                />
                 <input
                   aria-label="Kapitelname"
                   value={c.name}
@@ -1247,13 +1283,6 @@ export function TocDialog({ r }: { r: Workspace }) {
                   disabled={c.depth > 7}
                   onClick={() => change({ depth: c.depth + 1 })}
                 />
-                <Btn label="Nach oben" icon={ArrowUp} disabled={!i} onClick={() => move(i, i - 1)} />
-                <Btn
-                  label="Nach unten"
-                  icon={ArrowDown}
-                  disabled={i === list.length - 1}
-                  onClick={() => move(i, i + 1)}
-                />
                 <Btn label="Entfernen" icon={Trash2} onClick={() => set(list.filter((a) => a !== c))} />
               </div>
             )
@@ -1273,11 +1302,15 @@ export function TocDialog({ r }: { r: Workspace }) {
           <Btn
             className="primary"
             disabled={list.some((c) => !c.name.trim() || c.page < 1 || c.page > r.book.count)}
-            onClick={async () => {
-              await save(r.id, r.id + ':toc', { kind: 'toc', items: list })
-              r.setSource('own')
-              r.panel('toc')
-            }}
+            onClick={() =>
+              void r
+                .saveDirectory({ items: list })
+                .then(() => {
+                  r.setSource('own')
+                  r.panel('toc')
+                })
+                .catch(alertError)
+            }
           >
             Übernehmen
           </Btn>

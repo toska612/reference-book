@@ -111,7 +111,7 @@ const value = z.discriminatedUnion('kind', [
     kind: z.literal('labels'),
     items: z.array(z.object({ page, first: number, format: str, prefix: str })),
   }),
-  z.object({ kind: z.literal('toc'), items: chapter.array() }),
+  z.object({ kind: z.literal('toc'), items: chapter.array(), systematicPage: page.optional() }),
   z.object({ kind: z.literal('ocr'), index }),
   z.object({ kind: z.literal('position'), page, y: number }),
 ])
