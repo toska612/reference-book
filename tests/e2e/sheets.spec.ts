@@ -336,6 +336,8 @@ test('Linksklick setzt die Schreibmarke auf dem ersten Blatt neben und unter Zei
   })
   await place(350, 425)
   await place(30, 505)
+  // The second click must reach row 20, even before typing commits the blank lines.
+  await expect(editor(p)).toHaveValue(/Daneben\n{14}$/)
   await p.keyboard.type('Darunter')
   // Click into an already existing blank line, leaving the following text in place.
   await place(324, 336)
@@ -368,6 +370,28 @@ test('Linksklick setzt die Schreibmarke auf dem ersten Blatt neben und unter Zei
   await btn(p, 'Notizblatt').click()
   await expect(editor(p)).toHaveValue(saved)
   expect(await stored(p, 'mark')).toEqual(objects)
+})
+
+test('Doppelklick wählt ein Wort, ein Klick ins leere Blatt lässt es stehen', async ({ page: p }) => {
+  await load(p)
+  await btn(p, 'Notizblatt').click()
+  const input = editor(p)
+  await input.fill('Meine Blumen')
+  const z = (await sheet(p).boundingBox())!.width / 595
+  const word = { position: { x: 100 * z, y: 42 * z } }
+  await input.dblclick(word)
+  const selected = () =>
+    input.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))
+  expect(await selected()).toBe('Blumen')
+  await input.click({ position: { x: 100 * z, y: 210 * z } })
+  expect(await selected()).toBe('')
+  await expect(input).toHaveValue('Meine Blumen' + '\n'.repeat(7))
+  await input.blur()
+  await expect(input).toHaveValue('Meine Blumen')
+  await input.dblclick(word)
+  await p.keyboard.type('Rosen')
+  await input.blur()
+  await expect.poll(async () => (await stored(p, 'sheet'))[0].text).toBe('Meine Rosen')
 })
 
 test('Blatt manuell verlängern, unten zeichnen und Sticker nach Neustart und im Export wiederfinden', async ({
@@ -484,6 +508,9 @@ test('Auf dem Tablet angetippte Zeile der Verlängerung wird erst beim Tippen ge
     await editor(p).blur()
     expect(await stored(p, 'sheet')).toMatchObject([{ text: 'Erste Zeile' }])
     await tap()
+    const preview = await editor(p).inputValue()
+    expect(preview).toMatch(/^Erste Zeile\n{34,}$/)
+    await expect(editor(p)).toHaveJSProperty('selectionStart', preview.length)
     await p.keyboard.insertText('Zweite Hälfte')
     await editor(p).blur()
     await expect

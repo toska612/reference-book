@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent as ReactMouse,
   type PointerEvent as ReactPointer,
 } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -1014,8 +1015,9 @@ function SheetInput({
     field.setRangeText('', gap.at, limit, 'preserve')
     previewGap(undefined)
   }
-  function placeCaret(field: HTMLTextAreaElement, clientX: number, clientY: number) {
-    if (!editing || field.selectionStart !== field.selectionEnd) return
+  function placeCaret(e: ReactMouse<HTMLTextAreaElement>) {
+    if (!editing || e.button !== 0 || e.shiftKey) return
+    const { currentTarget: field, clientX, clientY } = e
     const box = field.getBoundingClientRect()
     const scale = A4.w / box.width
     const y = (clientY - box.top) * scale
@@ -1024,10 +1026,20 @@ function SheetInput({
     const currentRows = Math.round((copy.offsetHeight - 2 * sheetInset.y) / pitch)
     const maxRows = Math.floor((field.clientHeight - 2 * sheetInset.y) / pitch)
     const row = Math.min(maxRows, 1 + Math.floor((y - sheetInset.y) / pitch))
-    let at = field.selectionStart
-    if (gap && at > gap.at) at = Math.max(gap.at, at - gap.padding.length)
     const rows = Math.max(0, row - currentRows)
-    if (rows) at = text.length
+    // On Windows a press below the text can move the selection into the last
+    // line or select its last word. Handle blank paper before that native edit.
+    // Touch generates mousedown only after a tap, so swiping can still scroll.
+    let at = field.selectionStart
+    if (rows) {
+      if (e.type !== 'mousedown') return
+      e.preventDefault()
+      field.focus({ preventScroll: true })
+      at = text.length
+    } else {
+      if (e.type !== 'click' || field.selectionStart !== field.selectionEnd) return
+      if (gap && at > gap.at) at = Math.max(gap.at, at - gap.padding.length)
+    }
     let padding = '\n'.repeat(rows)
     // Let the browser position the caret inside existing text. Beyond the end
     // of a line, allow typing beside artwork without moving any objects.
@@ -1140,7 +1152,8 @@ function SheetInput({
         tabIndex={editing ? 0 : -1}
         value={gap ? text.slice(0, gap.at) + gap.padding + text.slice(gap.at) : text}
         style={style}
-        onClick={(e) => placeCaret(e.currentTarget, e.clientX, e.clientY)}
+        onMouseDown={placeCaret}
+        onClick={placeCaret}
         onSelect={(e) => followSelection(e.currentTarget)}
         onKeyDown={(e) => {
           if (gap?.padding && e.key === 'Backspace' && !e.nativeEvent.isComposing) {
