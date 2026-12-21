@@ -790,6 +790,25 @@ footer.strip .sheetZoom input {
 .entry small {
   color: var(--rose);
 }
+.noteEntry {
+  gap: 0;
+  padding: 2px 4px 4px;
+}
+.noteEntry small {
+  flex: 1;
+  padding-left: 8px;
+  overflow-wrap: anywhere;
+}
+.noteEntry button.icon {
+  min-width: 44px;
+  height: 44px;
+}
+.sideList .noteEntry button:not(.icon) {
+  flex: none;
+  min-height: 44px;
+  padding-block: 4px;
+  line-height: 1.45;
+}
 .bookmarkEdit {
   display: grid;
   grid-template-columns: auto auto 1fr;

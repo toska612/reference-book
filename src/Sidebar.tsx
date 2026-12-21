@@ -647,31 +647,11 @@ function Notes({ r, filter }: Props) {
         )
           return
         return (
-          <div key={m.id} className="entry">
-            <small>
-              {kind(m)} · S. {r.printed(m.page)}
-            </small>
+          <div key={m.id} className="entry noteEntry">
             <div className="line">
-              <Btn
-                onClick={() => {
-                  r.go(m.page, m.kind === 'mark' && !m.sheet ? Math.max(0, m.y - 75) : 0)
-                  r.showFlow(false)
-                  if (m.kind === 'sheet') r.openSheet(m)
-                  else if (m.tool === 'comment' && !m.sheet) r.showComment(m)
-                  else {
-                    if (m.sheet) r.openSheet(r.sheets.find((s) => s.id === m.sheet))
-                    r.choose('select')
-                    r.select(m.id)
-                    if (m.text) r.edit(m.id)
-                  }
-                }}
-              >
-                {m.kind === 'mark' && m.tool === 'comment' ? (
-                  <span className="noteText">{name}</span>
-                ) : (
-                  name.slice(0, 70)
-                )}
-              </Btn>
+              <small>
+                {kind(m)} · S. {r.printed(m.page)}
+              </small>
               {m.kind === 'sheet' && (
                 <Btn
                   icon={Layers}
@@ -689,6 +669,28 @@ function Notes({ r, filter }: Props) {
                 }}
               />
             </div>
+            <Btn
+              onClick={() => {
+                r.go(m.page, m.kind === 'mark' && !m.sheet ? Math.max(0, m.y - 75) : 0)
+                r.showFlow(false)
+                if (m.kind === 'sheet') r.openSheet(m)
+                else if (m.tool === 'comment' && !m.sheet) r.showComment(m)
+                else {
+                  if (m.sheet) r.openSheet(r.sheets.find((s) => s.id === m.sheet))
+                  r.choose('select')
+                  r.select(m.id)
+                  if (m.text) r.edit(m.id)
+                }
+              }}
+            >
+              {m.kind === 'sheet' ? (
+                name
+              ) : m.tool === 'comment' ? (
+                <span className="noteText">{name}</span>
+              ) : (
+                name.slice(0, 70)
+              )}
+            </Btn>
           </div>
         )
       })}

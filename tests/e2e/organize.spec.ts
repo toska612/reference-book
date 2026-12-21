@@ -53,6 +53,43 @@ test('Notizen im Hauptmenü zeigt und durchsucht nur die Blätter, der Kommentar
   await expect(p.locator('.sideList .entry')).toHaveCount(1)
 })
 
+test('In der schmalen Notizliste stehen die Aktionen über dem vollständigen Blatttitel', async ({
+  page: p,
+}) => {
+  await load(p)
+  const name = 'Wie unterscheiden sich die Blüten von Wiesenklee und Weißklee auf der Wiese?'
+  await btn(p, 'Notizblatt').click()
+  await field(p, 'Blatttitel').fill(name)
+  await btn(p, 'Blatt schließen').click()
+  await btn(p, 'Notizen').click()
+  await drag(p, p.locator('.sidebar .grip'), 5, 120, -50, 0)
+  const entry = p.locator('.sidebar .entry')
+  const title = entry.getByRole('button', { name, exact: true })
+  await expect(title).toHaveText(name)
+  const box = (await title.boundingBox())!
+  expect(box.width).toBeGreaterThan((await entry.boundingBox())!.width * 0.9)
+  const assign = btn(p, 'Sammlungen für „' + name + '“')
+  const remove = entry.getByRole('button', { name: 'Entfernen' })
+  for (const action of [assign, remove]) {
+    const icon = (await action.boundingBox())!
+    expect(icon.y + icon.height).toBeLessThanOrEqual(box.y)
+    expect(Math.min(icon.width, icon.height)).toBeGreaterThanOrEqual(44)
+  }
+  await assign.click()
+  await expect(p.getByRole('dialog')).toContainText(name)
+  await btn(p, 'Fertig').click()
+  await remove.click()
+  await expect(p.getByRole('dialog', { name: 'Notizblatt löschen?' })).toContainText(name)
+  await btn(p, 'Abbrechen').click()
+  await title.click()
+  await expect(field(p, 'Blatttitel')).toHaveValue(name)
+  const compound = 'Finanzdienstleistungsaufsichtsgesetz'
+  await field(p, 'Blatttitel').fill(compound)
+  await btn(p, 'Blatt schließen').click()
+  await expect(entry).toContainText(compound)
+  expect(await entry.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+})
+
 test('Blattsymbol einer Doppelseite öffnet alle Blätter genau dieser Seite trotz alter Filter', async ({
   page: p,
 }) => {

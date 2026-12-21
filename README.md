@@ -81,6 +81,8 @@ Im [Hauptmenü unter **Notizen**](docs/Notizen-Buecher.png) siehst du nach der B
 
 Der linke Reiter [**Notizen**](docs/Notizen-Seitenleiste.png) öffnet sich mit **Art → Notizblatt** und **Bereich → Alle Seiten**. Wähle unter **Art** die Option **Alle**, um auch Kommentare, Markierungen und Zeichnungen zu sehen.
 
+Mit einem Klick auf den Titel öffnest du das Blatt. Rechts neben der Seitenzahl kannst du es über das Ebenensymbol einer Sammlung zuordnen oder mit dem Papierkorb nach Bestätigung löschen.
+
 Das kleine Symbol oben rechts auf der Buchseite öffnet und schließt ein einzelnes Blatt. Bei mehreren Blättern öffnet es links die [Auswahl für diese Seite](docs/Notizblaetter-Seite.png). **Bereich** steht auf **Aktuelle Seite**, **Art** auf **Notizblatt**. Das gilt auch für die angeklickte Hälfte einer Doppelseite. Ein erneuter Klick auf das Symbol mit der Anzahl setzt frühere Suchbegriffe und Farbfilter zurück.
 
 ### Seiten für ein Thema sammeln
