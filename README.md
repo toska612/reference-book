@@ -105,6 +105,12 @@ Mit **×** oder dem **Notizblocksymbol** schließt du das Fenster. Es bleibt bei
 - Im Sammlungseditor öffnet **Notizblätter** die [Auswahl für das ganze Buch](docs/Blatt-Auswahl.png). Suche nach Titel, Text oder Seite, setze die Häkchen und wähle **Übernehmen** und **Speichern**.
 - Fügst du ein einzelnes Blatt von einer weiteren Buchseite hinzu, kommt die Seite mit. Andere bereits vorhandene Blätter dieser Seite bleiben abgewählt. Beim Entfernen eines Blatts aus der Sammlung bleiben seine Buchseite und das Originalblatt erhalten. Änderst du das Blatt, siehst du die Änderung im Buch und in allen zugeordneten Sammlungen.
 
+### Buchseiten einer Sammlung als PDF speichern
+
+Wähle im Hauptmenü **Sammlungen** und dann dein Buch. Neben jeder Sammlung steht [**Als PDF**](docs/Sammlungen-PDF-Auswahl.png). Ab der ersten Buchseite kannst du die [Vorschau](docs/Sammlung-als-PDF.png) öffnen, einzelne Seiten auswählen, blättern und hineinzoomen. Mit **PDF speichern** erhältst du alle Seiten dieser Sammlung einmal in Buchreihenfolge.
+
+Die PDF enthält das Druckbild der Buchseiten mit deinen Markierungen, Zeichnungen und Stickern. Randkommentare lassen sich in PDF-Programmen mit Kommentarfunktion öffnen. Wie beim normalen Buchdruck werden die Seiten als Bilder ausgegeben. Die durchsuchbare Textebene bleibt im Original. Deine Notizblätter kannst du separat speichern.
+
 ### Notizen als PDF speichern
 
 1. Öffne **Notizen als PDF** im Hauptmenü und wähle das Buch aus.
@@ -119,7 +125,9 @@ Die Leseansicht beginnt auf geeigneten breiten Flächen mit einer zentrierten Ti
 
 Ziehe die Trennlinie zum Notizblatt, um die Breite zu ändern. In [schmalen Fenstern](docs/Notizblatt-hoch.png) lässt sich die Höhe am Griff über dem Blatt einstellen. Die App merkt sich beide Größen pro Buch auf diesem Gerät und passt Einzel- und Doppelseiten, Doppelseiten mit einzelner Titelseite und das Raster an den freien Platz an. Der gespeicherte Lesezoom bleibt beim Einpassen erhalten. Du kannst weiterhin gezielt hineinzoomen.
 
-Über dem [vergrößerten Notizblatt](docs/Notizblatt-gross.png) stehen der Titel und die Werkzeuge **Text** und **Stift** mittig. Beim Scrollen bewegen sich Papier, Text, Sticker und Zeichnungen gemeinsam. Das gilt auch beim Wechsel zwischen **Lesen** und **Auswahl**.
+Das [vergrößerte Notizblatt](docs/Notizblatt-gross.png) hat eine einzige Werkzeugzeile. Links über **T** änderst du Papier und Schrift. Klicke neben **Text** auf den Titel, um ihn zu bearbeiten. Rechts stehen die Sammlungen, **+**, Verkleinern und Schließen. Nach dem Verkleinern erreichst du wieder **Zur Buchstelle** und den Papierkorb.
+
+Wähle **Text** und klicke auf die gewünschte Zeile, auch neben oder unter einem Sticker oder einer Zeichnung. Auf Blättern mit solchen Objekten kannst du mit dem Klick auch den Einzug setzen. Die App speichert Leerzeilen und Einzug erst beim Schreiben. Mit **Auswahl** kannst du Objekte wieder verschieben. Beim Scrollen bewegen sich Papier, Text, Sticker und Zeichnungen gemeinsam.
 
 Im Vollbild steuerst du unten rechts den **Notizblatt-Zoom** mit **−**, **+** oder dem Schieberegler von **40 bis 300 %**. Ein Klick auf die Prozentanzeige mit dem Rückstellpfeil aktiviert wieder die automatische Größe. [Auf dem Tablet](docs/Notizblatt-Zoom-Tablet.png) kannst du auch mit zwei Fingern zoomen, am Rechner mit **Strg** oder **⌘** und dem Mausrad. Die App merkt sich die Vergrößerung für die Notizblätter des Buchs auf diesem Gerät. Sobald du das Blatt verkleinerst oder schließt, steuert die Leiste wieder die PDF.
 

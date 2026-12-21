@@ -419,60 +419,66 @@ export function SheetPane({ r }: { r: Workspace }) {
         </>
       ) : (
         <>
-          <div className="row sheetBar sheetHeading" style={barWidth}>
-            <Btn
-              label="Papier und Schrift"
-              icon={Type}
-              active={settings}
-              onClick={() => show(!settings)}
-            />
-            <input
-              aria-label="Blatttitel"
-              className="title"
-              key={sheet.id}
-              defaultValue={sheet.name}
-              onChange={(e) => (pendingTitle.current = e.target.value)}
-              onBlur={(e) => {
-                e.target.value = e.target.value.trim() || sheet.name
-                flushTitle()
-              }}
-            />
-            <div className="sheetActions">
+          <div className="sheetBar sheetControls" style={barWidth}>
+            <div className="sheetHeading">
               <Btn
-                label="Notizblatt löschen"
-                icon={Trash2}
-                onClick={() => r.confirmSheetRemoval(sheet)}
+                label="Papier und Schrift"
+                icon={Type}
+                active={settings}
+                onClick={() => show(!settings)}
               />
-              <Btn
-                label={big ? 'Notizblatt verkleinern' : 'Notizblatt vergrößern'}
-                icon={big ? Minimize2 : Maximize2}
-                onClick={() => enlarge(!big)}
+              <input
+                aria-label="Blatttitel"
+                className="title"
+                key={sheet.id}
+                defaultValue={sheet.name}
+                onChange={(e) => (pendingTitle.current = e.target.value)}
+                onBlur={(e) => {
+                  e.target.value = e.target.value.trim() || sheet.name
+                  flushTitle()
+                }}
               />
-              <Btn label="Blatt schließen" icon={X} onClick={() => r.openSheet()} />
             </div>
-          </div>
-          <div className="row sheetBar sheetTools" style={barWidth}>
-            <Btn
-              active={r.tool === 'read' && r.editingSheet}
-              onClick={() => {
-                r.choose('read')
-                r.setEditingSheet(true)
-              }}
-              icon={Type}
-            >
-              Text
-            </Btn>
-            <Btn active={r.tool === 'pen'} onClick={() => r.choose('pen')} icon={PenLine}>
-              Stift
-            </Btn>
-            <div className="sheetActions">
+            <div className="sheetTools">
               <Btn
-                label="Notizblatt zu Sammlungen hinzufügen oder entfernen"
-                icon={Layers}
-                disabled={!!r.draft}
-                onClick={() => r.manageSheet(sheet)}
-              />
-              <Btn icon={Plus} label="Weiteres Blatt" onClick={() => r.note()} />
+                active={r.tool === 'read' && r.editingSheet}
+                onClick={() => {
+                  r.choose('read')
+                  r.setEditingSheet(true)
+                }}
+                icon={Type}
+              >
+                Text
+              </Btn>
+              <Btn active={r.tool === 'pen'} onClick={() => r.choose('pen')} icon={PenLine}>
+                Stift
+              </Btn>
+            </div>
+            <div className="sheetActions">
+              <div className="sheetAdd">
+                <Btn
+                  label="Notizblatt zu Sammlungen hinzufügen oder entfernen"
+                  icon={Layers}
+                  disabled={!!r.draft}
+                  onClick={() => r.manageSheet(sheet)}
+                />
+                <Btn icon={Plus} label="Weiteres Blatt" onClick={() => r.note()} />
+              </div>
+              <div className="sheetWindow">
+                {!big && (
+                  <Btn
+                    label="Notizblatt löschen"
+                    icon={Trash2}
+                    onClick={() => r.confirmSheetRemoval(sheet)}
+                  />
+                )}
+                <Btn
+                  label={big ? 'Notizblatt verkleinern' : 'Notizblatt vergrößern'}
+                  icon={big ? Minimize2 : Maximize2}
+                  onClick={() => enlarge(!big)}
+                />
+                <Btn label="Blatt schließen" icon={X} onClick={() => r.openSheet()} />
+              </div>
             </div>
           </div>
           {r.collection && r.pageSheets.length > 1 && (
@@ -562,9 +568,11 @@ export function SheetPane({ r }: { r: Workspace }) {
               )}
             </div>
           </div>
-          <Btn onClick={() => r.go(sheet.page)}>
-            S. {r.printed(sheet.page)} · {sheet.paper} · Zur Buchstelle
-          </Btn>
+          {!big && (
+            <Btn onClick={() => r.go(sheet.page)}>
+              S. {r.printed(sheet.page)} · {sheet.paper} · Zur Buchstelle
+            </Btn>
+          )}
         </>
       )}
     </aside>

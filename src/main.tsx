@@ -40,7 +40,7 @@ import { importPDF, loadPDF, type PDF } from './pdf'
 import { Reader, KeySettings } from './Reader'
 import { SectionArt } from './SectionArt'
 import { SheetCollections } from './SheetCollections'
-import { CollectionExport } from './CollectionExport'
+import { collectionCount, CollectionExport } from './CollectionExport'
 import { sheetOrder } from './collectionNotes'
 import {
   Btn,
@@ -609,18 +609,15 @@ function App() {
                         const id = b.id
                         if (exporting && a.kind === 'collection')
                           return (
-                            <CollectionExport
-                              key={a.id}
-                              book={b}
-                              collection={a}
-                              sheets={exportSheets ?? []}
-                            />
+                            <div key={a.id} className="row libraryEntry">
+                              <CollectionExport book={b} collection={a} sheets={exportSheets ?? []} />
+                            </div>
                           )
                         return (
                           <div key={a.id} className="row libraryEntry">
                             <Btn
                               icon={navigation[nav]}
-                              className={a.kind === 'sheet' ? 'entry sheetEntry' : 'entry'}
+                              className={a.kind === 'bookmark' ? 'entry' : 'entry sheetEntry'}
                               onClick={() =>
                                 open(
                                   id,
@@ -636,30 +633,28 @@ function App() {
                                 )
                               }
                             >
-                              {a.kind === 'sheet' ? (
+                              {a.kind === 'bookmark' ? (
+                                <>
+                                  {name.slice(0, 80)}
+                                  <i />
+                                  <small>{b.title}</small>
+                                </>
+                              ) : (
                                 <span>
                                   {name}
                                   <small>
-                                    {b.title} · PDF-Seite {a.page}
+                                    {a.kind === 'sheet'
+                                      ? b.title + ' · PDF-Seite ' + a.page
+                                      : collectionCount(a)}
                                   </small>
-                                </span>
-                              ) : (
-                                <>
-                                  {name.slice(0, 80)}
                                   {description && (
                                     <span className="collectionSummary">{description}</span>
                                   )}
-                                  <i />
-                                  <small>
-                                    {b.title}
-                                    {a.kind === 'collection' &&
-                                      !a.pages.length &&
-                                      ' · Noch keine Seiten'}
-                                  </small>
-                                </>
+                                </span>
                               )}
                               <ChevronRight size={16} />
                             </Btn>
+                            {a.kind === 'collection' && <CollectionExport book={b} collection={a} />}
                             {a.kind === 'sheet' && (
                               <Btn
                                 icon={Layers}

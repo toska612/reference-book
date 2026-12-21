@@ -1615,40 +1615,72 @@ button.pageBadge {
   background: none;
   font-size: 18px;
   width: 100%;
+  text-overflow: ellipsis;
 }
 .sheetBar {
   margin-inline: auto;
   width: 100%;
 }
-.sheetActions {
+.sheetControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 4px;
+  align-items: center;
+}
+.sheetHeading,
+.sheetTools,
+.sheetAdd,
+.sheetWindow,
+.sheetPane.big .sheetActions {
   display: flex;
+  align-items: center;
   gap: 4px;
-  margin-left: auto;
+}
+.sheetTools button {
+  padding-inline: 9px;
+}
+.sheetActions {
+  display: contents;
+}
+.sheetPane:not(.big) .sheetWindow {
+  grid-area: 1 / 2;
+}
+.sheetPane:not(.big) .sheetTools {
+  grid-area: 2 / 1 / 3 / 3;
+  justify-self: start;
+}
+.sheetPane:not(.big) .sheetAdd {
+  grid-area: 2 / 2;
+}
+.sheetAdd,
+.sheetPane.big .sheetActions {
+  justify-self: end;
+}
+.sheetPane.big .sheetControls {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.sheetPane.big .title {
+  text-align: right;
+}
+@container sheet (max-width: 555px) {
+  .sheetPane.big .sheetControls {
+    grid-template-columns: minmax(96px, 1fr) auto auto;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .sheetTools svg {
+    display: none;
+  }
+  .sheetTools button {
+    min-width: 44px;
+    padding-inline: 5px;
+  }
 }
 .sheetPane.big > .setting,
 .sheetPane.big > .reset {
   max-width: 640px;
   width: 100%;
   margin-inline: auto;
-}
-@container sheet (min-width: 510px) {
-  .sheetHeading {
-    display: grid;
-    grid-template-columns: 1fr minmax(0, 2fr) 1fr;
-  }
-  .sheetHeading > button {
-    justify-self: start;
-  }
-  .sheetHeading .title {
-    text-align: center;
-  }
-  .sheetTools {
-    display: grid;
-    grid-template-columns: 1fr auto auto 1fr;
-  }
-  .sheetTools::before {
-    content: '';
-  }
 }
 .sheetGap {
   display: grid;
@@ -1661,9 +1693,6 @@ button.pageBadge {
 }
 .sheetPane > .row {
   gap: 4px;
-}
-.sheetPane > .row > button:not(.icon) {
-  padding-inline: 9px;
 }
 .pageSheetPicker {
   width: min(100%, 640px);
@@ -1761,6 +1790,8 @@ button.pageBadge {
   overflow: hidden;
   background: transparent;
   color: #49323d;
+  cursor: text;
+  caret-color: #9e4768;
   resize: none;
   outline: none;
   border-radius: 0;
@@ -2673,6 +2704,13 @@ pre {
 .libraryEntry .entry {
   flex: 1;
   min-width: 0;
+}
+.collectionPdf {
+  flex: none;
+  min-height: 44px;
+  background: var(--soft);
+  color: var(--rose);
+  border: 1px solid var(--line);
 }
 .libraryEntry .sheetEntry {
   flex-direction: row;

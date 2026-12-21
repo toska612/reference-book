@@ -144,6 +144,47 @@ test('einzelne Blätter auf derselben Seite auswählen, neu zuordnen und aus ein
   await expect(text(p)).toHaveValue('Privat')
 })
 
+test('Sammlungen exportiert nur gewählte Buchseiten in Buchreihenfolge mit Randkommentaren', async ({
+  page: p,
+}) => {
+  await load(p)
+  await btn(p, 'Bearbeiten').click()
+  for (const n of [1, 2, 6]) {
+    await pageNo(p, n)
+    await btn(p, 'Kommentar').click()
+    await p.locator('[data-page="' + n + '"]').click({ position: { x: 140, y: 175 } })
+    await field(p, 'Notiztext').fill('Randnotiz für Seite ' + n)
+    await btn(p, 'Kommentar schließen').click()
+  }
+  await add(p, 1, 'Eigenes Blatt', 'Separater Export')
+  await collect(p, 'Sommer', [6, 1, 4])
+  await fromHome(p, 'Sammlungen')
+  const action = btn(p, 'Sammlung als PDF · Sommer')
+  await action.click()
+  await expect(p.locator('.preview canvas')).toBeVisible({ timeout: 15000 })
+  const index = p.locator('.exportSheets button')
+  await expect(index).toHaveText(['Seite 1', 'Seite 4', 'Seite 6'])
+  await btn(p, 'Nächste Druckseite').click()
+  await expect(index.nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await index.last().click()
+  await expect(p.locator('.exportBar')).toContainText('3 / 3')
+  await btn(p, 'Vorschau vergrößern').click()
+  await expect(btn(p, 'Ganze Seite anzeigen')).toBeVisible()
+  const file = await download(p, 'PDF speichern')
+  const pdf = await getDocument({ data: new Uint8Array(await readFile(file)) }).promise
+  expect(pdf.numPages).toBe(3)
+  for (const [i, n] of [1, 4, 6].entries()) {
+    const page = await pdf.getPage(i + 1)
+    const comments = await page.getAnnotations()
+    expect(comments.map((a) => a.contentsObj.str)).toEqual(n === 4 ? [] : ['Randnotiz für Seite ' + n])
+  }
+  await pdf.loadingTask.destroy()
+  await btn(p, 'Schließen').click()
+  await expect(action).toBeVisible()
+  await p.locator('.libraryEntry .entry').click()
+  await expect(text(p)).toHaveValue('Separater Export')
+})
+
 test('PDF-Vorschau und Download enthalten nur die zugehörigen Blätter mit Seitenbezug und Fortsetzung', async ({
   page: p,
 }) => {

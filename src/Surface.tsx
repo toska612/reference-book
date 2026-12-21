@@ -779,7 +779,15 @@ export function Surface({
           )}
         {read && words && !grid && <TextLayer words={words} />}
         {read && p && !grid && <Links p={p} r={r} />}
-        {sheet && <SheetInput r={r} sheet={sheet} editing={!!textEdit} measure={onTextHeight!} />}
+        {sheet && (
+          <SheetInput
+            r={r}
+            sheet={sheet}
+            editing={!!textEdit}
+            hasArtwork={marks.length > 0}
+            measure={onTextHeight!}
+          />
+        )}
         {area && <div className="crop" style={boxStyle(area)} />}
         {active && (
           <div
@@ -898,41 +906,74 @@ function SheetInput({
   r,
   sheet,
   editing,
+  hasArtwork,
   measure,
 }: {
   r: Workspace
   sheet: Item<Sheet>
   editing: boolean
+  hasArtwork: boolean
   measure: (height: number) => void
 }) {
   const mirror = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const reveal = useRef(false)
-  // Tapping below the last line on an extension moves the caret there. Only
-  // commit the intervening line breaks when the user actually starts typing.
-  const [spacer, space] = useState('')
-  function placeCaret(field: HTMLTextAreaElement, clientY: number) {
-    // On touch, the browser can focus offset zero even when tapping far below the text.
-    if (field.selectionStart !== field.selectionEnd) return
+  // Preview blank rows and indentation in the input only. The measuring copy,
+  // saved text and export don't include them until the first actual edit.
+  const [gap, previewGap] = useState<{ at: number; padding: string }>()
+  function followSelection(field: HTMLTextAreaElement) {
+    if (!gap?.padding) return
+    const { selectionStart: start, selectionEnd: end } = field
+    const limit = gap.at + gap.padding.length
+    if (start === end && start >= gap.at && start <= limit) {
+      if (start < limit) previewGap({ at: gap.at, padding: gap.padding.slice(0, start - gap.at) })
+      return
+    }
+    // Moving back into real text (e.g. Ctrl+Home) abandons the preview.
+    // Preserve native selections across its removal, including drag and Ctrl+A.
+    field.setRangeText('', gap.at, limit, 'preserve')
+    previewGap(undefined)
+  }
+  function placeCaret(field: HTMLTextAreaElement, clientX: number, clientY: number) {
+    if (!editing || field.selectionStart !== field.selectionEnd) return
     const box = field.getBoundingClientRect()
-    const y = ((clientY - box.top) * A4.w) / box.width
-    if (y < A4.h && !spacer) return
+    const scale = A4.w / box.width
+    const y = (clientY - box.top) * scale
     const pitch = lineHeight(sheet)
-    const currentRows = Math.round((mirror.current!.offsetHeight - 2 * sheetInset.y) / pitch)
+    const copy = mirror.current!
+    const currentRows = Math.round((copy.offsetHeight - 2 * sheetInset.y) / pitch)
     const maxRows = Math.floor((field.clientHeight - 2 * sheetInset.y) / pitch)
     const row = Math.min(maxRows, 1 + Math.floor((y - sheetInset.y) / pitch))
-    const gap = y < A4.h ? 0 : Math.max(0, row - currentRows)
-    if (gap === spacer.length) return
-    const pos = gap ? text.length + gap : Math.min(field.selectionStart, text.length)
-    space('\n'.repeat(gap))
-    caret.current = pos
+    let at = field.selectionStart
+    if (gap && at > gap.at) at = Math.max(gap.at, at - gap.padding.length)
+    const rows = Math.max(0, row - currentRows)
+    if (rows) at = text.length
+    let padding = '\n'.repeat(rows)
+    // Let the browser position the caret inside existing text. Beyond the end
+    // of a line, allow typing beside artwork without moving any objects.
+    if (hasArtwork && (at === text.length || text[at] === '\n')) {
+      let end = sheetInset.x
+      if (!rows && at && text[at - 1] !== '\n') {
+        const range = document.createRange()
+        range.setStart(copy.firstChild!, at - 1)
+        range.setEnd(copy.firstChild!, at)
+        end = (range.getBoundingClientRect().right - box.left) * scale
+      }
+      const x = Math.min((clientX - box.left) * scale, A4.w - sheetInset.x - sheet.size)
+      if (x - end > sheet.size) {
+        const ctx = document.createElement('canvas').getContext('2d')!
+        const style = getComputedStyle(field)
+        ctx.font = style.fontSize + ' ' + style.fontFamily
+        padding += ' '.repeat(Math.round((x - end) / ctx.measureText(' ').width))
+      }
+    }
+    if (padding || gap) previewGap({ at, padding })
   }
-  const caret = useRef<number | undefined>(undefined)
   useLayoutEffect(() => {
-    if (caret.current === undefined) return
-    input.current!.setSelectionRange(caret.current, caret.current)
-    caret.current = undefined
-  }, [spacer])
+    if (!gap) return
+    const pos = gap.at + gap.padding.length
+    input.current!.setSelectionRange(pos, pos)
+  }, [gap])
   const [draft, set] = useState<string>(),
     text = draft ?? sheet.text,
     latest = useRef(sheet.text),
@@ -1017,21 +1058,28 @@ function SheetInput({
         aria-label="Notizblatt-Text"
         readOnly={!editing}
         tabIndex={editing ? 0 : -1}
-        value={text + spacer}
+        value={gap ? text.slice(0, gap.at) + gap.padding + text.slice(gap.at) : text}
         style={style}
-        onClick={(e) => placeCaret(e.currentTarget, e.clientY)}
+        onClick={(e) => placeCaret(e.currentTarget, e.clientX, e.clientY)}
+        onSelect={(e) => followSelection(e.currentTarget)}
+        onKeyDown={(e) => {
+          if (gap?.padding && e.key === 'Backspace' && !e.nativeEvent.isComposing) {
+            e.preventDefault()
+            previewGap({ at: gap.at, padding: gap.padding.slice(0, -1) })
+          }
+        }}
         onScroll={(e) => {
           if (e.currentTarget.scrollTop) e.currentTarget.scrollTop = 0
         }}
         onChange={(e) => {
           dirty.current = true
           reveal.current = true
-          space('')
+          previewGap(undefined)
           latest.current = e.target.value
           set(e.target.value)
         }}
         onBlur={() => {
-          space('')
+          previewGap(undefined)
           flush()
         }}
       />

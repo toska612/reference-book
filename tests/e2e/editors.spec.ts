@@ -60,6 +60,8 @@ test('Randkarte bleibt beim Verschieben in ihrer Spalte und passt sich dem Table
   expect(moved.y).toBeCloseTo(start.y + 94, 0)
   expect((await icon.boundingBox())!.y).toBeCloseTo(anchor.y, 0)
   await p.setViewportSize({ width: 820, height: 1180 })
+  // The resize observer clears the desktop offset when the card becomes a drawer.
+  await handle.click({ trial: true })
   const tablet = (await handle.boundingBox())!
   await drag(p, handle, 20, 20, -30, -85)
   const after = (await handle.boundingBox())!

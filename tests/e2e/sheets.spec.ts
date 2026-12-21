@@ -21,7 +21,7 @@ async function dimensions(p: Page) {
     const center = (r: DOMRect) => r.x + r.width / 2
     const paper = rect('.surface')
     return {
-      title: Math.abs(center(rect('.title')) - center(paper)),
+      titleGap: rect('.sheetTools').left - rect('.title').right,
       tools: Math.abs(
         (rect('.sheetTools button:first-child').left + rect('.sheetTools button:nth-child(2)').right) /
           2 -
@@ -32,6 +32,53 @@ async function dimensions(p: Page) {
     }
   })
 }
+
+test('Im Vollbild bleibt nur eine Zeile mit Titel, Werkzeugen und Fensteraktionen', async ({
+  page: p,
+}) => {
+  await load(p)
+  await btn(p, 'Notizblatt').click()
+  const pane = p.locator('.sheetPane')
+  const link = pane.getByRole('button', { name: /Zur Buchstelle/ })
+  const remove = btn(p, 'Notizblatt löschen')
+  await expect(link).toBeVisible()
+  await expect(remove).toBeVisible()
+  await btn(p, 'Notizblatt vergrößern').click()
+  await expect(link).toHaveCount(0)
+  await expect(remove).toHaveCount(0)
+  const title = field(p, 'Blatttitel')
+  await title.fill('Sommer auf der Wiese')
+  await title.blur()
+  for (const width of [1440, 820, 540]) {
+    await p.setViewportSize({ width, height: 900 })
+    const buttons = pane.locator('.sheetBar button, .sheetBar input')
+    const boxes = await buttons.evaluateAll((list) =>
+      list.map((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect()
+        return { name: el.getAttribute('aria-label'), left: x, right: x + width, mid: y + height / 2 }
+      }),
+    )
+    expect(boxes.map((b) => b.name)).toEqual([
+      'Papier und Schrift',
+      'Blatttitel',
+      'Text',
+      'Stift',
+      'Notizblatt zu Sammlungen hinzufügen oder entfernen',
+      'Weiteres Blatt',
+      'Notizblatt verkleinern',
+      'Blatt schließen',
+    ])
+    for (const [i, b] of boxes.entries()) {
+      expect(Math.abs(b.mid - boxes[0].mid)).toBeLessThan(1)
+      expect(b.left).toBeGreaterThanOrEqual(i ? boxes[i - 1].right : 0)
+      expect(b.right).toBeLessThanOrEqual(width)
+    }
+  }
+  await btn(p, 'Notizblatt verkleinern').click()
+  await expect(title).toHaveValue('Sommer auf der Wiese')
+  await expect(link).toBeVisible()
+  await expect(remove).toBeVisible()
+})
 
 test('Seitliches Notizblatt bleibt an der Scrollgrenze ruhig, auch nach dem Verkleinern', async ({
   page: p,
@@ -110,7 +157,7 @@ test('Im Vollbild zoomt nur das Notizblatt und die PDF behält Zoom und Ausschni
   await slider.fill('300')
   await expect.poll(width).toBeCloseTo(1785, 0)
   await expect(btn(p, 'Notizblatt heranzoomen')).toBeDisabled()
-  expect((await dimensions(p)).title).toBeLessThan(2)
+  expect((await dimensions(p)).titleGap).toBeCloseTo(4)
   await slider.fill('40')
   await expect.poll(width).toBeCloseTo(238, 0)
   await expect(btn(p, 'Notizblatt herauszoomen')).toBeDisabled()
@@ -183,7 +230,7 @@ test('Tablet steuert den Blattzoom mit zwei Fingern und der Fußleiste', async (
   }
 })
 
-test('Großes Blatt zentriert Titel und Werkzeuge. Text, Papier und Sticker scrollen zusammen', async ({
+test('Großes Blatt zentriert die Werkzeuge. Text, Papier und Sticker scrollen zusammen', async ({
   page: p,
 }) => {
   await p.setViewportSize({ width: 1912, height: 904 })
@@ -204,8 +251,8 @@ test('Großes Blatt zentriert Titel und Werkzeuge. Text, Papier und Sticker scro
     await p.setViewportSize({ width, height: 904 })
     await expect
       .poll(async () => {
-        const { title, tools, bar } = await dimensions(p)
-        return Math.max(title, tools, bar)
+        const { titleGap, tools, bar } = await dimensions(p)
+        return Math.max(Math.abs(titleGap - 4), tools, bar)
       })
       .toBeLessThan(3)
     const panel = (await p.locator('.sidebar').boundingBox())!
@@ -243,6 +290,84 @@ test('Großes Blatt zentriert Titel und Werkzeuge. Text, Papier und Sticker scro
   expect(pdf.text).toContain('Unter dem Bild')
   expect(pdf.text).not.toContain('Fortsetzung')
   expect((await stored(p, 'sheet'))[0].text.endsWith('\n'.repeat(27))).toBe(true)
+})
+
+test('Linksklick setzt die Schreibmarke auf dem ersten Blatt neben und unter Zeichnungen und Stickern', async ({
+  page: p,
+}) => {
+  await load(p)
+  await btn(p, 'Notizblatt').click()
+  await editor(p).fill('Anfang')
+  await btn(p, 'Sticker').click()
+  await btn(p, 'Schleife').click()
+  await sheet(p).click({ position: { x: 85, y: 97 } })
+  await btn(p, 'Auswahl aufheben').click()
+  await p.locator('.sheetTools').getByRole('button', { name: 'Stift' }).click()
+  await drag(p, sheet(p), 50, 130, 105, 17)
+  await expect.poll(() => stored(p, 'mark')).toHaveLength(2)
+  const objects = await stored(p, 'mark')
+  await type(p)
+  const place = async (x: number, y: number) => {
+    const scale = (await sheet(p).boundingBox())!.width / 595
+    await editor(p).click({ position: { x: x * scale, y: y * scale } })
+    await expect(editor(p)).toBeFocused()
+  }
+  await place(260, 200)
+  await editor(p).blur()
+  await expect(editor(p)).toHaveValue('Anfang')
+  expect(await stored(p, 'sheet')).toMatchObject([{ text: 'Anfang' }])
+  await place(260, 200)
+  await editor(p).press('Backspace')
+  await editor(p).blur()
+  await expect(editor(p)).toHaveValue('Anfang')
+  await place(300, 240)
+  await editor(p).press('Control+Home')
+  await editor(p).press('Shift+End')
+  await p.keyboard.type('Titel')
+  await expect(editor(p)).toHaveValue('Titel')
+  await place(375, 155)
+  await p.keyboard.type('Daneben')
+  await editor(p).blur()
+  await expect(editor(p)).toHaveValue(/^Titel\n{4,} {20,}Daneben$/)
+  await btn(p, 'Notizblatt vergrößern').click()
+  await field(p, 'Notizblatt-Zoom').fill('180')
+  await paper(p).evaluate((el) => {
+    el.scrollTop = 470
+  })
+  await place(350, 425)
+  await place(30, 505)
+  await p.keyboard.type('Darunter')
+  // Click into an already existing blank line, leaving the following text in place.
+  await place(324, 336)
+  await p.keyboard.type('Dazwischen')
+  await editor(p).blur()
+  const saved = await editor(p).inputValue()
+  expect(saved).toMatch(/Daneben\n+ +Dazwischen\n+Darunter$/)
+  // Measure where the characters landed on paper, independently of zoom and scroll.
+  const positions = await sheet(p).evaluate((el) => {
+    const copy = el.querySelector('.sheetMeasure')!
+    const box = el.getBoundingClientRect()
+    return ['Daneben', 'Darunter', 'Dazwischen'].map((word) => {
+      const range = document.createRange()
+      const at = copy.textContent!.indexOf(word)
+      range.setStart(copy.firstChild!, at)
+      range.setEnd(copy.firstChild!, at + 1)
+      const rect = range.getBoundingClientRect()
+      return [
+        ((rect.x - box.x) * 595) / box.width,
+        ((rect.y + rect.height / 2 - box.y) * 595) / box.width,
+      ]
+    })
+  })
+  expect(Math.abs(positions[0][0] - 375)).toBeLessThan(6)
+  expect(Math.abs(positions[0][1] - 155)).toBeLessThan(14)
+  expect(Math.abs(positions[1][1] - 505)).toBeLessThan(14)
+  expect(Math.abs(positions[2][0] - 324)).toBeLessThan(6)
+  expect(Math.abs(positions[2][1] - 336)).toBeLessThan(14)
+  await btn(p, 'Blatt schließen').click()
+  await btn(p, 'Notizblatt').click()
+  await expect(editor(p)).toHaveValue(saved)
+  expect(await stored(p, 'mark')).toEqual(objects)
 })
 
 test('Blatt manuell verlängern, unten zeichnen und Sticker nach Neustart und im Export wiederfinden', async ({
