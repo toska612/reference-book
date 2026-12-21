@@ -79,7 +79,9 @@ Die Vorschau zeigt die gewählten PDF-Seiten. In einer Sammlung berücksichtigt 
 
 Im [Hauptmenü unter **Notizen**](docs/Notizen-Buecher.png) siehst du nach der Buchauswahl ausschließlich die Notizblätter dieses Buchs, sortiert nach PDF-Seite und Blatttitel. Die Suche findet auch Text auf den Blättern. Ein Klick öffnet das Blatt an der zugehörigen Buchstelle.
 
-Das kleine Symbol oben rechts auf der Buchseite öffnet und schließt ein einzelnes Blatt. Bei mehreren Blättern öffnet es links die [Auswahl für diese Seite](docs/Notizblaetter-Seite.png). **Bereich** steht auf **Aktuelle Seite**, **Art** auf **Notizblatt**. Das gilt auch für die angeklickte Hälfte einer Doppelseite. Ein erneuter Klick auf das Symbol mit der Anzahl setzt frühere Suchbegriffe und Farbfilter zurück. Über den Reiter **Notizen** im Buch erreichst du weiterhin alle Anmerkungen.
+Der linke Reiter [**Notizen**](docs/Notizen-Seitenleiste.png) öffnet sich mit **Art → Notizblatt** und **Bereich → Alle Seiten**. Wähle unter **Art** die Option **Alle**, um auch Kommentare, Markierungen und Zeichnungen zu sehen.
+
+Das kleine Symbol oben rechts auf der Buchseite öffnet und schließt ein einzelnes Blatt. Bei mehreren Blättern öffnet es links die [Auswahl für diese Seite](docs/Notizblaetter-Seite.png). **Bereich** steht auf **Aktuelle Seite**, **Art** auf **Notizblatt**. Das gilt auch für die angeklickte Hälfte einer Doppelseite. Ein erneuter Klick auf das Symbol mit der Anzahl setzt frühere Suchbegriffe und Farbfilter zurück.
 
 ### Seiten für ein Thema sammeln
 

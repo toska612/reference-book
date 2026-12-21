@@ -40,8 +40,17 @@ test('Notizen im Hauptmenü zeigt und durchsucht nur die Blätter, der Kommentar
   await expect(field(p, 'Notizblatt-Text')).toHaveValue('Bestäubung im Juni')
   await btn(p, 'Blatt schließen').click()
   await btn(p, 'Notizen').click()
+  await expect(field(p, 'Bereich')).toHaveValue('Alle Seiten')
+  await expect(field(p, 'Art')).toHaveValue('Notizblatt')
+  await expect(p.locator('.sideList .entry')).toHaveCount(1)
+  await expect(p.locator('.sideList .entry')).toContainText('Notizblatt · 2')
+  await field(p, 'Art').selectOption('Alle')
   await expect(p.locator('.sidebar .noteText')).toHaveText('Randvermerk')
   await expect(p.locator('.sideList .entry')).toHaveCount(3)
+  await btn(p, 'Inhalt').click()
+  await btn(p, 'Notizen').click()
+  await expect(field(p, 'Art')).toHaveValue('Notizblatt')
+  await expect(p.locator('.sideList .entry')).toHaveCount(1)
 })
 
 test('Blattsymbol einer Doppelseite öffnet alle Blätter genau dieser Seite trotz alter Filter', async ({
@@ -90,7 +99,9 @@ test('Blattsymbol einer Doppelseite öffnet alle Blätter genau dieser Seite tro
   await btn(p, 'Blatt schließen').click()
   await btn(p, 'Notizen').click()
   await expect(field(p, 'Bereich')).toHaveValue('Alle Seiten')
-  await expect(field(p, 'Art')).toHaveValue('Alle')
+  await expect(field(p, 'Art')).toHaveValue('Notizblatt')
+  await expect(entries).toHaveCount(3)
+  await field(p, 'Art').selectOption('Alle')
   await expect(entries).toHaveCount(4)
 })
 

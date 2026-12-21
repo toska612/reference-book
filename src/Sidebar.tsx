@@ -599,7 +599,7 @@ function PdfNotes({ r, filter, scope }: Props & { scope: string }) {
   )
 }
 function Notes({ r, filter }: Props) {
-  const [type, set] = useState(r.sheetListKey ? 'Notizblatt' : 'Alle'),
+  const [type, set] = useState('Notizblatt'),
     [color, colour] = useState('Alle'),
     [scope, limit] = useState(r.sheetListKey ? 'Aktuelle Seite' : 'Alle Seiten')
   const visibleSheets = new Set(r.sheets.map((s) => s.id))

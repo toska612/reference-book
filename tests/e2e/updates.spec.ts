@@ -358,6 +358,7 @@ test('Randkarte schließt sofort, bleibt außerhalb des Textes und folgt Zoom, B
   await expect(fieldText).toHaveValue(text)
   await btn(p, 'Kommentar schließen').click()
   await btn(p, 'Notizen').click()
+  await field(p, 'Art').selectOption('Kommentar')
   await p.getByPlaceholder('Notizen durchsuchen …').fill('SCHLUSSWORT')
   await expect(p.locator('.noteText')).toHaveText(text)
   await btn(p, 'Scananzeige').click()
