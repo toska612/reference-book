@@ -4,6 +4,8 @@ import { Layers, Minus, Plus, Check, NotebookPen } from 'lucide-react'
 import { db, items, displayHeads } from './db'
 import { type Book, type Collection, type Item, type Sheet } from './model'
 import { assignSheet, chooseSheets, collectionSheets } from './collectionNotes'
+import { FilterSearch } from './FilterSearch'
+import { contains, emptyFilter } from './searchTerms'
 import { Btn, Modal, failure } from './ui'
 import type { Workspace } from './workspace'
 
@@ -111,12 +113,9 @@ export function CollectionSheetPicker({ r, close }: { r: Workspace; close: () =>
   const [chosen, setChosen] = useState(
     () => new Set(collectionSheets(r.draft!, r.allSheets).map((s) => s.id)),
   )
-  const [filter, setFilter] = useState('')
+  const [filter, setFilter] = useState(emptyFilter)
   const list = r.allSheets.filter((s) =>
-    [s.name, s.text, r.printed(s.page), s.page]
-      .join(' ')
-      .toLocaleLowerCase('de')
-      .includes(filter.trim().toLocaleLowerCase('de')),
+    contains([s.name, s.text, r.printed(s.page), s.page].join(' '), filter),
   )
   return (
     <Modal title="Notizblätter auswählen" close={close}>
@@ -125,12 +124,11 @@ export function CollectionSheetPicker({ r, close }: { r: Workspace; close: () =>
           Alle Blätter der gewählten Seiten sind zunächst dabei. Wählst du ein weiteres Blatt aus, kommt
           seine Buchseite dazu.
         </small>
-        <input
-          type="search"
-          aria-label="Notizblätter durchsuchen"
+        <FilterSearch
+          label="Notizblätter durchsuchen"
           placeholder="Titel, Text oder Seite …"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          filter={filter}
+          set={setFilter}
         />
         <div className="scrollList">
           {list.map((s) => (

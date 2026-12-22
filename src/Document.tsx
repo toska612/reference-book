@@ -139,7 +139,9 @@ export function Document({ r }: { r: Workspace }) {
       w = Math.max(w, width + margin * 2)
       return entry
     })
-    return { entries, height: Math.max(y + 16 - v.gap, screen.h), w }
+    // Even the last row can be shorter than the viewport at low zoom.
+    const lastTop = (entries.at(-1)?.y ?? 16) - 16
+    return { entries, height: Math.max(y + 16 - v.gap, lastTop + screen.h), w }
   }, [
     order,
     known,
@@ -181,7 +183,14 @@ export function Document({ r }: { r: Workspace }) {
     ignoring.current = true
     el.scrollTop = current.y - 16 + Math.max(0, v.rotate === 0 ? projected.y * z : 0)
     if (explicit && r.jump.x > 0) el.scrollLeft = Math.max(0, projected.x * z)
-    else if (lastLayout.current !== layout) el.scrollLeft = 0
+    else if (r.jump.page === v.page && y === 0 && !r.jump.x) {
+      // The top-left corner may be off screen after panning or on the right
+      // side of a zoomed spread. Include the same inset as at the top.
+      const left = current.boxes
+        .slice(0, current.boxes.indexOf(target))
+        .reduce((x, box) => x + box.g.w * z + 12, (scene.w - current.width) / 2)
+      el.scrollLeft = Math.max(0, left - 16)
+    } else if (lastLayout.current !== layout) el.scrollLeft = 0
     lastLayout.current = layout
     jumpSeen.current = r.jump.seq
     setTop(el.scrollTop)

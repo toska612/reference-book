@@ -25,6 +25,8 @@ import {
   CornerUpLeft,
   Check,
 } from 'lucide-react'
+import { FilterSearch, wholeLabel } from './FilterSearch'
+import { contains, emptyFilter, type Filter } from './searchTerms'
 import type { Hit } from './text'
 import type { Workspace } from './workspace'
 import {
@@ -54,7 +56,6 @@ import {
   type Panel,
   type Chapter,
   type Item,
-  type Bookmark as BookmarkData,
   type Mapping,
   type Sticker,
 } from './model'
@@ -105,22 +106,21 @@ export function DirectoryButton({ open }: { open: () => void }) {
     </Btn>
   )
 }
-const contains = (s: string, q: string) => s.toLowerCase().includes(q.toLowerCase())
 export function Sidebar({ r }: { r: Workspace }) {
   const { v } = r,
     panel = v.panel
-  const [filter, set] = useState(''),
+  const [filter, set] = useState(emptyFilter),
     [only, limit] = useState('Alle')
   const list = useRef<HTMLDivElement>(null),
     last = useRef(0)
   useEffect(() => {
-    set('')
+    set(emptyFilter)
     limit('Alle')
     if (r.sheetListKey && list.current) list.current.scrollTop = 0
   }, [panel, r.sheetListKey])
   const created = r.bookmarks.find((b) => b.id === r.newBookmarkId)
   useEffect(() => {
-    if (created) set((query) => (contains(created.name, query) ? query : ''))
+    if (created) set((query) => (contains(created.name, query) ? query : { ...query, q: '' }))
   }, [created?.id])
   useEffect(() => {
     if (panel === 'pages' && Date.now() - last.current > 1600)
@@ -157,12 +157,7 @@ export function Sidebar({ r }: { r: Workspace }) {
         <Btn label="Seitenleiste schließen" icon={X} onClick={() => r.update({ side: false })} />
       </div>
       {['notes', 'bookmarks', 'toc', 'stickers', 'collections'].includes(panel) && (
-        <input
-          type="search"
-          placeholder={panels[panel][0] + ' durchsuchen …'}
-          value={filter}
-          onChange={(e) => set(e.target.value)}
-        />
+        <FilterSearch filter={filter} set={set} placeholder={panels[panel][0] + ' durchsuchen …'} />
       )}
       {panel === 'pages' && (
         <Field
@@ -343,6 +338,7 @@ export function SearchPanel({ r }: { r: SearchModel }) {
           }
         }}
       />
+      <Toggle label={wholeLabel} on={q.whole} set={(whole) => patch({ whole })} />
       <div className="row searchHits">
         <Btn
           label="Vorheriger Treffer"
@@ -459,7 +455,7 @@ export function SearchPanel({ r }: { r: SearchModel }) {
     </>
   )
 }
-type Props = { r: Workspace; filter: string }
+type Props = { r: Workspace; filter: Filter }
 function Toc({ r, filter }: Props) {
   const [closed, set] = useState<number[]>([])
   const list = r.source === 'own' ? r.own : r.book.outline
@@ -495,7 +491,7 @@ function Toc({ r, filter }: Props) {
       )}
       {list.map((c, i) => {
         if (c.depth <= hide) hide = Infinity
-        if (hide !== Infinity && !filter) return
+        if (hide !== Infinity && !filter.q) return
         if (closed.includes(i)) hide = c.depth
         let relevant: number | undefined = c.page
         if (r.collection && !r.pages.includes(c.page)) {
@@ -535,11 +531,14 @@ function Bookmarks({ r, filter }: Props) {
   const list = r.bookmarks.filter(
     (b) => contains(b.name, filter) && (!scoped || !r.collection || r.pages.includes(b.page)),
   )
+  function showPage(page: number) {
+    r.go(page)
+    if (innerWidth <= 920) r.update({ side: false })
+  }
   function go(dir: number) {
-    const pos = (b: BookmarkData) => (b.page - r.v.page) * 1e6 + b.y - r.v.y
     const sorted = dir === 1 ? list : [...list].reverse(),
-      b = sorted.find((b) => pos(b) * dir > 8) || sorted[0]
-    if (b) r.go(b.page, b.y)
+      b = sorted.find((b) => (b.page - r.v.page) * dir > 0) || sorted[0]
+    if (b) showPage(b.page)
   }
   return (
     <>
@@ -557,11 +556,11 @@ function Bookmarks({ r, filter }: Props) {
           key={b.id}
           ref={b.id === r.newBookmarkId ? revealBookmark : undefined}
         >
-          <Btn onClick={() => r.go(b.page, b.y)}>
+          <Btn onClick={() => showPage(b.page)}>
             <Bookmark size={18} fill={b.color} color={b.color} />
             {b.name}
             <i />
-            {r.printed(b.page)}
+            <span className="bookmarkPage">{r.printed(b.page)}</span>
           </Btn>
           <div className="row bookmarkEdit">
             <input
@@ -709,11 +708,6 @@ function Notes({ r, filter }: Props) {
       <Btn icon={Plus} onClick={() => r.note()}>
         Blatt zur Seite
       </Btn>
-      {r.chapter && (
-        <Btn icon={Plus} onClick={() => r.note(r.v.page, true)}>
-          Blatt zum Kapitel
-        </Btn>
-      )}
       <Field
         label="Bereich"
         value={scope}
@@ -887,7 +881,7 @@ function Stickers({ r, filter }: Props) {
         {sortStickers(r.stickers, order)
           .filter(
             (s) =>
-              matchesSticker(s, filter) &&
+              matchesSticker(s, filter.q, filter.whole) &&
               (set === 'Alle' || s.set === set || (set === 'Favoriten' && s.favorite)),
           )
           .map((s) => (

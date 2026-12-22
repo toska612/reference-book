@@ -143,10 +143,11 @@ export function PlacementBook({
     if (!el || !screen.w) return
     const explicit = seen.current !== jump
     if (explicit) {
-      const s = known[jump.n] ?? book.first
-      const row = layout.rows.find((a) => a.n === jump.n)!
+      const row = layout.rows.find((a) => a.n === jump.n) ?? layout.rows.find((a) => a.n === page)
+      if (!row) return
+      const s = known[row.n] ?? book.first
       const margin = Math.min(170, screen.h * 0.33, row.h * 0.4)
-      position.current = { n: jump.n, offset: clamp(jump.y / s.h, 0, 1 - margin / row.h) }
+      position.current = { n: row.n, offset: clamp(jump.y / s.h, 0, 1 - margin / row.h) }
       el.scrollLeft = Math.max(0, (jump.x * width) / s.w - 48)
     }
     seen.current = jump

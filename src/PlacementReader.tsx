@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FilePlus2,
+  LocateFixed,
   PanelLeft,
   Search,
   Plus,
@@ -117,6 +118,11 @@ export function PlacementReader({
   const valid = Number.isInteger(from) && Number.isInteger(to) && from >= 1 && to >= from && to <= total
   const assigned = entries.find((e) => e.from <= current && current <= e.to)
   const conflict = valid && (assigned ?? entries.find((e) => e.from <= to && e.to >= from))
+  const conflictLabel =
+    added === total
+      ? 'Alle Seiten eingefügt'
+      : 'Seite ' + (conflict && !assigned ? Math.max(conflict.from, from) : current) + ' schon eingefügt'
+  const reviewAction = added === total ? 'Prüfen' : 'Ändern'
   const here = entries.filter((e) => e.after === after)
   const available = !conflict && valid
   const ready = !!added && (!plan.missing.length || partial)
@@ -158,6 +164,14 @@ export function PlacementReader({
       const start = Number(range.from)
       choose({ from: String(start >= 1 && start <= n ? start : n), to: String(n) })
     }
+  }
+  function showInsertion(e: Placement) {
+    // Positive numbers are the source book anchors, negative ones are the
+    // individual supplemental pages, including the middle of a range.
+    setPage(e.before ? e.after + 1 : e.after)
+    place(!!e.before)
+    move({ n: -current, y: 0, x: 0 })
+    if (innerWidth < 1000 && !directory) nav.show(false)
   }
   function locate(e: Placement) {
     go(e.before ? e.after + 1 : e.after)
@@ -418,12 +432,18 @@ export function PlacementReader({
             {!valid && <small role="alert">Wähle einen Bereich von 1 bis {total}.</small>}
             {conflict && (
               <div className="row placementConflict">
-                <Btn className="conflict" onClick={check}>
-                  {added === total
-                    ? 'Alle Seiten eingefügt · Prüfen'
-                    : 'Seite ' +
-                      (assigned ? current : Math.max(conflict.from, from)) +
-                      ' schon eingefügt · Ändern'}
+                {assigned && (
+                  <Btn
+                    className="showInsertion"
+                    icon={LocateFixed}
+                    onClick={() => showInsertion(assigned)}
+                  >
+                    Zur Einfügung
+                  </Btn>
+                )}
+                <Btn className="conflict" onClick={check} label={conflictLabel + ' · ' + reviewAction}>
+                  <span>{conflictLabel} · </span>
+                  {reviewAction}
                 </Btn>
                 {assigned && (
                   <Btn

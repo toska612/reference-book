@@ -1,4 +1,5 @@
 import { range, type Box, type Chapter, type IndexPage, type Mapping, type Word } from './model'
+import { findTerm } from './searchTerms'
 import { db, pageKey, type BookRef } from './db'
 export const clean = (s: string) =>
   s
@@ -43,6 +44,7 @@ export const defaultSearch = {
   q: '',
   mode: 'phrase',
   sensitive: false,
+  whole: false,
   from: false,
   scope: 'book',
   before: '2',
@@ -148,10 +150,21 @@ export function matches(index: IndexPage, q: Query): Hit[] {
     ws = codePattern.test(needle) ? joinCodes(index.words) : index.words
   let text = ''
   for (const [i, w] of ws.entries()) {
-    if (i && ws[i - 1].line !== w.line && /[\p{L}][-‐]$/u.test(text) && /^\p{Ll}/u.test(w.s)) {
+    const previous = ws[i - 1]
+    // A very small gap can split one printed number into several OCR words.
+    // Preserve the original boxes for highlighting and leave separate columns alone.
+    const joinedDigits =
+      q.whole &&
+      previous &&
+      previous.line === w.line &&
+      /\d$/.test(previous.s) &&
+      /^\d/.test(w.s) &&
+      w.x > previous.x &&
+      w.x - previous.x - previous.w <= Math.min(previous.h, w.h) * 0.18
+    if (previous && previous.line !== w.line && /[\p{L}][-‐]$/u.test(text) && /^\p{Ll}/u.test(w.s)) {
       text = text.slice(0, -1)
       positions.pop()
-    } else if (i) {
+    } else if (i && !joinedDigits) {
       text += ' '
       positions.push(i)
     }
@@ -160,10 +173,10 @@ export function matches(index: IndexPage, q: Query): Hit[] {
     for (let j = 0; j < word.length; j++) positions.push(i)
   }
   const terms = q.mode === 'phrase' ? [needle] : [...new Set(needle.split(' '))]
-  if (q.mode === 'all' && !terms.every((t) => text.includes(t))) return []
   const hits = new Map<number, Hit>()
   for (const term of terms) {
-    let at = text.indexOf(term)
+    let at = findTerm(text, term, q.whole)
+    if (at < 0 && q.mode === 'all') return []
     while (at >= 0) {
       const start = positions[at],
         end = positions[at + term.length - 1] + 1
@@ -172,7 +185,7 @@ export function matches(index: IndexPage, q: Query): Hit[] {
         words: ws.slice(start, end),
         snippet: extract(ws.slice(Math.max(start - 3, 0), end + 5)),
       })
-      at = text.indexOf(term, at + term.length)
+      at = findTerm(text, term, q.whole, at + term.length)
     }
   }
   return [...hits.entries()].sort(([a], [b]) => a - b).map(([, h]) => h)

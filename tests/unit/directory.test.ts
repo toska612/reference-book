@@ -118,3 +118,71 @@ test('Vier einzeln erkannte Ziffern in einer Zeile sind auch in der Buchsuche ei
   expect(hits[0].words[0]).toMatchObject({ s: '1102', x: 100, w: 30 })
   expect(p.words[0].s).toBe('1')
 })
+
+test('Ganze Zahlen schließen längere Nummern, Unterziffern und Buchstabenzusätze aus', () => {
+  const values = [
+    '22',
+    '§22',
+    '(22)',
+    '22.',
+    '122',
+    '220',
+    '22a',
+    'ü22',
+    '22,50',
+    '1.22',
+    '22-1',
+    '22/7',
+  ]
+  const p = row(1, ...values.map((s, i) => word(s, 10, i * 18)))
+  const q = { ...defaultSearch, q: '22' }
+  expect(matches(p, q)).toHaveLength(values.length)
+  expect(matches(p, { ...q, whole: true }).map((h) => h.words[0].s)).toEqual(values.slice(0, 4))
+  expect(matches(p, { ...q, q: '22-1', whole: true })).toHaveLength(1)
+})
+
+test('Ganze Wörter beachten Umlaute, Phrasen, alle und beliebige Suchwörter', () => {
+  const p = row(
+    1,
+    word('Größe', 10, 10),
+    word('22', 70, 10),
+    word('Übergröße', 10, 40),
+    word('22a', 100, 40),
+  )
+  const q = { ...defaultSearch, q: 'größe 22', whole: true }
+  expect(matches(p, q)[0].words).toEqual(p.words.slice(0, 2))
+  expect(matches(p, { ...q, sensitive: true })).toHaveLength(0)
+  expect(matches(p, { ...q, mode: 'all' })).toHaveLength(2)
+  expect(matches(p, { ...q, mode: 'all', q: 'grö 22' })).toHaveLength(0)
+  expect(matches(p, { ...q, mode: 'any', q: 'grö 22' })).toHaveLength(1)
+  expect(matches(p, { ...q, q: '.*' })).toHaveLength(0)
+})
+
+test('Kurze OCR-Zahlen werden von angrenzenden Ziffern und der nächsten Spalte unterschieden', () => {
+  const p = row(
+    1,
+    word('11', 10, 20),
+    word('22', 23, 20),
+    word('2', 70, 20),
+    word('2', 78, 20),
+    word('22', 210, 20),
+    word('07', 320, 20),
+  )
+  const q = { ...defaultSearch, q: '22', whole: true }
+  expect(matches(p, q).map((h) => h.words)).toEqual([p.words.slice(2, 4), p.words.slice(4, 5)])
+})
+
+test('Treffervorschau zeigt die Beschriftung zur separaten Nummernspalte im VSV', () => {
+  const p = row(
+    17,
+    word('22', 83, 152),
+    word('2242', 83, 167),
+    word('Kulturelle', 151, 151),
+    word('Angelegenheiten', 208, 151),
+    word('Gesetz', 151, 166),
+  )
+  const hit = matches(p, { ...defaultSearch, q: '22', whole: true })[0]
+  expect(directorySnippet(hit, p)).toBe('22 Kulturelle Angelegenheiten')
+  expect(hit.words).toEqual([p.words[0]])
+  expect(p.words[1].s).toBe('2242')
+})

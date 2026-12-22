@@ -11,7 +11,6 @@ import {
   Plus,
   ArchiveRestore,
   Trash2,
-  Search,
   ArrowRight,
   ArrowLeft,
   BookOpen,
@@ -25,6 +24,8 @@ import {
   Monitor,
   FileText,
 } from 'lucide-react'
+import { FilterSearch } from './FilterSearch'
+import { contains, emptyFilter } from './searchTerms'
 import { BookmarkRemoval } from './BookmarkRemoval'
 import { BookTrash } from './BookTrash'
 import { BookExtension } from './BookExtension'
@@ -119,14 +120,14 @@ function App() {
   const chosenBook = books.find((b) => b.id === shelfBook)
   function showShelf(id = '') {
     chooseBook(id)
-    search('')
+    search(emptyFilter)
   }
   const [bookmark, confirmBookmark] = useState<{ id: string; book: string }>()
   const [assignment, assign] = useState<{ book: Item<Book>; sheet: Item<Sheet> }>()
   const [modal, dialog] = useState(''),
     [msg, notice] = useState(''),
     [busy, wait] = useState(''),
-    [q, search] = useState('')
+    [filter, search] = useState(emptyFilter)
   const sync = useSync(),
     pick = useRef<HTMLInputElement>(null),
     zip = useRef<HTMLInputElement>(null),
@@ -337,7 +338,7 @@ function App() {
       : category === 'Sammlungen'
         ? items<Collection>(inBook, 'collection')
         : items<Sheet>(inBook, 'sheet').sort(sheetOrder)
-  const find = (s: string) => s.toLowerCase().includes(q.toLowerCase())
+  const find = (s: string) => contains(s, filter)
   const visibleBooks = sorted.filter((b) => find(b.title))
   const found = links.filter((a) =>
     find(
@@ -400,19 +401,6 @@ function App() {
       />
       {active && book ? (
         <div className="work">
-          {!tablet && list.length > 1 && (
-            <div className="tabs strip">
-              {list.map((b) => (
-                <div className="row" key={b.id}>
-                  <Btn active={b.id === active.id} onClick={() => open(b.id)}>
-                    {b.title}
-                  </Btn>
-                  <Btn label={b.title + ' schließen'} icon={X} onClick={() => removeTab(b.id)} />
-                </div>
-              ))}
-              <Btn label="Hinzufügen" icon={Plus} onClick={() => choose()} />
-            </div>
-          )}
           <Reader
             key={active.pdf.loadingTask.docId}
             book={book}
@@ -425,7 +413,9 @@ function App() {
             manageSheet={(sheet) => assign({ book, sheet })}
             notice={notice}
             home={home}
-            close={() => removeTab(book.id)}
+            openBooks={list}
+            activateBook={open}
+            closeBook={removeTab}
             openFile={() => choose()}
             status={status}
             cloud={() => dialog('Drive')}
@@ -611,22 +601,19 @@ function App() {
                         : 'Alle Bücher'}
                     </h2>
                     <i />
-                    <label className="searchbox">
-                      <Search size={18} />
-                      <input
-                        aria-label="Bibliothek durchsuchen"
-                        type="search"
-                        value={q}
-                        placeholder={
-                          nav === 'Bibliothek'
-                            ? 'Suchen …'
-                            : chosenBook
-                              ? category + ' suchen …'
-                              : 'Buch suchen …'
-                        }
-                        onChange={(e) => search(e.target.value)}
-                      />
-                    </label>
+                    <FilterSearch
+                      library
+                      label="Bibliothek durchsuchen"
+                      filter={filter}
+                      set={search}
+                      placeholder={
+                        nav === 'Bibliothek'
+                          ? 'Suchen …'
+                          : chosenBook
+                            ? category + ' suchen …'
+                            : 'Buch suchen …'
+                      }
+                    />
                   </div>
                   {!chosenBook ? (
                     <>
@@ -721,7 +708,7 @@ function App() {
                                         collection: a.kind === 'collection' ? a.id : '',
                                         followSheets: a.kind === 'collection',
                                         page: a.kind === 'collection' ? a.pages[0] : a.page,
-                                        y: a.kind === 'bookmark' ? a.y : 0,
+                                        y: 0,
                                         sheet: a.kind === 'sheet' ? a.id : '',
                                       },
                                 )
@@ -785,7 +772,7 @@ function App() {
             confirmDelete(undefined)
             close()
             notice(message)
-            search('')
+            search(emptyFilter)
           }}
         />
       )}

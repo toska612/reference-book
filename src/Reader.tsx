@@ -154,6 +154,52 @@ function EditionSwitch({ r }: { r: Workspace }) {
   )
 }
 
+function BookTabs({ r }: { r: Workspace }) {
+  const others = r.openBooks.filter((b) => b.id !== r.book.id)
+  const multiple = others.length > 0
+  return (
+    <div className={'bookIdentity' + (multiple ? ' withTabs' : '')}>
+      <div className="readerBrand">
+        <Wordmark />
+      </div>
+      <div
+        className="bookTabs"
+        role="group"
+        aria-label="Buchreiter"
+        onWheel={(e) => {
+          if (!e.ctrlKey && !e.metaKey && !e.deltaX) e.currentTarget.scrollLeft += e.deltaY
+        }}
+      >
+        <div className="bookTab current">
+          <Btn
+            className="docTitle"
+            label={multiple ? r.book.title + ' · Geöffnete Bücher' : 'Geöffnete Bücher'}
+            aria-current="page"
+            onClick={r.tabs}
+          >
+            {r.book.title}
+          </Btn>
+          <Btn
+            label={multiple ? r.book.title + ' schließen' : 'Dokument schließen'}
+            className={multiple ? '' : 'desktop'}
+            icon={X}
+            onClick={() => r.closeBook(r.book.id)}
+          />
+        </div>
+        {others.map((b) => (
+          <div className="bookTab" key={b.id}>
+            <Btn className="tabTitle" onClick={() => r.activateBook(b.id)}>
+              {b.title}
+            </Btn>
+            <Btn label={b.title + ' schließen'} icon={X} onClick={() => r.closeBook(b.id)} />
+          </div>
+        ))}
+        {multiple && <Btn label="Hinzufügen" icon={Plus} onClick={r.openFile} />}
+      </div>
+    </div>
+  )
+}
+
 export function Reader(props: ReaderProps) {
   const r = useReader(props),
     { v, dialog, modal, update } = r
@@ -273,15 +319,7 @@ export function Reader(props: ReaderProps) {
               onClick={() => update({ side: !v.side })}
             />
             <Btn label="Bibliothek" icon={Library} onClick={r.home} />
-            <div className="bookIdentity">
-              <div className="readerBrand">
-                <Wordmark />
-              </div>
-              <Btn className="docTitle" label="Geöffnete Bücher" onClick={r.tabs}>
-                {r.book.title}
-              </Btn>
-            </div>
-            <Btn label="Dokument schließen" className="desktop" icon={X} onClick={r.close} />
+            <BookTabs r={r} />
             {!r.sheetScale && <EditionSwitch r={r} />}
             <i />
             <Btn

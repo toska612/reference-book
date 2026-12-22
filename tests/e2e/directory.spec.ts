@@ -5,7 +5,7 @@ import { btn, field, load, pageNo } from './reader'
 const dir = 'Inhaltsverzeichnis als PDF'
 const query = (p: Page) => field(p, 'Im Buch oder Verzeichnis suchen')
 const hits = (p: Page) => p.locator('.directoryResults .result b')
-async function example(p: Page) {
+async function example(p: Page, shortNumbers = false) {
   const pdf = await PDFDocument.create()
   for (const [i, title] of [
     'Einleitung',
@@ -18,6 +18,12 @@ async function example(p: Page) {
   ].entries()) {
     const s = pdf.addPage([595, 842])
     s.drawText(title, { x: 40, y: 760, size: 18 })
+    if (shortNumbers && i === 1) {
+      s.drawText('22   Kulturelle Angelegenheiten', { x: 52, y: 540, size: 18 })
+      s.drawText('122   Verwaltung', { x: 52, y: 487, size: 18 })
+    }
+    if (shortNumbers && i === 4) s.drawText('§ 22', { x: 52, y: 540, size: 18 })
+    if (shortNumbers && i === 5) s.drawText('220', { x: 52, y: 540, size: 18 })
     if (i === 1 || i === 3) {
       s.drawText('1102', { x: i === 1 ? 52 : 470, y: 610, size: 18 })
       s.drawText('Der erste Abschnitt', { x: 155, y: 610, size: 18 })
@@ -147,4 +153,38 @@ test('Text mit der Maus markieren und den Verzeichnistreffer im Buch suchen', as
   await btn(p, 'Auswahl im Buch suchen').click()
   await expect(query(p)).toHaveValue('erste Abschnitt')
   await expect(hits(p)).toHaveText(['S. 2', 'S. 4'])
+})
+
+test('Ganze Zahlen in Buch, PDF-Verzeichnis und Ergänzungsansicht', async ({ page: p }) => {
+  await example(p, true)
+  const exact = field(p, 'Ganze Wörter und Zahlen')
+  await btn(p, dir).click()
+  await query(p).fill('22')
+  await expect(hits(p)).toHaveText(['S. 2', 'S. 2', 'S. 5', 'S. 6'])
+  await exact.check()
+  await expect(hits(p)).toHaveText(['S. 2', 'S. 5'])
+  await field(p, 'Suchbereich').selectOption('directory')
+  await expect(hits(p)).toHaveText(['S. 2'])
+  await p
+    .locator('[data-directory-page="2"] [data-word]')
+    .filter({ hasText: /^22\s*$/ })
+    .click()
+  await btn(p, 'Auswahl im Buch suchen').click()
+  await expect(exact).toBeChecked()
+  await expect(hits(p)).toHaveText(['S. 2', 'S. 5'])
+  await btn(p, 'Zurück zur Seitenleiste').click()
+  await btn(p, 'Suchen').click()
+  await expect(exact).toBeChecked()
+  await expect(p.locator('.result b')).toHaveText(['S. 2', 'S. 5'])
+  await extend(p)
+  await p.keyboard.press('Control+f')
+  await p.getByPlaceholder('Buchtext suchen …').fill('22')
+  await exact.check()
+  await expect(p.locator('.result b')).toHaveText(['S. 2', 'S. 5'])
+  await btn(p, dir).click()
+  await field(p, 'Suchbereich').selectOption('directory')
+  await expect(exact).toBeChecked()
+  await expect(hits(p)).toHaveText(['S. 2'])
+  await exact.uncheck()
+  await expect(hits(p)).toHaveText(['S. 2', 'S. 2'])
 })

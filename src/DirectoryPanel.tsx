@@ -25,7 +25,8 @@ import { indexOne, type PDF } from './pdf'
 import { TextLayer, Thumbnail } from './Surface'
 import { SearchResults, type SearchModel } from './Sidebar'
 import { clean, defaultSearch, matches, type Hit } from './text'
-import { Btn, Grip, Modal, failure, usePref, useSize } from './ui'
+import { wholeLabel } from './FilterSearch'
+import { Btn, Check, Grip, Modal, failure, usePref, useSize } from './ui'
 import { useZoomGestures } from './useZoomGestures'
 
 type Props = {
@@ -124,6 +125,7 @@ export function DirectoryPanel({ book, pdf, hint, r, back, status, config }: Pro
   const only = localQuery !== undefined
   const [expanded, expand] = useState(true)
   const [index, select] = useState(-1)
+  const { whole } = r.query
   const q = localQuery ?? r.query.q
   useEffect(() => {
     const current = r.query
@@ -131,11 +133,11 @@ export function DirectoryPanel({ book, pdf, hint, r, back, status, config }: Pro
       current.q &&
       (current.scope !== 'book' || current.from || current.mode !== 'phrase' || current.sensitive)
     )
-      r.search({ ...defaultSearch, q: current.q })
+      r.search({ ...defaultSearch, whole, q: current.q })
   }, [])
   const local = useMemo(
-    () => (q.trim() && rows ? rows.flatMap((row) => matches(row, { ...defaultSearch, q })) : []),
-    [rows, q],
+    () => (q.trim() && rows ? rows.flatMap((row) => matches(row, { ...defaultSearch, whole, q })) : []),
+    [rows, q, whole],
   )
   const results = only ? local : r.results
   const hit = only ? index : r.hit
@@ -251,9 +253,10 @@ export function DirectoryPanel({ book, pdf, hint, r, back, status, config }: Pro
     )
       el.scrollTop = active.offsetTop - el.clientHeight / 3
   }, [only, hit, expanded, q])
-  function search(text: string, directoryOnly = only) {
+  function search(text: string, directoryOnly = only, exact = whole) {
     limit(directoryOnly ? text : undefined)
-    if (!directoryOnly || r.query.q) r.search({ ...defaultSearch, q: directoryOnly ? '' : text })
+    if (!directoryOnly || r.query.q || exact !== whole)
+      r.search({ ...defaultSearch, whole: exact, q: directoryOnly ? '' : text })
     select(-1)
     expand(true)
   }
@@ -290,6 +293,7 @@ export function DirectoryPanel({ book, pdf, hint, r, back, status, config }: Pro
         </label>
         <Btn icon={Settings2} label="Verzeichnisseiten festlegen" onClick={() => edit(true)} />
       </div>
+      <Check label={wholeLabel} on={whole} set={(on) => search(q, only, on)} />
       {(!!q.trim() || only) && (
         <>
           <div className="row directoryMatches">
@@ -328,7 +332,7 @@ export function DirectoryPanel({ book, pdf, hint, r, back, status, config }: Pro
           {expanded && results.length > 0 && (
             <div className="directoryResults" ref={list}>
               <SearchResults
-                key={q + only}
+                key={q + only + whole}
                 results={results}
                 hit={hit}
                 printed={r.printed}

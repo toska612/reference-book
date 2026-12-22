@@ -19,6 +19,8 @@ import { usePageSearch } from './usePageSearch'
 import { type PDF } from './pdf'
 import { Thumbnail } from './Surface'
 import { DirectoryButton, NavigationTabs, panels, SearchPanel, type JumpPanel } from './Sidebar'
+import { FilterSearch } from './FilterSearch'
+import { contains, emptyFilter } from './searchTerms'
 import { Btn, Field, Grip } from './ui'
 
 type Mode = JumpPanel | 'directory'
@@ -132,21 +134,20 @@ export function usePlacementNavigation(book: Item<Book>, pdf: PDF, page: number,
 type Navigation = ReturnType<typeof usePlacementNavigation>
 export function PlacementNavigator({ r }: { r: Navigation }) {
   const [width, resize] = useState(276)
-  const [filter, set] = useState('')
+  const [filter, set] = useState(emptyFilter)
   const [kind, pick] = useState('Notizblatt')
   const [collection, expand] = useState('')
   const [own, toggle] = useState(!r.book.outline.length)
   const [windowStart, slide] = useState(() => Math.max(1, r.page - 3))
   const mode = r.mode
   useEffect(() => {
-    set('')
+    set(emptyFilter)
   }, [mode])
   useEffect(() => {
     if (mode === 'pages') slide(Math.max(1, r.page - 3))
   }, [mode, r.page])
   if (mode === 'directory') return null
-  const matches = (text: string) =>
-    text.toLocaleLowerCase('de').includes(filter.trim().toLocaleLowerCase('de'))
+  const matches = (text: string) => contains(text, filter)
   const list = own ? r.own : r.book.outline
   const noteList = [...r.sheets, ...r.marks].sort((a, b) => a.page - b.page)
   const name = (m: (typeof noteList)[number]) => (m.kind === 'sheet' ? 'Notizblatt' : tools[m.tool])
@@ -166,12 +167,7 @@ export function PlacementNavigator({ r }: { r: Navigation }) {
         <Btn label="Seitenleiste schließen" icon={X} onClick={() => r.show(false)} />
       </div>
       {!['search', 'pages'].includes(mode) && (
-        <input
-          type="search"
-          placeholder={panels[mode][0] + ' durchsuchen …'}
-          value={filter}
-          onChange={(e) => set(e.target.value)}
-        />
+        <FilterSearch filter={filter} set={set} placeholder={panels[mode][0] + ' durchsuchen …'} />
       )}
       <div key={mode} className="sideList">
         {mode === 'search' && <SearchPanel r={r} />}
@@ -235,7 +231,7 @@ export function PlacementNavigator({ r }: { r: Navigation }) {
         {mode === 'bookmarks' && (
           <>
             {!r.bookmarks.length && <p>Noch keine Lesezeichen.</p>}
-            {r.bookmarks.map((b) => matches(b.name) && link(b.id, b.name, b.page, b.y))}
+            {r.bookmarks.map((b) => matches(b.name) && link(b.id, b.name, b.page))}
           </>
         )}
         {mode === 'notes' && (

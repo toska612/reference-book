@@ -807,7 +807,7 @@ export function Context({ r }: { r: Workspace }) {
       <div className="context floating row wrap">
         <Btn
           icon={NotebookPen}
-          onClick={() => r.note(c.page, false, c.data.toDataURL(), c.data.width / c.data.height)}
+          onClick={() => r.note(c.page, c.data.toDataURL(), c.data.width / c.data.height)}
         >
           In Notizblatt
         </Btn>

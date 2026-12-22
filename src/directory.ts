@@ -66,6 +66,16 @@ export function directorySnippet(h: Hit, row?: IndexPage) {
   if (!row) return h.snippet
   const line = row.words.filter((w) => w.line === h.words[0].line)
   if (!line.length || line.length > 20) return h.snippet
+  // Some scans store the margin numbers as a separate column. For a lone
+  // number, include the label on the same visual row in the preview only.
+  const [code] = line
+  if (line.length === 1 && /^\d+(?:-\d+)?$/.test(code.s)) {
+    const aligned = row.words.filter(
+      (w) => Math.abs(w.y + w.h / 2 - (code.y + code.h / 2)) <= Math.min(w.h, code.h) * 0.4,
+    )
+    if (aligned.length <= 20 && aligned.some((w) => /\p{L}/u.test(w.s)))
+      return extract(aligned.sort((a, b) => a.x - b.x))
+  }
   return extract(line)
 }
 

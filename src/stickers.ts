@@ -1,3 +1,4 @@
+import { findTerm } from './searchTerms'
 import type { Item, Sticker } from './model'
 import { current, db, items, save, transaction, valueOf, type Head } from './db'
 
@@ -30,13 +31,13 @@ const keywords = new Map(
   seventeen.map(([id, , terms]) => ['seventeen-' + id, 'seventeen svt k-pop kpop ' + terms]),
 )
 
-export function matchesSticker(s: Item<Sticker>, filter: string) {
+export function matchesSticker(s: Item<Sticker>, filter: string, whole = false) {
   const text = [s.name, s.set, keywords.get(s.id)].join(' ').toLowerCase()
   return filter
     .toLowerCase()
     .trim()
     .split(/\s+/)
-    .every((word) => text.includes(word))
+    .every((word) => findTerm(text, word, whole) >= 0)
 }
 
 export const builtinStickers = [

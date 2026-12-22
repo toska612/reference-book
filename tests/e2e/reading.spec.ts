@@ -198,3 +198,72 @@ test('Im Hochformat lässt sich das Blatt am Griff verschieben, die letzte Seite
   await expect(pane).toHaveCount(0)
   await p.close()
 })
+
+test('Lesezeichen zeigen den Papieranfang auch im Zoom, auf der rechten Seite und am Buchende', async ({
+  page: p,
+}) => {
+  await load(p)
+  await layout(p, 'single')
+  await pageNo(p, 8)
+  const doc = p.locator('.document')
+  await doc.evaluate((el) => (el.scrollTop += 410))
+  await expect.poll(async () => (await page(p, 8).boundingBox())!.y).toBeLessThan(0)
+  await btn(p, 'Lesezeichen hinzufügen').click()
+  const jump = p.locator('.sidebar .entry > button').first()
+  await expect(jump).toBeVisible()
+  expect((await stored(p, 'bookmark'))[0].y).toBeGreaterThan(50)
+  async function checkTop() {
+    await expect(badge(p, 8)).toBeInViewport({ ratio: 0.99 })
+    await expect
+      .poll(async () => Math.round((await page(p, 8).boundingBox())!.y - (await doc.boundingBox())!.y))
+      .toBe(16)
+  }
+  await jump.click()
+  await checkTop()
+  await layout(p, 'double')
+  await pageNo(p, 1)
+  await doc.dispatchEvent('wheel', { ctrlKey: true, deltaY: -180 })
+  await expect.poll(() => excess(p)).toBeGreaterThan(250)
+  await jump.click()
+  await checkTop()
+  await p.setViewportSize({ width: 1150, height: 950 })
+  await btn(p, 'Ansicht').click()
+  await p.getByRole('combobox', { name: 'Zoom' }).selectOption('width')
+  await btn(p, 'Fertig').click()
+  await pageNo(p, 1)
+  await btn(p, 'Nächstes Lesezeichen').click()
+  await checkTop()
+  await p.setViewportSize({ width: 820, height: 900 })
+  await pageNo(p, 1)
+  await jump.click()
+  await expect(p.locator('.sidebar')).toBeHidden()
+  await checkTop()
+})
+
+test('Buchreiter liegen in der Kopfzeile und lassen sich wechseln und einzeln schließen', async ({
+  page: p,
+}) => {
+  await load(p, 'Lang')
+  await pageNo(p, 2)
+  await btn(p, 'Notizen').click()
+  await expect(btn(p, 'Blatt zur Seite')).toBeVisible()
+  await expect(btn(p, 'Blatt zum Kapitel')).toHaveCount(0)
+  await field(p, 'PDF-Datei').setInputFiles('test-results/samples/Text.pdf')
+  const tabs = p.locator('.mainbar .bookTabs')
+  await expect(tabs.locator('.docTitle')).toHaveText('Beispiel · Text')
+  await expect(tabs.locator('.tabTitle')).toHaveText('Beispiel · Lang')
+  await expect(p.locator('.work > .tabs')).toHaveCount(0)
+  await expect(tabs.getByRole('button', { name: 'Hinzufügen' })).toBeVisible()
+  await tabs.getByRole('button', { name: 'Beispiel · Lang', exact: true }).click()
+  await expect(tabs.locator('.docTitle')).toHaveText('Beispiel · Lang')
+  await expect(field(p, 'Buchseite')).toHaveValue('2')
+  for (const width of [1150, 1024, 820, 390]) {
+    await p.setViewportSize({ width, height: 768 })
+    await expect(tabs.locator('.tabTitle')).toBeInViewport({ ratio: 0.99 })
+    await expect(tabs.locator('.docTitle')).toBeInViewport({ ratio: 0.99 })
+  }
+  await tabs.getByRole('button', { name: 'Beispiel · Text schließen' }).click()
+  await expect(tabs.locator('.bookTab')).toHaveCount(1)
+  await expect(tabs.locator('.docTitle')).toHaveText('Beispiel · Lang')
+  expect(await stored(p, 'book')).toHaveLength(2)
+})

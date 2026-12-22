@@ -101,7 +101,9 @@ export type ReaderProps = {
   cloud: () => void
   settings: () => void
   tabs: () => void
-  close: () => void
+  openBooks: Item<Book>[]
+  activateBook: (id: string) => void
+  closeBook: (id: string) => void
   backup: () => void
 }
 const defaults: Head[] = []
@@ -579,16 +581,14 @@ export function useReader(props: ReaderProps) {
       if (m.tool !== 'sticker') edit(m.id)
     } else if (!repeat) choose('read')
   }
-  async function note(page = v.page, byChapter = false, img?: string, ratio = 1) {
-    const ch = byChapter ? chapterAt(toc, page) : undefined
+  async function note(page = v.page, img?: string, ratio = 1) {
     const s: Item<Sheet> = {
       id: uid(),
       kind: 'sheet',
-      page: ch && pages.includes(ch.page) ? ch.page : page,
+      page,
       paper,
       text: '',
-      name: ch?.name || 'Notizblatt · ' + printed(page),
-      chapter: ch?.name,
+      name: 'Notizblatt · ' + printed(page),
       size: props.noteSize,
       font: props.noteFont,
     }

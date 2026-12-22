@@ -566,7 +566,32 @@ main {
   color: var(--muted);
   max-width: 48%;
 }
+.listSearch {
+  gap: 4px;
+}
+.listSearch input {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 8px;
+  text-overflow: ellipsis;
+}
+.listSearch input::placeholder {
+  font-size: 12px;
+}
+.listSearch input:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
+}
+@media (max-width: 600px) {
+  .searchbox {
+    padding-inline: 4px;
+    gap: 2px;
+  }
+  .searchbox > svg {
+    display: none;
+  }
+}
 .searchbox input {
+  min-width: 0;
   border: 0;
   width: 198px;
   background: transparent;
@@ -616,8 +641,7 @@ main {
 }
 .mainbar,
 .toolbar,
-.subbar,
-.tabs {
+.subbar {
   background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
@@ -662,13 +686,51 @@ main {
   flex-shrink: 1;
   min-width: 0;
 }
-.tabs {
-  padding-block: 0;
-  background: var(--soft);
+.mainbar .bookIdentity.withTabs {
+  flex-shrink: 1;
+  min-width: 154px;
+  max-width: 40vw;
 }
-.tabs .row {
-  gap: 0;
+.bookTabs,
+.bookTab {
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
+.bookTabs {
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.bookTabs > .icon {
+  flex: none;
+}
+.withTabs .bookTab {
+  min-width: 118px;
+  border-radius: 12px;
+}
+.withTabs .current {
+  color: var(--rose);
+  background: var(--blush);
+}
+.mainbar .withTabs .docTitle,
+.mainbar .tabTitle {
+  display: block;
+  min-width: 54px;
+  max-width: clamp(95px, 11vw, 200px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline: 10px 4px;
+}
+.mainbar .tabTitle {
+  font: 500 16px/1.28 var(--serif);
+  letter-spacing: -0.03em;
+}
+.mainbar .bookTab .icon {
+  padding-inline: 6px;
+}
+
 .toolbar,
 .subbar {
   justify-content: safe center;
@@ -796,6 +858,10 @@ footer.strip .sheetZoom input {
   padding: 2px 4px 24px;
   min-height: 0;
   scrollbar-width: thin;
+}
+.bookmarkPage {
+  flex: none;
+  white-space: nowrap;
 }
 .sideList > * {
   flex: none;
@@ -2980,12 +3046,54 @@ pre {
     padding: 0;
     margin: 0;
   }
-  .mainbar .bookIdentity .docTitle {
+  .mainbar .bookIdentity:not(.withTabs) .docTitle {
     padding: 0;
     min-height: 24px;
     max-width: 100%;
     text-align: left;
     font-size: 14px;
+  }
+  .mainbar .bookIdentity.withTabs {
+    flex-direction: row;
+    margin-inline: 0;
+  }
+  .withTabs .readerBrand {
+    display: none;
+  }
+  .bookTabs {
+    max-width: 100%;
+  }
+}
+/* Reserve room for two book titles before shrinking the tab strip. */
+@media (max-width: 1420px) {
+  .mainbar:has(.withTabs) > button:has(span) {
+    padding-inline: 8px;
+  }
+  .mainbar .withTabs .docTitle,
+  .mainbar .tabTitle {
+    font-size: 15px;
+    padding-inline: 8px 2px;
+  }
+}
+@media (min-width: 1121px) and (max-width: 1490px) {
+  .mainbar:has(.withTabs):has(.editionSwitch) > button span {
+    display: none;
+  }
+  .mainbar:has(.withTabs):has(.editionSwitch) > button {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 1310px) {
+  .mainbar:has(.withTabs) > button span {
+    display: none;
+  }
+  .mainbar:has(.withTabs) > button {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 800px) {
+  .mainbar:not(:has(.editionSwitch)) .bookIdentity.withTabs {
+    min-width: min(74vw, 280px);
   }
 }
 @media (max-width: 600px) {
@@ -3835,6 +3943,18 @@ dialog.placementDesk {
   color: var(--rose);
   border: 1px solid var(--line);
 }
+.placementConflict .showInsertion {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.placementConflict .conflict {
+  display: block;
+}
+@container (max-width: 470px) {
+  .showInsertion + .conflict span {
+    display: none;
+  }
+}
 .placementConflict .removePlacement {
   flex: 0 0 44px;
 }
@@ -4023,6 +4143,9 @@ dialog.placementDesk {
   background: var(--paper);
   border-right: 1px solid var(--line);
   container: directory / inline-size;
+}
+.directoryPane > .check {
+  padding: 0 14px 6px;
 }
 .directorySearch,
 .directoryMatches {
