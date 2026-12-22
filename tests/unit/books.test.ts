@@ -4,7 +4,14 @@ import { readFileSync } from 'node:fs'
 import { PDFDocument } from 'pdf-lib'
 import { current, db, save, displayHeads, addBook, hash, pageKey } from '../../src/db'
 import { fresh, styleFor, type Book, type Item, type Sheet } from '../../src/model'
-import { extendedBook, insertionPlan, pageAnchor, pageNumber, fileId } from '../../src/pageOrder'
+import {
+  extendedBook,
+  insertionPlan,
+  pageAnchor,
+  pageNumber,
+  fileId,
+  withoutSupplementPage,
+} from '../../src/pageOrder'
 import {
   activeFile,
   restoreVersion,
@@ -89,6 +96,21 @@ test('all targets refer to the unchanged book, including boundaries and ties', (
   ]) {
     expect(() => insertionPlan(8, 3, [{ from: 1, to: 2, after: 1, ...entry }])).toThrow()
   }
+})
+test('Entfernen einer Ergänzungsseite behält die Nachbarseiten und ihre Reihenfolge', () => {
+  const entry = { from: 2, to: 4, after: 0, before: true }
+  const first = { from: 5, to: 5, after: 0 }
+  const last = { from: 1, to: 1, after: 0 }
+  for (const n of [2, 3, 4]) {
+    const rest = withoutSupplementPage(entry, n)
+    expect(rest.every((e) => e.before && e.after === 0)).toBe(true)
+    const plan = insertionPlan(2, 5, [first, ...rest, last])
+    expect(plan.sequence).toEqual([-5, -2, -3, -4, -1, 1, 2].filter((page) => page !== -n))
+    expect(plan.missing).toEqual([n])
+  }
+  expect(withoutSupplementPage(first, 5)).toEqual([])
+  expect(() => withoutSupplementPage(entry, 1)).toThrow()
+  expect(() => withoutSupplementPage(entry, 2.5)).toThrow()
 })
 test('merge keeps the identities and order of all old PDF pages and retains embedded annotations', async () => {
   const read = async (blob: Blob) => PDFDocument.load(await blob.arrayBuffer())

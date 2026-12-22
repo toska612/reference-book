@@ -132,6 +132,83 @@ test('Unvollständige Ergänzung erfordert Zustimmung, Abbrechen und falsche PDF
   expect(await stored(p, 'book')).toMatchObject([{ count: 8 }])
 })
 
+test('Mülltonne löst nur die angezeigte Seite aus einem Bereich und erhält die neue Buchstelle', async ({
+  page: p,
+}) => {
+  await load(p)
+  await prepare(p)
+  await pageNo(p, 2)
+  await field(p, 'Einfügen').selectOption('before')
+  await btn(p, 'Mehrere').click()
+  await btn(p, 'Alle 3 Seiten auswählen').click()
+  await btn(p, '3 Seiten einfügen').click()
+  await pageNo(p, 6)
+  await field(p, 'Einfügen').selectOption('after')
+  await btn(p, 'Ergänzungsseite 2 · eingefügt').click()
+  const trash = btn(p, 'Ergänzungsseite 2 aus der Vorschau entfernen')
+  await trash.click()
+  await expect(field(p, 'Ergänzungsseite')).toHaveValue('2')
+  await expect(field(p, 'Buchseite')).toHaveValue('6')
+  await expect(field(p, 'Einfügen')).toHaveValue('after')
+  await expect(btn(p, 'Seite einfügen')).toBeEnabled()
+  await expect(trash).toHaveCount(0)
+  await expect(p.locator('.supplementName')).toContainText('2 von 3 eingefügt')
+  await btn(p, 'Reihenfolge prüfen').click()
+  await expect(p.locator('.placementList .row')).toHaveText([
+    /Vor Buchseite 2.*Ergänzung 1.*Neu 2/,
+    /Vor Buchseite 2.*Ergänzung 3.*Neu 3/,
+  ])
+  await expect(apply(p)).toBeDisabled()
+  await btn(p, 'Zurück').click()
+  await btn(p, 'Rückgängig').click()
+  await expect(trash).toBeVisible()
+  await btn(p, 'Alle Seiten eingefügt · Prüfen').click()
+  await expect(p.locator('.placementList .row')).toHaveCount(1)
+  await expect(p.locator('.placementList')).toContainText('Ergänzung 1–3')
+  await btn(p, 'Zurück').click()
+  await btn(p, 'Wiederholen').click()
+  await btn(p, 'Seite einfügen').click()
+  await btn(p, 'Reihenfolge prüfen').click()
+  await expect(p.locator('.placementList .row').last()).toContainText('Nach Buchseite 6')
+  await expect(p.locator('.placementList .row').last()).toContainText('Ergänzung 2')
+  await apply(p).click()
+  await expect(p.locator('.extensionResult')).toContainText('11 Seiten')
+  await btn(p, 'Erweiterung rückgängig machen').click()
+  await btn(p, 'Ja, rückgängig machen').click()
+  await expect(p.locator('.versionBar')).toContainText('8 Seiten')
+})
+
+test('Ändern und Mülltonne bleiben getrennt, auch bei einer überlappenden Auswahl', async ({
+  page: p,
+}) => {
+  await load(p)
+  await prepare(p)
+  await btn(p, 'Seite einfügen').click()
+  await btn(p, 'Ergänzungsseite 1 · eingefügt').click()
+  const change = btn(p, 'Seite 1 schon eingefügt · Ändern')
+  const trash = btn(p, 'Ergänzungsseite 1 aus der Vorschau entfernen')
+  await change.click()
+  await expect(p.locator('.placementList .row')).toHaveCount(1)
+  await btn(p, 'Zurück').click()
+  await btn(p, 'Mehrere').click()
+  await btn(p, 'Ergänzungsseite 2').click()
+  await expect(change).toBeVisible()
+  await expect(p.locator('.removePlacement')).toHaveCount(0)
+  await btn(p, 'Ergänzungsseite 1 · eingefügt').click()
+  await p.setViewportSize({ width: 390, height: 840 })
+  await expect(trash).toBeInViewport()
+  await trash.click()
+  await expect(btn(p, 'Ergänzungsseite 1')).toBeFocused()
+  await expect(btn(p, 'Reihenfolge prüfen')).toBeDisabled()
+  await expect(btn(p, 'Seite einfügen')).toBeEnabled()
+  await p.keyboard.press('Control+z')
+  await expect(trash).toBeVisible()
+  await p.keyboard.press('Control+Shift+z')
+  await expect(trash).toHaveCount(0)
+  await expect(p.locator('.supplementName')).toContainText('0 von 3 eingefügt')
+  expect(await stored(p, 'book')).toMatchObject([{ count: 8 }])
+})
+
 test('Vier Klicks an einer Stelle, Korrektur im Entwurf und gesicherte Fassungen nach Neustart', async ({
   page: p,
 }) => {

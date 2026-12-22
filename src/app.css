@@ -3828,8 +3828,18 @@ dialog.placementDesk {
   color: var(--rose);
 }
 .insertControls .conflict {
+  flex: 1;
+}
+.placementConflict button {
   background: var(--soft);
+  color: var(--rose);
   border: 1px solid var(--line);
+}
+.placementConflict .removePlacement {
+  flex: 0 0 44px;
+}
+.placementConflict button:hover {
+  background: var(--blush);
 }
 .extensionLoupe {
   overflow: auto;

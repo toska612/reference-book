@@ -3,6 +3,17 @@ import { collectionPages, pagesOf, type Book, type BookPages, type Item, type Va
 // Every "after" uses the same, unmodified PDF. Zero means before its first page.
 export type Insertion = { from: number; to: number; after: number }
 
+// Keep both neighbours at the same insertion point, including their before/after
+// setting in the preview. Undo replaces these fragments with the original range.
+export function withoutSupplementPage<T extends Insertion>(entry: T, page: number): T[] {
+  if (!Number.isInteger(page) || page < entry.from || page > entry.to)
+    throw Error('Diese Seite gehört nicht zur Einfügung.')
+  const remaining: T[] = []
+  if (page > entry.from) remaining.push({ ...entry, to: page - 1 })
+  if (page < entry.to) remaining.push({ ...entry, from: page + 1 })
+  return remaining
+}
+
 export function insertionPlan(count: number, extra: number, entries: Insertion[]) {
   const ranges = entries.map((entry, index) => ({ ...entry, index })).sort((a, b) => a.after - b.after)
   const used = new Set<number>()

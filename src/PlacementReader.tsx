@@ -11,12 +11,13 @@ import {
   Plus,
   Redo2,
   ShieldCheck,
+  Trash2,
   Undo2,
   X,
   ZoomIn,
 } from 'lucide-react'
 import { type Book, type Item, clamp } from './model'
-import { insertionPlan, type Insertion } from './pageOrder'
+import { insertionPlan, withoutSupplementPage, type Insertion } from './pageOrder'
 import type { PDF } from './pdf'
 import { Thumbnail } from './Surface'
 import { Btn, Check as CheckBox, Grip, Modal, Wordmark, useSize } from './ui'
@@ -39,7 +40,9 @@ type Props = {
 }
 
 type Placement = Insertion & { before?: boolean }
-type Change = { entry: Placement; index: number; add: boolean }
+type Change = { entry: Placement; index: number } & (
+  { kind: 'insert' | 'remove' } | { kind: 'removePage'; page: number }
+)
 type Draft = { entries: Placement[]; past: Change[]; future: Change[] }
 const span = (a: number, b: number) => (a === b ? String(a) : a + '–' + b)
 function describe(pages: number[]) {
@@ -112,7 +115,8 @@ export function PlacementReader({
   const from = range ? Number(range.from) : current,
     to = range ? Number(range.to) : current
   const valid = Number.isInteger(from) && Number.isInteger(to) && from >= 1 && to >= from && to <= total
-  const conflict = valid && entries.find((e) => e.from <= to && e.to >= from)
+  const assigned = entries.find((e) => e.from <= current && current <= e.to)
+  const conflict = valid && (assigned ?? entries.find((e) => e.from <= to && e.to >= from))
   const here = entries.filter((e) => e.after === after)
   const available = !conflict && valid
   const ready = !!added && (!plan.missing.length || partial)
@@ -165,10 +169,11 @@ export function PlacementReader({
   // Record only the changed range. Reversing a removal restores its exact place among ties.
   function edit(change: Change, direction: 'new' | 'undo' | 'redo' = 'new') {
     const { index, entry } = change
-    const insert = direction === 'undo' ? !change.add : change.add
+    const insert = (change.kind === 'insert') !== (direction === 'undo')
+    const remaining = change.kind === 'removePage' ? withoutSupplementPage(entry, change.page) : []
     const changed = [...entries]
-    if (insert) changed.splice(index, 0, entry)
-    else changed.splice(index, 1)
+    if (insert) changed.splice(index, remaining.length, entry)
+    else changed.splice(index, 1, ...remaining)
     setDraft({
       entries: changed,
       past: direction === 'undo' ? past.slice(0, -1) : [...past, change],
@@ -178,6 +183,16 @@ export function PlacementReader({
     allowPartial(false)
     clearError()
     choose(undefined)
+    // Leave the book at the user's chosen destination for immediate reinsertion.
+    if (change.kind === 'removePage') {
+      // The trash button disappears. Keep focus in the dialog for keyboard undo.
+      if (direction === 'new')
+        modal.current
+          ?.querySelector<HTMLButtonElement>('.supplementThumbs [aria-current="page"]')
+          ?.focus({ preventScroll: true })
+      preview(change.page)
+      return
+    }
     if (direction !== 'new' || !insert) locate(entry)
     if (!insert && entry.from !== entry.to) choose({ from: String(entry.from), to: String(entry.to) })
     if (insert) {
@@ -402,11 +417,30 @@ export function PlacementReader({
             )}
             {!valid && <small role="alert">Wähle einen Bereich von 1 bis {total}.</small>}
             {conflict && (
-              <Btn className="conflict" onClick={check}>
-                {added === total
-                  ? 'Alle Seiten eingefügt · Prüfen'
-                  : 'Seite ' + Math.max(conflict.from, from) + ' schon eingefügt · Ändern'}
-              </Btn>
+              <div className="row placementConflict">
+                <Btn className="conflict" onClick={check}>
+                  {added === total
+                    ? 'Alle Seiten eingefügt · Prüfen'
+                    : 'Seite ' +
+                      (assigned ? current : Math.max(conflict.from, from)) +
+                      ' schon eingefügt · Ändern'}
+                </Btn>
+                {assigned && (
+                  <Btn
+                    className="removePlacement"
+                    icon={Trash2}
+                    label={'Ergänzungsseite ' + current + ' aus der Vorschau entfernen'}
+                    onClick={() =>
+                      edit({
+                        kind: 'removePage',
+                        entry: assigned,
+                        index: entries.indexOf(assigned),
+                        page: current,
+                      })
+                    }
+                  />
+                )}
+              </div>
             )}
             <div className="row insertAction">
               <select
@@ -422,7 +456,7 @@ export function PlacementReader({
                 icon={Plus}
                 disabled={!available}
                 onClick={() =>
-                  edit({ entry: { from, to, after, before }, index: entries.length, add: true })
+                  edit({ entry: { from, to, after, before }, index: entries.length, kind: 'insert' })
                 }
               >
                 {valid && to > from ? to - from + 1 + ' Seiten einfügen' : 'Seite einfügen'}
@@ -478,7 +512,7 @@ export function PlacementReader({
                       icon={X}
                       disabled={!!busy}
                       label={'Einfügung ' + span(from, to) + ' entfernen'}
-                      onClick={() => edit({ entry: entries[i], index: i, add: false })}
+                      onClick={() => edit({ entry: entries[i], index: i, kind: 'remove' })}
                     />
                   </div>
                 ))}
