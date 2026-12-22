@@ -5,6 +5,8 @@ export type Word = Box & { s: string; line: number; angle?: number }
 export type Chapter = { name: string; page: number; depth: number; y?: number }
 export type Book = {
   kind: 'book'
+  trashedAt?: number
+  edition?: { file: string; order: number[] }
   title: string
   author: string
   count: number

@@ -2,7 +2,7 @@
 export function SectionArt({
   section,
 }: {
-  section: 'Sammlungen' | 'Lesezeichen' | 'Notizen' | 'Notizen als PDF'
+  section: 'Sammlungen' | 'Lesezeichen' | 'Notizen' | 'Notizen als PDF' | 'Buch erweitern'
 }) {
   return (
     <svg className="sectionArt" viewBox="0 0 300 154" aria-hidden="true" focusable="false">
@@ -19,7 +19,7 @@ export function SectionArt({
           </g>
           <image href="/birds/read.webp" x="74" y="7" width="209" height="139" />
         </>
-      ) : section === 'Notizen als PDF' ? (
+      ) : section === 'Notizen als PDF' || section === 'Buch erweitern' ? (
         <>
           <g transform="translate(49 18) rotate(-8 44 57)" stroke="#b8778e" strokeWidth="1.3">
             <rect x="-7" y="6" width="93" height="111" rx="8" fill="#ecc3cf" />

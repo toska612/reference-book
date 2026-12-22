@@ -315,7 +315,7 @@ export function ToolsMenu({ r }: { r: Workspace }) {
       <div className="row wrap">
         <Btn
           onClick={async () => {
-            const p = await db.pages.get(pageKey(r.id, r.v.page))
+            const p = await db.pages.get(pageKey(r.book, r.v.page))
             if (p?.words.length) r.picked(r.v.page, p.words)
             else r.notice('Noch kein Text verfügbar.')
             r.dialog('')

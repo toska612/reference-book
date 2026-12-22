@@ -1,8 +1,17 @@
 import { PDFDocument, PDFHexString, rgb, type PDFPage } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
-import { type Mark, type Sheet, type Item, type View, type Chapter, tools, manualCrop } from './model'
+import {
+  type Book,
+  type Mark,
+  type Sheet,
+  type Item,
+  type View,
+  type Chapter,
+  tools,
+  manualCrop,
+} from './model'
 import { type PDF, raster, size, findCrop, slice, optional } from './pdf'
-import { db, items, pageKey } from './db'
+import { db, items, pageKey, displayHeads } from './db'
 import { chapterAt, extract, inside } from './text'
 import { wrap, prepare, paint, paper } from './art'
 import { A4, sheetLines, sheetSlices, sheetInset, type SheetSlice } from './sheetLayout'
@@ -46,7 +55,7 @@ function tint(c: HTMLCanvasElement, v: View, o: PrintOptions) {
   ctx.putImageData(data, 0, 0)
 }
 export async function makeReport(
-  id: string,
+  book: Item<Book>,
   pdf: PDF | null,
   title: string,
   v: View,
@@ -57,13 +66,17 @@ export async function makeReport(
   signal: AbortSignal,
   sheetStart?: (id: string, page: number) => void,
 ) {
-  const records = await db.heads
-    .where('[book+kind]')
-    .anyOf([
-      [id, 'mark'],
-      [id, 'sheet'],
-    ])
-    .toArray()
+  const id = book.id
+  const records = displayHeads(
+    await db.heads
+      .where('[book+kind]')
+      .anyOf([
+        [id, 'mark'],
+        [id, 'sheet'],
+      ])
+      .toArray(),
+    book,
+  )
   const all = [...items<Mark>(records, 'mark'), ...items<Sheet>(records, 'sheet')]
   const { pageList, notes, relevant } = plan(all, o)
   if (!pageList.length) throw Error('Keine Inhalte für diese Auswahl.')
@@ -143,7 +156,7 @@ export async function makeReport(
   async function notesForPage(page: number, original: Mark[]) {
     const markup = ['marker', 'wave', 'underline', 'strike']
     const legacy = original.some((m) => markup.includes(m.tool) && !m.quote)
-    const words = legacy ? (await db.pages.get(pageKey(id, page)))?.words : []
+    const words = legacy ? (await db.pages.get(pageKey(book, page)))?.words : []
     const drawings: Mark[] = []
     const name = 'Notizen und Textstellen'
     let out: PDFPage | undefined

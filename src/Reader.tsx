@@ -73,7 +73,7 @@ import { Sidebar, TocDialog, CollectionPane, LabelDialog } from './Sidebar'
 import { Toolbar, Context, Styles, ToolsMenu, CommentPane } from './Tools'
 import { type View as ViewData, type Layout, clamp, fresh, scanDefaults } from './model'
 import { tablet, readAloud, output, png, speech, android, call } from './native'
-import { save, valueOf } from './db'
+import { renameBook } from './books'
 import { raster } from './pdf'
 import { PrintDialog } from './Print'
 import { InkDialog } from './InkDialog'
@@ -172,7 +172,7 @@ export function Reader(props: ReaderProps) {
   }
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog[open]')) return
+      if (r.loadingSelection || document.querySelector('dialog[open]')) return
       const k = e.key.toLowerCase()
       const input = (e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable=true]')
       const sheetShortcut =
@@ -245,6 +245,13 @@ export function Reader(props: ReaderProps) {
     }, r.seconds * 1000)
     return () => clearTimeout(t)
   }, [r.presentation, r.seconds, r.v.page])
+  // Do not let a quick first page turn navigate the full book while the collection is loading.
+  if (r.loadingSelection)
+    return (
+      <div role="status" className="busy">
+        Buchstelle öffnen …
+      </div>
+    )
   const hidden = r.focus || r.presentation
   return (
     <div className={'reader ' + (tablet ? 'tablet ' : '') + (hidden ? 'focused' : '')}>
@@ -496,11 +503,8 @@ export function Reader(props: ReaderProps) {
               <input
                 defaultValue={r.book.title}
                 onBlur={(e) => {
-                  if (e.target.value.trim())
-                    void save(r.id, r.id, {
-                      ...(valueOf(r.book) as typeof r.book),
-                      title: e.target.value.trim(),
-                    })
+                  const title = e.target.value.trim()
+                  if (title && title !== r.book.title) void renameBook(r.book, title).catch(alertError)
                 }}
               />
             </label>

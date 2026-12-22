@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { db, hash, integrate, transaction, type Local, type Revision } from './db'
+import { current, db, hash, integrate, transaction, save, type Local, type Revision } from './db'
 import { tools, penKinds } from './model'
 import { builtinStickers } from './stickers'
 
@@ -43,6 +43,8 @@ const index = z.object({
 const value = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('book'),
+    trashedAt: number.positive().optional(),
+    edition: z.object({ file: original, order: page.array() }).optional(),
     title: str,
     author: str,
     cover: image,
@@ -129,32 +131,58 @@ export function revisions(data: unknown) {
   for (const r of out.data) {
     const v = r.value
     if (
-      (v?.kind === 'book' && r.key !== r.book) ||
+      (r.key === r.book && v !== null && v.kind !== 'book') ||
+      (v?.kind === 'book' &&
+        (r.key !== r.book ||
+          r.book === '*' ||
+          (v.edition &&
+            (v.edition.order.length !== v.count ||
+              new Set(v.edition.order).size !== v.count ||
+              v.edition.file === r.book)))) ||
       (v?.kind === 'ocr' && (v.index.book !== r.book || v.index.id !== r.book + ':' + v.index.page))
     )
       throw Error('Falsche Buchzuordnung.')
   }
   return out.data as Revision[]
 }
+function editions(edits: Revision[]) {
+  return [
+    ...new Set(
+      edits.flatMap(({ value: v }) => (v?.kind === 'book' && v.edition ? [v.edition.file] : [])),
+    ),
+  ]
+}
 export async function archive(book: string, progress?: (s: string) => void) {
   const { ZipWriter, BlobWriter, BlobReader, TextReader } = await import('@zip.js/zip.js')
-  const { file, edits, view, indexes } = await db.transaction(
+  const { file, edits, view, indexes, copies } = await db.transaction(
     'r',
     [db.files, db.heads, db.pages, db.views],
-    async () => ({
-      file: await db.files.get(book),
-      edits: (await db.heads.where('book').anyOf(book, '*').toArray()).flatMap((h) => h.versions),
-      view: await db.views.get(book),
-      indexes: (await db.pages.where('book').equals(book).toArray()).filter((i) => !i.ocr),
-    }),
+    async () => {
+      const edits = (await db.heads.where('book').anyOf(book, '*').toArray()).flatMap((h) => h.versions)
+      return {
+        file: await db.files.get(book),
+        edits,
+        copies: await db.files.bulkGet(editions(edits)),
+        view: await db.views.get(book),
+        indexes: (await db.pages.where('book').equals(book).toArray()).filter((i) => !i.ocr),
+      }
+    },
   )
   if (!file) throw Error('Original-PDF fehlt.')
-  const manifest = { schema: 1, book, edits, view, indexes }
+  const manifest = { schema: copies.length ? 2 : 1, book, edits, view, indexes }
   const writer = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false })
   await writer.add('Original.pdf', new BlobReader(file.blob), {
     level: 0,
     onprogress: (n, total) => progress?.('Original sichern · ' + Math.round((n / total) * 100) + ' %'),
   })
+  for (const entry of copies) {
+    if (!entry) throw Error('Erweiterte PDF fehlt.')
+    await writer.add('Fassungen/' + entry.id + '.pdf', new BlobReader(entry.blob), {
+      level: 0,
+      onprogress: (n, total) =>
+        progress?.('Erweiterte PDF sichern · ' + Math.round((n / total) * 100) + ' %'),
+    })
+  }
   progress?.('Notizen und Bilder sichern …')
   await writer.add('Buch.json', new TextReader(JSON.stringify(manifest)), { level: 4 })
   return writer.close()
@@ -176,7 +204,7 @@ async function extractArchive(file: Blob, progress?: (s: string) => void) {
       pdf.directory ||
       meta.directory ||
       meta.uncompressedSize >= 2 ** 31 ||
-      files.length !== 2
+      files.length < 2
     )
       throw Error()
     const data = JSON.parse(await meta.getData(new TextWriter()))
@@ -184,7 +212,18 @@ async function extractArchive(file: Blob, progress?: (s: string) => void) {
       onprogress: (n, total) =>
         progress?.('Original wiederherstellen · ' + Math.round((n / total) * 100) + ' %'),
     })
-    return { data, blob }
+    const edits = revisions(data.edits)
+    const hashes = editions(edits)
+    if (files.length !== hashes.length + 2 || data.schema !== (hashes.length ? 2 : 1)) throw Error()
+    const copies = []
+    for (const id of hashes) {
+      const entry = files.find((e) => e.filename === 'Fassungen/' + id + '.pdf')
+      if (!entry || entry.directory) throw Error()
+      const extended = await entry.getData(new BlobWriter('application/pdf'))
+      if ((await hash(extended)) !== id) throw Error()
+      copies.push({ id, blob: extended })
+    }
+    return { data, blob, copies, edits }
   } catch {
     throw Error('Unvollständige oder beschädigte ZIP-Sicherung.')
   } finally {
@@ -192,12 +231,10 @@ async function extractArchive(file: Blob, progress?: (s: string) => void) {
   }
 }
 export async function restore(file: Blob, progress?: (s: string) => void) {
-  const { data, blob } = await extractArchive(file, progress)
+  const { data, blob, copies, edits } = await extractArchive(file, progress)
   const book = await hash(blob, (p) => progress?.('Original prüfen · ' + Math.round(100 * p) + ' %'))
-  if (book !== data.book || data.schema !== 1)
-    throw Error('Originaldatei oder Sicherungsversion stimmt nicht überein.')
-  const edits = revisions(data.edits),
-    pages = index.array().parse(data.indexes)
+  if (book !== data.book) throw Error('Originaldatei oder Sicherungsversion stimmt nicht überein.')
+  const pages = index.array().parse(data.indexes)
   if (
     !edits.some((r) => r.key === book && r.value?.kind === 'book') ||
     edits.some((r) => r.book !== book && r.book !== '*') ||
@@ -217,9 +254,21 @@ export async function restore(file: Blob, progress?: (s: string) => void) {
   )
     throw Error('Ansicht ungültig.')
   await transaction(async () => {
+    const head = await db.heads.get(book)
+    const previous = current(head)
+    if (previous?.kind === 'book' && previous.trashedAt)
+      throw Error(
+        'Dieses Buch liegt im Papierkorb. Stelle es dort vor dem Einlesen der Sicherung wieder her.',
+      )
+    const removed = head?.kind === 'deleted'
+    for (const entry of copies) if (!(await db.files.get(entry.id))) await db.files.put(entry)
     if (!(await db.files.get(book))) await db.files.put({ id: book, blob })
     for (const p of pages) if (!(await db.pages.get(p.id))) await db.pages.put(p)
-    for (const v of edits) await integrate(v, true)
+    for (const v of edits) {
+      if (removed && v.book === book && v.value && (await db.heads.get(v.key))?.kind === 'deleted')
+        await save(book, v.key, v.value)
+      else await integrate(v, true)
+    }
     if (view && !(await db.views.get(book))) await db.views.put(view)
   })
   return book

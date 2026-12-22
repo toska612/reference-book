@@ -1161,7 +1161,7 @@ export function LabelDialog({ r }: { r: Workspace }) {
             list.some((m) => m.page < 1 || m.page > r.book.count || m.first < 0)
           }
           onClick={async () => {
-            await save(r.id, r.id + ':labels', { kind: 'labels', items: list })
+            await save(r.book, r.id + ':labels', { kind: 'labels', items: list })
             close()
           }}
         >
@@ -1188,7 +1188,7 @@ export function TocDialog({ r }: { r: Workspace }) {
     const pages = printed ? range(input, r.book.count) : pagesOf(r.book.count)
     running.current = true
     const found: Chapter[] = []
-    for await (const idx of readPages(r.id, pages)) {
+    for await (const idx of readPages(r.book, pages)) {
       if (!running.current) return
       msg('Prüfe PDF-Seite ' + idx.page + ' …')
       found.push(...suggestions(idx, printed, (t) => r.lookup(t)))

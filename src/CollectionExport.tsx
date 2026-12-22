@@ -10,7 +10,8 @@ import {
   ZoomOut,
 } from 'lucide-react'
 import { collectionSheets } from './collectionNotes'
-import { db, items } from './db'
+import { fileId } from './pageOrder'
+import { db, items, displayHeads } from './db'
 import { fresh, type Book, type Collection, type Item, type Sheet, type Value } from './model'
 import { loadPDF, type PDF } from './pdf'
 import { printStyle } from './Print'
@@ -96,13 +97,16 @@ function CollectionPreview({ selection, close }: { selection: Selection; close: 
     let pdf: PDF | undefined
     async function prepare() {
       const { makeReport } = await import('./report')
-      const meta = await db.heads
-        .where('[book+kind]')
-        .anyOf([
-          [book.id, 'toc'],
-          [book.id, 'labels'],
-        ])
-        .toArray()
+      const meta = displayHeads(
+        await db.heads
+          .where('[book+kind]')
+          .anyOf([
+            [book.id, 'toc'],
+            [book.id, 'labels'],
+          ])
+          .toArray(),
+        book,
+      )
       const toc = items<Extract<Value, { kind: 'toc' }>>(meta, 'toc')[0]?.items
       const maps = items<Extract<Value, { kind: 'labels' }>>(meta, 'labels')[0]?.items ?? []
       const printed = (page: number) => label(page, book.labels, maps)
@@ -114,14 +118,14 @@ function CollectionPreview({ selection, close }: { selection: Selection; close: 
       let blob: Blob
       try {
         if (!sheets) {
-          const file = await db.files.get(book.id)
+          const file = await db.files.get(fileId(book))
           if (!file) throw Error('Das Original fehlt. Drive-Abgleich oder Wiederherstellung prüfen.')
           signal.throwIfAborted()
           source = await loadPDF(file.blob)
           signal.throwIfAborted()
         }
         blob = await makeReport(
-          book.id,
+          book,
           source,
           title,
           fresh(0, false),

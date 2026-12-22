@@ -70,7 +70,7 @@ export function ReadingControls({ r }: { r: Workspace }) {
 export function ReadingText({ r }: { r: Workspace }) {
   const { v, reading, id, pdf } = r
   const page = v.page
-  const index = useLiveQuery(async () => (await db.pages.get(pageKey(id, page))) ?? null, [id, page])
+  const index = useLiveQuery(async () => (await db.pages.get(pageKey(r.book, page))) ?? null, [id, page])
   const blocks = useMemo(() => readingBlocks(index?.words ?? []), [index])
   const [background, color] = papers[reading.paper as keyof typeof papers] ?? papers.Automatisch
   const hit = r.results[r.hit]
@@ -88,7 +88,7 @@ export function ReadingText({ r }: { r: Workspace }) {
     pdf
       .getPage(page)
       .then((p) => {
-        if (!cancelled) return indexOne(id, p)
+        if (!cancelled) return indexOne(r.book, p)
       })
       .catch((e) => {
         if (!cancelled) alertError(e)

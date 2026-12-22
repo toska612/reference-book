@@ -7,7 +7,9 @@ import {
   type PDFPageProxy,
 } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { createWorker, OEM, type Worker } from 'tesseract.js'
-import { db, hash, pageKey, save, addBook } from './db'
+import { pageAnchor } from './pageOrder'
+import { db, hash, pageKey, save, addBook, type BookRef } from './db'
+import { registeredBook } from './books'
 import {
   type Word,
   type IndexPage,
@@ -173,7 +175,8 @@ export async function pdfWords(p: Page): Promise<Word[]> {
 }
 export async function importPDF(file: File, title: string, progress: (s: string) => void) {
   const id = await hash(file, (f) => progress('Datei prüfen · ' + Math.round(100 * f) + ' %'))
-  if (await db.files.get(id)) return id
+  const registered = await registeredBook(id)
+  if (registered) return registered
   const pdf = await loadPDF(file)
   try {
     const p = await pdf.getPage(1)
@@ -198,7 +201,14 @@ export async function importPDF(file: File, title: string, progress: (s: string)
       outline: await outline(pdf).catch(() => []),
       labels: (await pdf.getPageLabels()) || [],
     }
-    await addBook(id, book, file.slice())
+    // A sliced File can still point at the user's path in Chromium (including private profiles).
+    // Stream to a standalone Blob before committing the library record.
+    progress('Unabhängige Buchkopie speichern …')
+    const snapshot = await new Response(file.stream(), {
+      headers: { 'Content-Type': 'application/pdf' },
+    }).blob()
+    if (snapshot.size !== file.size) throw Error('Die PDF konnte nicht vollständig kopiert werden.')
+    await addBook(id, book, snapshot)
     await navigator.storage?.persist?.().catch(() => false)
     return id
   } finally {
@@ -256,18 +266,21 @@ export async function recognize(c: HTMLCanvasElement, lang: string, b: Box): Pro
   }
 }
 export async function indexOne(
-  book: string,
+  ref: BookRef,
   p: Page,
   lang?: string,
   force = false,
   signal?: AbortSignal,
 ) {
-  const page = p.pageNumber,
+  const book = typeof ref === 'string' ? ref : ref.id,
+    page = typeof ref === 'string' ? p.pageNumber : pageAnchor(ref, p.pageNumber),
     id = pageKey(book, page),
     known = await db.pages.get(id)
   if (known && !force && (!lang || known.words.length || known.ocr)) return known
+  signal?.throwIfAborted()
   const s = size(p)
   const words = known?.words || (await pdfWords(p))
+  signal?.throwIfAborted()
   const index: IndexPage = { ...s, id, book, page, words, ocr: false, crop: known?.crop }
   if (lang && (force || !words.length)) {
     const canvas = await raster(p, clamp(1950 / s.w, 1, 3.5))

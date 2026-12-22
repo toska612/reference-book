@@ -118,6 +118,13 @@ export function useSync() {
 function summary(rev: Revision) {
   const v = rev.value
   if (!v) return 'Gelöscht'
+  if (v.kind === 'book')
+    return [
+      v.title,
+      v.count + ' Seiten',
+      v.edition ? 'Erweiterte PDF' : 'Ursprüngliche PDF',
+      v.trashedAt ? 'Im Papierkorb' : 'In der Bibliothek',
+    ].join(' · ')
   if (v.kind === 'mark')
     return (
       v.tool + ' · Seite ' + v.page + ' · ' + (v.text || [v.x, v.y, v.w, v.h].map(Math.round).join(', '))

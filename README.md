@@ -68,6 +68,26 @@ Die Erkennung läuft lokal und erfasst nur selbst gezeichnete Stiftstriche im Ra
 5. Über das **Notizblocksymbol** ein Blatt zur aktuellen Seite öffnen. Im Buch bietet **Notizen** auch Kapitelblätter. Mit **Text** schreiben, mit **Stift** zeichnen. Der [Papierkorb im Blatt](docs/Notizblatt-loeschen.png) fragt vor dem Löschen nach. **Rückgängig** holt das Blatt samt Text, Zeichnungen und Stickern zurück.
 6. Unter **Sammlungen → Neue Sammlung** einen Namen eingeben und **Speichern** wählen. Die offene Seite ist bereits eingetragen. Über [**+** und **−** neben dem Sammlungsnamen](docs/Sammeln.png) fügst du die aktuelle Seite direkt hinzu oder entfernst sie wieder.
 
+### Buch erweitern
+
+1. Im Hauptmenü **Buch erweitern** öffnen und das bisherige Buch wählen. Über **Sicherung speichern** kannst du vorab eine ZIP mit dem aktuellen Stand ablegen.
+2. **Ergänzungs-PDF auswählen** oder die Datei auf die Auswahlfläche ziehen. **Von** und **Bis** bezeichnen die Seiten in der Ergänzung. Für eine einzelne Seite sind beide Werte gleich.
+3. Die Stelle im Buch wählen, etwa **Nach Seite** und **80**. Für mehrere Stellen **Weitere Stelle hinzufügen** drücken. Die App schlägt die erste freie Seite der Ergänzung vor. Alle Ziele beziehen sich auf die **PDF-Seitennummern vor diesem Durchgang**. Du musst während der Zuordnung keine Seiten umrechnen.
+4. Zum Kontrollieren die Vorschauseiten anklicken. Mit den Pfeilen kannst du die Einfügestelle verschieben und durch eine mehrseitige Ergänzung blättern. **Reihenfolge prüfen** zeigt alle Ziele und die künftigen Seitenzahlen. Ein Klick auf eine Zeile führt zurück zum Bearbeiten. Eine Seite lässt sich pro Durchgang nur einmal einfügen. Ausgelassene Seiten der Ergänzung musst du ausdrücklich bestätigen.
+5. Mit **Buch erweitern** bestätigen. **Zur ersten Ergänzung** öffnet die erste neue Seite. **Weiter ergänzen** startet einen neuen Durchgang mit den jetzt gültigen PDF-Seitennummern.
+
+Beispiel für ein Buch mit 3.526 Seiten. Die Seiten 1–2 der Ergänzung sollen hinter Buchseite 80 stehen, Seite 3 hinter Buchseite 500. In der Vorschau erscheinen die neuen Seiten 81–82 und 503. Eine Notiz an der bisherigen Seite 471 bleibt am gleichen Text auf der neuen Seite 473. Sammlungen behalten genau ihre bisherigen Seiten. Neue Seiten kannst du später gezielt aufnehmen.
+
+Die App behält die ursprünglich importierte PDF und speichert zusätzlich die aktuelle erweiterte PDF. Für das Zusammenfügen sind freier Speicherplatz und Arbeitsspeicher erforderlich. Bei großen Scans empfiehlt sich der Mac. **Erweiterte PDF speichern** gibt die zusammengefügten Buchseiten aus. Für einen Umzug mit allen bearbeitbaren Anmerkungen und der Seitenzuordnung nimm die **ZIP-Sicherung**. Für die Weitergabe mit sichtbaren Markierungen nutze **Drucken und Export**.
+
+Bei Google Drive vor der ersten Erweiterung alle Geräte auf diese App-Version oder neuer aktualisieren. Vor und nach dem Einfügen abgleichen. Erweiterungen desselben Buches nacheinander durchführen, damit auf allen Geräten dieselbe Seitenfolge vorliegt.
+
+### Buch löschen oder wiederherstellen
+
+In **Bibliothek → Alle Bücher** auf das Papierkorbsymbol am Buch klicken. Nach **In den Papierkorb** verschwindet es aus der Bibliothek und den Übersichten. Oben in der Bibliothek öffnet **Papierkorb** die Liste mit **Wiederherstellen**. Auch Notizen und Sammlungen kommen dabei zurück.
+
+Erst die zweite, gesondert bestätigte Aktion **Endgültig löschen** entfernt das Buch und die zugehörigen Einträge aus der App. Die Änderung wird mit verbundenen Geräten abgeglichen. Die externe PDF, separat gespeicherte Sicherungen, gemeinsam genutzte Sticker und frühere Dateien im privaten Drive-Ordner bleiben erhalten.
+
 ### Zum systematischen Inhaltsverzeichnis springen
 
 Unten neben **Ende** führt [**Inhaltsverzeichnis**](docs/Inhaltsverzeichnis.png) direkt zur Überschrift „Systematisches Inhaltsverzeichnis“. Die App prüft dein eigenes Verzeichnis, die PDF-Gliederung und die erfassten PDF- und OCR-Texte. Über **Zurück im Verlauf** kommst du zur vorherigen Buchstelle oder Sammlung.
@@ -258,7 +278,7 @@ npm audit
 
 | Ziel | Bedienung und Ergebnis |
 | --- | --- |
-| Bearbeitbaren Stand aufbewahren | **Menü → ZIP-Sicherung** für jedes Buch. Das unverschlüsselte Paket enthält Original-PDF, Anmerkungen, Blätter, eigene Sticker und Bilder, Werkzeugsets, Verzeichnisse, Sammlungen, Lesezeichen, OCR und Ansicht. Privat und getrennt vom Gerät aufbewahren. |
+| Bearbeitbaren Stand aufbewahren | **Menü → ZIP-Sicherung** für jedes Buch. Das unverschlüsselte Paket enthält Original-PDF, gegebenenfalls die erweiterte Fassung mit Seitenzuordnung, Anmerkungen, Blätter, eigene Sticker und Bilder, Werkzeugsets, Verzeichnisse, Sammlungen, Lesezeichen, OCR und Ansicht. Privat und getrennt vom Gerät aufbewahren. |
 | Wieder einsteigen | In der leeren Bibliothek **Sicherung öffnen** oder **Einstellungen → ZIP-Sicherung wiederherstellen**. Auf leerem Profil wird die Ansicht mitgebracht. Bei vorhandenen Daten werden Versionen zusammengeführt. Für einen isolierten historischen Stand ein frisches Profil verwenden. |
 | Buch oder Sammlung weitergeben | **Drucken und Export → Buch / Sammlung**. Umfang, Anmerkungsarten und Papier wählen. Lesefilter und Randbeschnitt sind zunächst aus. Das Seitenbild enthält die gewählten Zeichnungen und Marker. Kommentare liegen mit vollem Text als PDF-Notizen am Rand. Ihre Anzeige hängt vom verwendeten PDF-Programm ab. |
 | Vollständige Notizen ausgeben | **Alle Notizen** wählen. Optional **Zugehörige Buchseiten hinzufügen**. Bei aktiver Sammlung für das ganze Buch den Umfang **Buch** einstellen. Eingeklappte Kommentare und geschlossene Blätter sind enthalten. Über **Markdown speichern** Texte sowie markierte Zitate mit Farbcode und Deckkraft weiterverwenden. |

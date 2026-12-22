@@ -1,5 +1,6 @@
 import { call } from './native'
-import { db, hash, integrate, transaction, setState, state, type Revision } from './db'
+import { releaseUnused } from './books'
+import { db, hash, merge, integrate, transaction, setState, state, type Revision } from './db'
 import { revisions } from './archive'
 
 type Resource = { name: string; id: string; size?: string }
@@ -172,37 +173,77 @@ const fileName = (id: string) => 'buch-' + id + '.pdf'
 export async function reconcile(remote: Remote) {
   const files = await remote.list(),
     seen = new Set(files.map((f) => f.name))
-  // Download verified originals before making dependent records visible.
-  for (const f of files) {
-    const id = /^buch-([0-9a-f]{64})\.pdf$/.exec(f.name)?.[1]
-    if (!id || (await db.files.get(id))) continue
-    const blob = await remote.get(f)
-    if ((await hash(blob)) !== id)
-      throw Error('Unvollständige PDF von Google Drive. Erneuter Abruf erforderlich.')
-    await db.files.put({ id, blob })
-  }
+  // Read manifests before downloading: an old revision may refer to a superseded
+  // 165 MB edition, or to a book which has since been deleted.
+  const batches = new Map<string, Revision[]>()
+  const changed = new Set<string>()
   for (const f of files) {
     const id = /^stand-([0-9a-f]{64})\.json$/.exec(f.name)?.[1]
-    if (!id || (await state('seen:' + id))) continue
-    const b = await remote.get(f)
-    if ((await hash(b)) !== id) throw Error('Unvollständige Notizdaten. Erneuter Abgleich erforderlich.')
-    const list = revisions(JSON.parse(await b.text()))
+    if (!id || batches.has(id) || (await state('seen:' + id))) continue
+    const blob = await remote.get(f)
+    if ((await hash(blob)) !== id)
+      throw Error('Unvollständige Notizdaten. Erneuter Abgleich erforderlich.')
+    const list = revisions(JSON.parse(await blob.text()))
+    batches.set(id, list)
+    for (const v of list) if (v.book !== '*') changed.add(v.book)
+  }
+  if (batches.size) {
+    const heads = await db.heads.bulkGet([...changed])
+    const books = new Map(heads.flatMap((h) => (h ? [[h.key, h.versions] as const] : [])))
+    const obsolete: string[] = []
+    for (const h of heads)
+      for (const { value } of h?.versions ?? [])
+        if (value?.kind === 'book' && value.edition) obsolete.push(value.edition.file)
+    for (const list of batches.values())
+      for (const v of list) if (v.key === v.book) books.set(v.book, merge(books.get(v.book) ?? [], v))
+    const needed = new Set<string>()
+    for (const id of changed) {
+      const versions = books.get(id)
+      if (!versions) throw Error('Zugehöriges Buch noch nicht übertragen.')
+      for (const { value } of versions)
+        if (value?.kind === 'book') {
+          needed.add(id)
+          if (value.edition) needed.add(value.edition.file)
+        }
+    }
+    const downloads: { id: string; blob: Blob }[] = []
+    for (const id of needed) {
+      if (await db.files.get(id)) continue
+      const file = files.find((f) => f.name === fileName(id))
+      if (!file) throw Error('Zugehörige PDF noch nicht übertragen.')
+      const blob = await remote.get(file)
+      if ((await hash(blob)) !== id)
+        throw Error('Unvollständige PDF von Google Drive. Erneuter Abruf erforderlich.')
+      downloads.push({ id, blob })
+    }
     await transaction(async () => {
-      for (const v of list) {
-        if (v.book !== '*' && !(await db.files.get(v.book)))
-          throw Error('Zugehöriges Buch noch nicht übertragen.')
-        await integrate(v)
+      await db.files.bulkPut(downloads)
+      for (const [id, list] of batches) {
+        for (const v of list) await integrate(v)
+        await setState('seen:' + id, '1')
       }
-      await setState('seen:' + id, '1')
+      for (const id of changed) {
+        const h = await db.heads.get(id)
+        if (h?.kind === 'deleted') {
+          await db.views.delete(id)
+          await db.pages.where('book').equals(id).delete()
+          obsolete.push(id)
+        } else if (h?.kind === 'book') {
+          for (const { value } of h.versions)
+            if (value?.kind === 'book' && !(await db.files.get(value.edition?.file ?? id)))
+              throw Error('PDF während des Abgleichs geändert.')
+        }
+      }
+      if (obsolete.length) await releaseUnused(obsolete)
     })
   }
-  const ids = await db.files.toCollection().primaryKeys()
-  for (const id of ids) {
-    const name = fileName(id)
-    if (!seen.has(name)) await remote.put(name, (await db.files.get(id))!.blob)
-  }
+  // Take both snapshots together: no new book revision can be uploaded without its actual PDF.
+  const { pending, uploads } = await db.transaction('r', [db.files, db.pending], async () => {
+    const ids = (await db.files.toCollection().primaryKeys()).filter((id) => !seen.has(fileName(id)))
+    return { pending: await db.pending.toArray(), uploads: await db.files.bulkGet(ids) }
+  })
+  for (const item of uploads) if (item) await remote.put(fileName(item.id), item.blob)
   // Only acknowledge the exact snapshot sent, never changes made during a transfer.
-  const pending = await db.pending.toArray()
   for (let n = 0; n < pending.length; n += 50) {
     const list = pending.slice(n, n + 50),
       blob = new Blob([JSON.stringify(list)], { type: 'application/json' })

@@ -58,13 +58,15 @@ function LoadedPage({
       const dims = size(p)
       let crop = s.crop
       if (r.v.crop === 'auto' && !crop) {
-        const key = pageKey(r.id, n),
+        const key = pageKey(r.book, n),
           idx = await db.pages.get(key)
         crop = idx?.crop || findCrop(await raster(p, 420 / dims.w), dims)
         if (!idx?.crop) await db.pages.update(key, { crop })
       }
       if (active && (dims.w !== s.w || dims.h !== s.h || crop !== s.crop)) change(n, { ...dims, crop })
-    })().catch(alertError)
+    })().catch((e) => {
+      if (active) alertError(e)
+    })
     return () => {
       active = false
       used?.cleanup()

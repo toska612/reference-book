@@ -71,7 +71,7 @@ export function PrintDialog({ r }: { r: Workspace }) {
       window.dispatchEvent(new Event('flush'))
       const { makeReport } = await import('./report')
       const blob = await makeReport(
-        r.id,
+        r.book,
         r.pdf,
         r.book.title,
         r.v,

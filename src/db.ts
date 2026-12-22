@@ -1,3 +1,4 @@
+import { mapPages, pageAnchor, pageNumber } from './pageOrder'
 import Dexie, { type Table } from 'dexie'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex } from '@noble/hashes/utils.js'
@@ -45,7 +46,24 @@ class Library extends Dexie {
   }
 }
 export const db = new Library()
-export const pageKey = (book: string, page: number) => book + ':' + page
+export type BookRef = string | Item<Book>
+export const pageKey = (book: BookRef, page: number) =>
+  typeof book === 'string' ? book + ':' + page : book.id + ':' + pageAnchor(book, page)
+export function displayHeads(heads: Head[], book?: Book) {
+  if (!book?.edition) return heads
+  return heads
+    .map((h) => ({
+      ...h,
+      versions: h.versions.map((v) => ({
+        ...v,
+        value: v.value ? mapPages(v.value, (n) => pageNumber(book, n)) : null,
+      })),
+    }))
+    .filter((h) => {
+      const v = current(h)
+      return !v || !('page' in v) || !!v.page
+    })
+}
 export async function hash(file: Blob, progress?: (p: number) => void) {
   const h = sha256.create(),
     step = 4 * 1024 * 1024
@@ -83,8 +101,9 @@ export function items<T extends Value>(heads: Head[], kind: T['kind']): Item<T>[
       return item
     })
 }
-export function current(h?: Head) {
-  return h?.versions[0]?.value ?? null
+export function current(h?: Head, book?: Book) {
+  const v = h?.versions[0]?.value ?? null
+  return v && book?.edition ? mapPages(v, (n) => pageNumber(book, n)) : v
 }
 export function valueOf(v: Item): Value {
   const { id, ...value } = v
@@ -105,7 +124,10 @@ export async function integrate(v: Revision, local = false) {
 }
 export const transaction = <T>(fn: () => Promise<T>) =>
   db.transaction('rw', [db.heads, db.pages, db.pending, db.files, db.views, db.state], fn)
-export function save(book: string, key: string, value: Value | null, resolve = false, base?: Clock) {
+export function save(ref: BookRef, key: string, data: Value | null, resolve = false, base?: Clock) {
+  const book = typeof ref === 'string' ? ref : ref.id
+  const value =
+    typeof ref !== 'string' && data && ref.edition ? mapPages(data, (n) => pageAnchor(ref, n)) : data
   return transaction(async () => {
     const h = await db.heads.get(key)
     const seen = resolve ? h?.versions : base ? [{ clock: base }] : h?.versions.slice(0, 1)
@@ -120,7 +142,7 @@ export function save(book: string, key: string, value: Value | null, resolve = f
 export async function addBook(id: string, book: Book, blob: Blob) {
   await transaction(async () => {
     if (!(await db.files.get(id))) await db.files.put({ id, blob })
-    if (!(await db.heads.get(id))) await save(id, id, book)
+    if (!current(await db.heads.get(id))) await save(id, id, book)
   })
 }
 export const state = async (id: string) => (await db.state.get(id))?.data

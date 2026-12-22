@@ -28,7 +28,19 @@ import {
   uid,
   clamp,
 } from './model'
-import { current, db, items, pageKey, save, transaction, valueOf, type Head, type Clock } from './db'
+import { pageAnchor } from './pageOrder'
+import {
+  displayHeads,
+  current,
+  db,
+  items,
+  pageKey,
+  save,
+  transaction,
+  valueOf,
+  type Head,
+  type Clock,
+} from './db'
 import {
   chapterAt,
   isSystematicTitle,
@@ -147,7 +159,7 @@ export function useReader(props: ReaderProps) {
   }
   const update = (patch: Partial<View>) => setView((prev) => ({ ...prev, ...patch }))
   const pdfLayers = usePdfLayers(pdf, v, update)
-  const live =
+  const stored =
     useLiveQuery(
       () =>
         db.heads
@@ -161,6 +173,7 @@ export function useReader(props: ReaderProps) {
           .toArray(),
       [id],
     ) ?? defaults
+  const live = useMemo(() => displayHeads(stored, book), [stored, book])
   const marks = useMemo(() => items<Mark>(live, 'mark'), [live])
   const collections = useMemo(() => items<Collection>(live, 'collection'), [live]),
     selectedCollection = collections.find((c) => c.id === v.collection),
@@ -213,9 +226,9 @@ export function useReader(props: ReaderProps) {
   function saveDirectory(patch: { items: Chapter[] } | { systematicPage: number | undefined }) {
     const key = id + ':toc'
     return transaction(async () => {
-      const currentValue = current(await db.heads.get(key))
+      const currentValue = current(await db.heads.get(key), book)
       const previous = currentValue?.kind === 'toc' ? currentValue : { kind: 'toc' as const, items: [] }
-      await save(id, key, { ...previous, ...patch })
+      await save(book, key, { ...previous, ...patch })
     })
   }
   const maps = items<Extract<Value, { kind: 'labels' }>>(live, 'labels')[0]?.items || []
@@ -333,7 +346,8 @@ export function useReader(props: ReaderProps) {
   useEffect(() => {
     if (!v.side) setSheetListKey(0)
   }, [v.side])
-  const local = () => db.views.put({ ...view.current, id, visited: Date.now() })
+  const local = () =>
+    db.views.put({ ...view.current, page: pageAnchor(book, view.current.page), id, visited: Date.now() })
   // Persist navigation immediately. Only debounce continuous changes like scrolling.
   const savedPlace = useRef({ page: initial.page, collection: initial.collection })
   useEffect(() => {
@@ -359,9 +373,9 @@ export function useReader(props: ReaderProps) {
   }, [])
   useEffect(() => {
     const t = setTimeout(async () => {
-      const pos = current(await db.heads.get(id + ':pos'))
+      const pos = current(await db.heads.get(id + ':pos'), book)
       if (pos?.kind !== 'position' || pos.page !== v.page || Math.abs(pos.y - v.y) > 8)
-        await save(id, id + ':pos', { kind: 'position', page: v.page, y: v.y })
+        await save(book, id + ':pos', { kind: 'position', page: v.page, y: v.y })
     }, 650)
     return () => clearTimeout(t)
   }, [v.page, Math.round(v.y / 8)])
@@ -448,9 +462,9 @@ export function useReader(props: ReaderProps) {
       for (const c of changes) {
         if (c.style) {
           // A blur may just have saved the last keystrokes. Style undo must also keep later edits.
-          const latest = current(await db.heads.get(c.id))
-          if (latest?.kind === 'mark') await save(id, c.id, { ...latest, ...(back ? c.old : c.next) })
-        } else await save(id, c.id, back ? c.old : c.next)
+          const latest = current(await db.heads.get(c.id), book)
+          if (latest?.kind === 'mark') await save(book, c.id, { ...latest, ...(back ? c.old : c.next) })
+        } else await save(book, c.id, back ? c.old : c.next)
       }
     })
   }
@@ -481,7 +495,7 @@ export function useReader(props: ReaderProps) {
     edit('')
   }
   function write(obj: Item, base?: Clock) {
-    return save(['sticker', 'preset'].includes(obj.kind) ? '*' : id, obj.id, valueOf(obj), false, base)
+    return save(['sticker', 'preset'].includes(obj.kind) ? '*' : book, obj.id, valueOf(obj), false, base)
   }
   // Navigation can flush the title and text before either save has reached the live query.
   // Apply only the edited fields, keeping the editor's clock for concurrent text edits.
@@ -491,8 +505,8 @@ export function useReader(props: ReaderProps) {
     base?: Clock,
   ) {
     return transaction(async () => {
-      const last = current(await db.heads.get(key))
-      if (last?.kind === 'sheet') return save(id, key, { ...last, ...patch }, false, base)
+      const last = current(await db.heads.get(key), book)
+      if (last?.kind === 'sheet') return save(book, key, { ...last, ...patch }, false, base)
     })
   }
   function updateSheet(
@@ -725,7 +739,7 @@ export function useReader(props: ReaderProps) {
   }
   async function allText(list: number[], startY = 0) {
     const texts: string[] = []
-    for await (const p of readPages(id, list))
+    for await (const p of readPages(book, list))
       texts.push(
         extract(startY && p.page === list[0] ? p.words.filter((w) => w.y + w.h >= startY) : p.words),
       )
@@ -747,13 +761,13 @@ export function useReader(props: ReaderProps) {
       for (const n of order) {
         if (signal.aborted) return
         setProgress({ done, scans, active: true, page: n })
-        const existing = await db.pages.get(pageKey(id, n))
+        const existing = await db.pages.get(pageKey(book, n))
         let idx = existing
         if (!existing || forcePage || (v.autoOCR && !existing.words.length && !existing.ocr)) {
           const p = await pdf.getPage(n)
           if (signal.aborted) return
           idx = await indexOne(
-            id,
+            book,
             p,
             v.autoOCR || forcePage ? v.language : undefined,
             !!forcePage,
@@ -823,7 +837,7 @@ export function useReader(props: ReaderProps) {
             (query.scope !== 'chapter' || chapterAt(toc, n)?.name === chapter?.name),
         )
       const found: Hit[] = []
-      for await (const p of readPages(id, list)) {
+      for await (const p of readPages(book, list)) {
         if (cancel) return
         found.push(...matches(p, query))
       }
@@ -853,6 +867,7 @@ export function useReader(props: ReaderProps) {
     view,
     update,
     pdfLayers,
+    loadingSelection: !!(v.collection || v.sheet) && stored === defaults,
     live,
     marks,
     allSheets,

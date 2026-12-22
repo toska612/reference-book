@@ -15,6 +15,7 @@ import {
   ArrowRight,
   ArrowLeft,
   BookOpen,
+  BookPlus,
   History,
   X,
   FileUp,
@@ -25,7 +26,11 @@ import {
   FileText,
 } from 'lucide-react'
 import { BookmarkRemoval } from './BookmarkRemoval'
-import { db, save, items, current, valueOf, type Local } from './db'
+import { BookTrash } from './BookTrash'
+import { BookExtension } from './BookExtension'
+import { fileId, pageAnchor, pageNumber } from './pageOrder'
+import { activeFile } from './books'
+import { db, save, items, displayHeads, current, valueOf, type Local } from './db'
 import {
   type Book,
   type Item,
@@ -75,13 +80,14 @@ import '@fontsource/inter/latin-500.css'
 import '@fontsource/inter/latin-600.css'
 import './app.css'
 const testBuild = document.querySelector<HTMLMetaElement>('meta[name="android-test-build"]')?.content
-type Session = { id: string; pdf: PDF; initial: View }
+type Session = { id: string; file: string; pdf: PDF; initial: View }
 const navigation = {
   Bibliothek: Library,
   Sammlungen: Layers,
   Lesezeichen: Bookmark,
   Notizen: NotebookPen,
   'Notizen als PDF': FileDown,
+  'Buch erweitern': BookPlus,
 }
 function LibraryArt() {
   return (
@@ -93,10 +99,13 @@ function LibraryArt() {
   )
 }
 function App() {
-  const books =
+  const library =
     useLiveQuery(async () =>
       items<Book>(await db.heads.where('kind').equals('book').toArray(), 'book'),
     ) || []
+  const books = library.filter((b) => !b.trashedAt)
+  const trash = library.filter((b) => b.trashedAt)
+  const [deleting, confirmDelete] = useState<Item<Book>>()
   const views = useLiveQuery(() => db.views.toArray()) || []
   const [tabs, changeTabs] = usePref<string[]>('open-tabs', []),
     [closed, remember] = usePref<string[]>('closed', [])
@@ -113,7 +122,7 @@ function App() {
     search('')
   }
   const [bookmark, confirmBookmark] = useState<{ id: string; book: string }>()
-  const [assignment, assign] = useState<{ book: string; sheet: Item<Sheet> }>()
+  const [assignment, assign] = useState<{ book: Item<Book>; sheet: Item<Sheet> }>()
   const [modal, dialog] = useState(''),
     [msg, notice] = useState(''),
     [busy, wait] = useState(''),
@@ -123,7 +132,15 @@ function App() {
     zip = useRef<HTMLInputElement>(null),
     target = useRef('')
   const seq = useRef(0)
-  const book = books.find((b) => b.id === active?.id)
+  const book = books.find((b) => b.id === active?.id && fileId(b) === active.file)
+  const extending = nav === 'Buch erweitern'
+  const history = closed.filter((id) => books.some((b) => b.id === id))
+  useEffect(() => {
+    if (active && !book) {
+      home()
+      notice('Der Buchstand hat sich geändert. Öffne das Buch erneut in der Bibliothek.')
+    }
+  }, [active, book])
   const sorted = [...books].sort(
     (a, b) =>
       (views.find((v) => v.id === b.id)?.visited || 0) -
@@ -141,13 +158,16 @@ function App() {
     if (active?.id === id && !Object.keys(patch).length) return
     const token = ++seq.current
     const data = current(await db.heads.get(id))
-    const file = await db.files.get(id)
-    if (!file || data?.kind !== 'book')
+    if (data?.kind !== 'book' || data.trashedAt)
       throw Error('Das Original fehlt. Drive-Abgleich oder Wiederherstellung prüfen.')
-    const view = await db.views.get(id)
+    const item = { ...data, id }
+    const file = await activeFile(item)
+    const local = await db.views.get(id)
+    const view = local ? { ...local, page: pageNumber(data, local.page) || 1 } : undefined
     const pos = await db.heads.get(id + ':pos')
-    const saved = current(pos),
-      useRemote = saved?.kind === 'position' && (!view || pos!.versions[0].time > view.visited)
+    const saved = current(pos, data),
+      useRemote =
+        saved?.kind === 'position' && saved.page > 0 && (!view || pos!.versions[0].time > view.visited)
     const initial = {
       ...fresh(innerWidth - (tablet ? 0 : 260), tablet, !!data.outline.length),
       ...view,
@@ -157,13 +177,13 @@ function App() {
       ...patch,
       visited: Date.now(),
     }
-    const pdf = await loadPDF(file.blob)
+    const pdf = await loadPDF(file)
     if (token !== seq.current) {
       await pdf.loadingTask.destroy()
       return
     }
-    await db.views.put({ ...initial, id })
-    session({ id, pdf, initial })
+    await db.views.put({ ...initial, page: pageAnchor(data, initial.page), id })
+    session({ id, file: fileId(item), pdf, initial })
     changeTabs((old) => (old.includes(id) ? old : [...old, id]))
     remember((a) => a.filter((i) => i !== id))
     if (data.scan && !view)
@@ -176,7 +196,7 @@ function App() {
     navigate('Bibliothek')
   }
   function removeTab(id: string) {
-    const rest = tabs.filter((t) => t !== id)
+    const rest = list.map((t) => t.id).filter((t) => t !== id)
     changeTabs(rest)
     remember((a) => [id, ...a.filter((t) => t !== id)].slice(0, 10))
     if (active?.id === id) {
@@ -225,14 +245,19 @@ function App() {
       alertError(e.reason)
     }
     const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest('input,textarea,select') || modal) return
+      if (
+        (e.target as HTMLElement)?.closest('input,textarea,select') ||
+        modal ||
+        document.querySelector('dialog[open]')
+      )
+        return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o' && !active) {
         e.preventDefault()
         choose()
       }
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 't' && closed.length) {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 't' && history.length) {
         e.preventDefault()
-        void open(closed[0])
+        void open(history[0])
       }
     }
     window.addEventListener('keydown', key)
@@ -243,7 +268,7 @@ function App() {
       window.removeEventListener('reader-error', error)
       window.removeEventListener('unhandledrejection', rejected)
     }
-  }, [modal, active, closed])
+  }, [modal, active, closed, library])
   useEffect(() => {
     if (msg && modal !== 'Fehler') {
       const t = setTimeout(() => notice(''), 4800)
@@ -251,25 +276,29 @@ function App() {
     }
   }, [msg, modal])
   const [drop, dropping] = useState(false)
-  const viewOf = (b: Item<Book>) => views.find((v) => v.id === b.id)?.page || 1
+  const viewOf = (b: Item<Book>) =>
+    pageNumber(b, views.find((v) => v.id === b.id)?.page ?? pageAnchor(b, 1)) || 1
   const progress = (b: Item<Book>) => Math.round((viewOf(b) * 100) / b.count)
   const status = sync.conflicts.length ? sync.conflicts.length + ' Konflikte' : sync.status
   const exporting = nav === 'Notizen als PDF'
   const category = exporting ? 'Sammlungen' : nav
   const exportSheets = useLiveQuery(
     async () =>
-      exporting && shelfBook && !active
+      exporting && chosenBook && !active
         ? items<Sheet>(
-            await db.heads.where('[book+kind]').equals([shelfBook, 'sheet']).toArray(),
+            displayHeads(
+              await db.heads.where('[book+kind]').equals([shelfBook, 'sheet']).toArray(),
+              chosenBook,
+            ),
             'sheet',
           )
         : [],
-    [exporting, shelfBook, !!active],
+    [exporting, shelfBook, !!active, chosenBook?.edition?.file],
   )
   const entries =
     useLiveQuery(
       () =>
-        active || nav === 'Bibliothek'
+        active || nav === 'Bibliothek' || extending
           ? []
           : db.heads
               .where('kind')
@@ -284,7 +313,8 @@ function App() {
       [nav, !!active],
     ) || []
   const counts = new Map<string, number>()
-  for (const e of entries) counts.set(e.book, (counts.get(e.book) || 0) + 1)
+  for (const e of entries)
+    if (books.some((b) => b.id === e.book)) counts.set(e.book, (counts.get(e.book) || 0) + 1)
   const countTitle = (n: number) =>
     n +
     ' ' +
@@ -295,7 +325,10 @@ function App() {
       : category === 'Sammlungen' && n === 1
         ? 'Sammlung'
         : category)
-  const inBook = entries.filter((e) => e.book === chosenBook?.id)
+  const inBook = displayHeads(
+    entries.filter((e) => e.book === chosenBook?.id),
+    chosenBook,
+  )
   const links =
     nav === 'Lesezeichen'
       ? items<BookmarkData>(inBook, 'bookmark')
@@ -317,6 +350,10 @@ function App() {
     <div
       className={'app ' + (dark ? 'dark ' : '') + (reduced ? 'reduced ' : '') + (tablet ? 'tablet' : '')}
       onDragOver={(e) => {
+        if (extending) {
+          e.preventDefault()
+          return
+        }
         if (e.dataTransfer.types.includes('Files') && !active) {
           e.preventDefault()
           dropping(true)
@@ -328,6 +365,7 @@ function App() {
       onDrop={(e) => {
         if (active) return
         e.preventDefault()
+        if (extending) return
         dropping(false)
         const f = e.dataTransfer.files[0]
         target.current = ''
@@ -382,7 +420,7 @@ function App() {
             setNoteSize={setSize}
             pdf={active.pdf}
             initial={active.initial}
-            manageSheet={(sheet) => assign({ book: book.id, sheet })}
+            manageSheet={(sheet) => assign({ book, sheet })}
             notice={notice}
             home={home}
             close={() => removeTab(book.id)}
@@ -442,12 +480,38 @@ function App() {
               <div className="row pageTitle">
                 <h1>{nav}</h1>
                 <i />
-                <Btn label="Verlauf" icon={History} onClick={() => dialog('Verlauf')} />
-                <Btn label="PDF importieren" className="primary" icon={Plus} onClick={() => choose()}>
-                  <span>PDF importieren</span>
-                </Btn>
+                {nav === 'Bibliothek' && (
+                  <Btn
+                    label="Papierkorb"
+                    icon={Trash2}
+                    onClick={() => {
+                      confirmDelete(undefined)
+                      dialog('Papierkorb')
+                    }}
+                  />
+                )}
+                {!extending && (
+                  <>
+                    <Btn label="Verlauf" icon={History} onClick={() => dialog('Verlauf')} />
+                    <Btn
+                      label="PDF importieren"
+                      className="primary"
+                      icon={Plus}
+                      onClick={() => choose()}
+                    >
+                      <span>PDF importieren</span>
+                    </Btn>
+                  </>
+                )}
               </div>
-              {nav === 'Bibliothek' && !last ? (
+              {extending && chosenBook ? (
+                <BookExtension
+                  key={chosenBook.id}
+                  book={chosenBook}
+                  back={() => showShelf()}
+                  open={open}
+                />
+              ) : nav === 'Bibliothek' && !last ? (
                 <div className="empty">
                   <div className="hero">
                     <div>
@@ -511,9 +575,19 @@ function App() {
                             Alle Bücher
                           </Btn>
                         ) : (
-                          <div className="sectionCount">{countTitle(entries.length)}</div>
+                          <div className="sectionCount">
+                            {extending
+                              ? '1 · Ausgangsbuch'
+                              : countTitle([...counts.values()].reduce((a, b) => a + b, 0))}
+                          </div>
                         )}
                         <h2>{chosenBook?.title ?? 'Buch auswählen'}</h2>
+                        {extending && (
+                          <p>
+                            Füge neue PDF-Seiten an einer oder mehreren Stellen ein. Deine Notizen
+                            bleiben auf ihren Seiten.
+                          </p>
+                        )}
                         {exporting && (
                           <p>
                             {chosenBook
@@ -553,6 +627,11 @@ function App() {
                   </div>
                   {!chosenBook ? (
                     <>
+                      {extending && !books.length && (
+                        <Btn className="primary" icon={Plus} onClick={() => choose()}>
+                          PDF importieren
+                        </Btn>
+                      )}
                       {nav !== 'Bibliothek' && !visibleBooks.length && (
                         <div className="emptySlot">
                           <Bow />
@@ -563,27 +642,39 @@ function App() {
                       )}
                       <div className="cards">
                         {visibleBooks.map((b) => (
-                          <button
-                            key={b.id}
-                            className="book"
-                            onClick={() => (nav === 'Bibliothek' ? open(b.id) : showShelf(b.id))}
-                          >
-                            <img className="cover" src={b.cover} alt="" />
-                            <strong>{b.title}</strong>
-                            {nav === 'Bibliothek' ? (
-                              <>
-                                <small>
-                                  Seite {viewOf(b)} von {b.count}
+                          <div key={b.id} className="shelfCard">
+                            <button
+                              className="book"
+                              onClick={() => (nav === 'Bibliothek' ? open(b.id) : showShelf(b.id))}
+                            >
+                              <img className="cover" src={b.cover} alt="" />
+                              <strong>{b.title}</strong>
+                              {nav === 'Bibliothek' ? (
+                                <>
+                                  <small>
+                                    Seite {viewOf(b)} von {b.count}
+                                  </small>
+                                  <progress value={progress(b)} max="100" />
+                                </>
+                              ) : (
+                                <small className="bookCount">
+                                  {extending ? b.count + ' Seiten' : countTitle(counts.get(b.id) || 0)}
+                                  <ChevronRight size={14} />
                                 </small>
-                                <progress value={progress(b)} max="100" />
-                              </>
-                            ) : (
-                              <small className="bookCount">
-                                {countTitle(counts.get(b.id) || 0)}
-                                <ChevronRight size={14} />
-                              </small>
+                              )}
+                            </button>
+                            {nav === 'Bibliothek' && (
+                              <Btn
+                                className="deleteBook"
+                                icon={Trash2}
+                                label={'Buch löschen · ' + b.title}
+                                onClick={() => {
+                                  confirmDelete(b)
+                                  dialog('Papierkorb')
+                                }}
+                              />
                             )}
-                          </button>
+                          </div>
                         ))}
                       </div>
                     </>
@@ -659,7 +750,7 @@ function App() {
                               <Btn
                                 icon={Layers}
                                 label={'Sammlungen für „' + a.name + '“'}
-                                onClick={() => assign({ book: id, sheet: a })}
+                                onClick={() => assign({ book: b, sheet: a })}
                               />
                             )}
                             {a.kind === 'bookmark' && (
@@ -680,6 +771,21 @@ function App() {
           </main>
         </div>
       )}
+      {modal === 'Papierkorb' && (
+        <BookTrash
+          selected={deleting}
+          books={trash}
+          close={close}
+          done={(b, message) => {
+            changeTabs((ids) => ids.filter((id) => id !== b.id))
+            remember((ids) => ids.filter((id) => id !== b.id))
+            confirmDelete(undefined)
+            close()
+            notice(message)
+            search('')
+          }}
+        />
+      )}
       {assignment && <SheetCollections {...assignment} close={() => assign(undefined)} />}
       {bookmark && (
         <BookmarkRemoval
@@ -687,7 +793,7 @@ function App() {
           bookmarks={items<BookmarkData>(inBook, 'bookmark')}
           printed={String}
           close={() => confirmBookmark(undefined)}
-          rename={(b) => save(bookmark.book, b.id, valueOf(b))}
+          rename={(b) => save(chosenBook ?? bookmark.book, b.id, valueOf(b))}
           remove={(b) => save(bookmark.book, b.id, null)}
         />
       )}
@@ -775,10 +881,10 @@ function App() {
                 <Btn icon={X} label="Schließen" onClick={() => removeTab(b.id)} />
               </div>
             ))}
-            {!!closed.length && (
+            {!!history.length && (
               <>
                 <h3>Kürzlich geschlossen</h3>
-                {closed.map((id) => (
+                {history.map((id) => (
                   <Btn key={id} onClick={() => open(id)}>
                     {books.find((b) => b.id === id)?.title}
                   </Btn>

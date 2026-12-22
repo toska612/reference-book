@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Layers, Minus, Plus, Check, NotebookPen } from 'lucide-react'
-import { db, items } from './db'
-import { type Collection, type Item, type Sheet } from './model'
+import { db, items, displayHeads } from './db'
+import { type Book, type Collection, type Item, type Sheet } from './model'
 import { assignSheet, chooseSheets, collectionSheets } from './collectionNotes'
 import { Btn, Modal, failure } from './ui'
 import type { Workspace } from './workspace'
@@ -12,14 +12,17 @@ export function SheetCollections({
   sheet,
   close,
 }: {
-  book: string
+  book: Item<Book>
   sheet: Item<Sheet>
   close: () => void
 }) {
   const collections = useLiveQuery(
     async () =>
       items<Collection>(
-        await db.heads.where('[book+kind]').equals([book, 'collection']).toArray(),
+        displayHeads(
+          await db.heads.where('[book+kind]').equals([book.id, 'collection']).toArray(),
+          book,
+        ),
         'collection',
       ).sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true })),
     [book],
@@ -31,7 +34,7 @@ export function SheetCollections({
     setBusy(true)
     setError('')
     try {
-      await assignSheet(book, target, sheet.id, include)
+      await assignSheet(book.id, target, sheet.id, include)
       if (!('id' in target)) setName('')
     } catch (e) {
       setError(failure(e))

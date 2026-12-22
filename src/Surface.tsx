@@ -108,11 +108,13 @@ export const PdfCanvas = memo(function PdfCanvas({
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const c = ref.current!
+    let active = true
     const task = render(p, c, z, config)
     task.promise.catch((e) => {
-      if (e.name !== 'RenderingCancelledException') alertError(e)
+      if (active && e.name !== 'RenderingCancelledException') alertError(e)
     })
     return () => {
+      active = false
       task.cancel()
       c.width = 0
     }
@@ -130,7 +132,9 @@ export function Thumbnail({ pdf, page, width = 230 }: { pdf: PDF; page: number; 
         .then((a) => {
           if (on) set(a)
         })
-        .catch(alertError)
+        .catch((e) => {
+          if (on) alertError(e)
+        })
     return () => {
       on = false
     }
@@ -194,7 +198,9 @@ function Links({ p, r }: { p: Page; r: Workspace }) {
               }),
           )
       })
-      .catch(alertError)
+      .catch((e) => {
+        if (on) alertError(e)
+      })
     return () => {
       on = false
     }
@@ -335,7 +341,7 @@ export function Surface({
     [polygon, poly] = useState<Point[]>([]),
     [lens, setLens] = useState<{ x: number; y: number; data: string }>()
   const idx = useLiveQuery(
-    () => (sheet ? undefined : db.pages.get(pageKey(r.id, page))),
+    () => (sheet ? undefined : db.pages.get(pageKey(r.book, page))),
     [page, r.id, sheet?.id],
   )
   const words = idx?.words
@@ -363,7 +369,12 @@ export function Surface({
   const bookmarks = sheet ? [] : r.bookmarks.filter((b) => b.page === page)
   const textEdit = sheet && r.editingSheet && read
   useEffect(() => {
-    if (!sheet && p && !idx && !v.paused) indexOne(r.id, p).catch(alertError)
+    if (sheet || !p || idx || v.paused) return
+    const controller = new AbortController()
+    indexOne(r.book, p, undefined, false, controller.signal).catch((e) => {
+      if (!controller.signal.aborted) alertError(e)
+    })
+    return () => controller.abort()
   }, [p, !!idx, v.paused])
   useEffect(() => {
     drag.current = null

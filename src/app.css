@@ -3401,3 +3401,425 @@ pre {
     padding: 14px 18px;
   }
 }
+
+/* Library actions and placing supplementary pages */
+.rail {
+  overflow: auto;
+}
+.rail button {
+  flex: none;
+}
+.shelfCard {
+  position: relative;
+  min-width: 0;
+  max-width: 222px;
+}
+.shelfCard .book {
+  width: 100%;
+}
+.shelfCard .deleteBook {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: var(--paper);
+  color: var(--rose);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  box-shadow: 0 2px 6px #54253617;
+  width: 44px;
+  height: 44px;
+}
+.shelfCard .deleteBook:hover {
+  background: var(--blush);
+}
+.bookSummary {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  border-radius: 16px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.bookSummary .cover {
+  width: 72px;
+  height: 99px;
+  cursor: default;
+}
+.bookSummary p {
+  margin: 4px 0;
+}
+.bookSummary small,
+.extendActions small,
+.placementList small {
+  display: block;
+}
+.bookSummary .row {
+  margin: 5px 0 -7px -10px;
+  gap: 0;
+}
+.bookSummary .row button {
+  color: var(--rose);
+  padding-inline: 10px;
+  font-size: 13px;
+}
+.extension {
+  container-type: inline-size;
+}
+.extensionHead {
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.extensionHead h2 {
+  font-size: 23px;
+  overflow-wrap: anywhere;
+  max-width: 65%;
+}
+.extensionHead .backToBooks {
+  margin-block: 0;
+}
+.extensionDrop,
+.extensionResult {
+  background: radial-gradient(ellipse at 50% 30%, var(--paper), transparent 80%), var(--soft);
+  border: 1px dashed color-mix(in srgb, var(--rose) 48%, var(--line));
+  border-radius: 24px;
+  padding: clamp(20px, 4vw, 48px) 18px;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 16px;
+}
+.extensionDrop.over {
+  box-shadow: inset 0 0 0 3px var(--rose);
+}
+.extensionDrop img,
+.extensionResult img {
+  width: min(192px, 55%);
+}
+.extensionDrop p,
+.extensionResult p {
+  max-width: 485px;
+  margin: 0;
+  line-height: 1.75;
+}
+.extensionDrop .sectionCount {
+  margin: 0;
+}
+.extensionResult .row {
+  justify-content: center;
+}
+.extraFile {
+  color: var(--rose);
+  padding: 8px 14px 8px 18px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  gap: 12px;
+}
+.extraFile strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.extraFile small {
+  white-space: nowrap;
+}
+.extensionGrid {
+  display: grid;
+  grid-template-columns: minmax(298px, 30%) minmax(0, 1fr);
+  gap: 20px;
+  margin-top: 18px;
+}
+.blockList,
+.orderPreview {
+  border: 1px solid var(--line);
+  background: var(--white);
+  border-radius: 20px;
+  min-width: 0;
+  padding: 20px;
+}
+.blockList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rangeTabs {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 142px;
+  overflow: auto;
+}
+.rangeTabs button {
+  border: 1px solid var(--line);
+  font-size: 13px;
+  min-height: 44px;
+  padding-inline: 10px;
+  gap: 5px;
+}
+.pairInput {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pairInput.target {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+}
+.pairInput label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.pairInput :is(input, select) {
+  width: 100%;
+  font-size: 15px;
+  min-height: 44px;
+  color: var(--ink);
+  padding: 8px;
+}
+.blockList .allExtra {
+  font-size: 13px;
+  color: var(--rose);
+  margin: -8px 0;
+  padding-inline: 0;
+  justify-content: flex-start;
+}
+.addRange {
+  border: 1px dashed color-mix(in srgb, var(--rose) 50%, var(--line));
+  color: var(--rose);
+  background: var(--paper);
+  margin-top: auto;
+}
+.orderPreview {
+  background: var(--soft);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-block: 12px;
+}
+.orderPreview .row {
+  font-size: 13px;
+  color: var(--rose);
+  text-align: center;
+}
+.orderPreview h3 {
+  color: var(--ink);
+}
+.neighbours {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.neighbours .leaf {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 10px 7px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.neighbours .leaf span {
+  white-space: normal;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.leaf.inserted {
+  color: var(--rose);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--rose);
+  background: var(--blush);
+}
+.neighbours .thumb,
+.extensionLoupe .thumb {
+  width: 100%;
+  max-height: none;
+  pointer-events: none;
+}
+.neighbours .thumb {
+  max-width: 158px;
+}
+.extensionLoupe {
+  overflow: auto;
+  max-height: 70dvh;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.extensionLoupe .thumb {
+  min-width: 650px;
+}
+.pageEdge {
+  height: 85%;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  text-align: center;
+  font-size: 13px;
+}
+.orderPreview .steps {
+  justify-content: center;
+  min-height: 42px;
+}
+.extendActions {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.extendActions strong {
+  color: var(--rose);
+}
+.extension [role='alert'],
+.bookTrash [role='alert'] {
+  color: var(--rose);
+  font-weight: 600;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.placementList {
+  display: grid;
+  gap: 6px;
+  max-height: 36vh;
+  overflow: auto;
+}
+.placementList button {
+  text-align: left;
+  border: 1px solid var(--line);
+  padding: 12px;
+  gap: 12px;
+}
+.placementList button span:last-child {
+  color: var(--rose);
+}
+.extendReview p {
+  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+.extendReview .check {
+  overflow-wrap: anywhere;
+}
+@container (max-width:780px) {
+  .extensionGrid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .blockList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 8px 20px;
+  }
+  .blockList h3,
+  .blockList .rangeTabs,
+  .blockList p {
+    grid-column: 1/-1;
+  }
+  .blockList .row {
+    grid-column: 1/-1;
+  }
+  .blockList .pairInput.target {
+    grid-row: 4;
+    grid-column: 2;
+  }
+  .blockList small {
+    grid-column: 2;
+    grid-row: 5;
+  }
+  .blockList .addRange {
+    grid-column: 1/-1;
+  }
+  .neighbours {
+    max-width: 550px;
+    width: 100%;
+    margin: auto;
+  }
+}
+@container (max-width:520px) {
+  .extensionHead {
+    gap: 6px;
+  }
+  .extensionHead h2 {
+    max-width: 100%;
+    font-size: 20px;
+  }
+  .extensionHead .backToBooks {
+    margin: 0;
+  }
+  .blockList {
+    display: flex;
+    align-items: stretch;
+  }
+  .blockList,
+  .orderPreview {
+    padding: 12px;
+  }
+  .orderPreview .row {
+    gap: 2px;
+    font-size: 12px;
+  }
+  .orderPreview h3 {
+    font-size: 16px;
+  }
+  .neighbours {
+    gap: 6px;
+  }
+  .neighbours .leaf {
+    padding: 6px 3px;
+    font-size: 11px;
+  }
+  .neighbours .leaf svg {
+    display: none;
+  }
+  .extraFile {
+    padding: 8px;
+    gap: 4px;
+  }
+  .extraFile button {
+    padding-inline: 4px;
+  }
+  .extendActions div {
+    width: 100%;
+  }
+  .extendActions .primary {
+    padding: 10px 12px;
+  }
+  .pageEdge {
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 670px) {
+  .rail {
+    flex: none;
+  }
+  .library .pageTitle {
+    gap: 4px;
+  }
+  .library .pageTitle h1 {
+    font-size: clamp(21px, 6.6vw, 32px);
+  }
+}
+@media (max-width: 490px) {
+  .rail button {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .bookSummary {
+    padding: 10px;
+    gap: 12px;
+  }
+  .bookSummary .cover {
+    width: 52px;
+    height: 76px;
+  }
+}

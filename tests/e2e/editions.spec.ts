@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { PDFDocument, PDFHexString, PDFName, PDFOperator, PDFOperatorNames, rgb } from 'pdf-lib'
-import { btn, collect, field, layout, load } from './reader'
+import { btn, collect, field, layout, load, pageNo } from './reader'
 
 // Two pages with a coloured patch on the optional layer. No real book is needed.
 async function openEditions(p: Page, separate = false) {
@@ -30,12 +30,14 @@ async function openEditions(p: Page, separate = false) {
     page.pushOperators(PDFOperator.of(PDFOperatorNames.EndMarkedContent))
   }
   await p.goto('/')
-  await field(p, 'PDF-Datei').setInputFiles({
+  const file = {
     name: 'Beispiel mit mehreren Ebenen.pdf',
     mimeType: 'application/pdf',
     buffer: Buffer.from(await pdf.save()),
-  })
+  }
+  await field(p, 'PDF-Datei').setInputFiles(file)
   await expect(btn(p, 'Original')).toBeInViewport()
+  return file
 }
 
 async function expectEdition(p: Page, n: number, reading: boolean) {
@@ -128,4 +130,28 @@ test('In der Sammlung und im Fokus bleibt die Auswahl auf derselben Buchseite', 
 test('PDFs ohne Lesefassung behalten die gewohnte Leiste', async ({ page: p }) => {
   await load(p)
   await expect(p.getByRole('group', { name: 'PDF-Fassung' })).toHaveCount(0)
+})
+
+test('Original und Lesefassung lassen sich nach dem Einfügen für alte und neue Seiten gemeinsam umschalten', async ({
+  page: p,
+}) => {
+  const file = await openEditions(p)
+  await btn(p, 'Bibliothek').click()
+  await btn(p, 'Buch erweitern').click()
+  await p.locator('.cards .book').click()
+  await field(p, 'Ergänzungs-PDF').setInputFiles(file)
+  await btn(p, 'Alle 2 Seiten auswählen').click()
+  await p.getByRole('combobox', { name: 'Einfügen' }).selectOption('start')
+  await btn(p, 'Reihenfolge prüfen').click()
+  await p.locator('dialog').getByRole('button', { name: 'Buch erweitern' }).click()
+  await btn(p, 'Zur ersten Ergänzung').click()
+  await expectEdition(p, 1, true)
+  await btn(p, 'Original').click()
+  await expectEdition(p, 1, false)
+  await pageNo(p, 3)
+  await expectEdition(p, 3, false)
+  await btn(p, 'Lesefassung').click()
+  await expectEdition(p, 3, true)
+  await pageNo(p, 1)
+  await expectEdition(p, 1, true)
 })

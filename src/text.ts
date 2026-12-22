@@ -1,5 +1,5 @@
 import { range, type Box, type Chapter, type IndexPage, type Mapping, type Word } from './model'
-import { db, pageKey } from './db'
+import { db, pageKey, type BookRef } from './db'
 export const clean = (s: string) =>
   s
     .replace(/\u00ad/g, '')
@@ -137,10 +137,10 @@ export function matches(index: IndexPage, q: Query): Hit[] {
   }
   return [...hits.entries()].sort(([a], [b]) => a - b).map(([, h]) => h)
 }
-export async function* readPages(book: string, pages: number[]) {
+export async function* readPages(book: BookRef, pages: number[]) {
   for (let i = 0; i < pages.length; i += 18) {
     const batch = await db.pages.bulkGet(pages.slice(i, i + 18).map((p) => pageKey(book, p)))
-    for (const row of batch) if (row) yield row
+    for (const [j, row] of batch.entries()) if (row) yield { ...row, page: pages[i + j] }
   }
 }
 export function roman(n: number) {
