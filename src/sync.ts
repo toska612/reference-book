@@ -1,4 +1,5 @@
 import { call } from './native'
+import { editionFiles } from './pageOrder'
 import { releaseUnused } from './books'
 import { db, hash, merge, integrate, transaction, setState, state, type Revision } from './db'
 import { revisions } from './archive'
@@ -193,7 +194,7 @@ export async function reconcile(remote: Remote) {
     const obsolete: string[] = []
     for (const h of heads)
       for (const { value } of h?.versions ?? [])
-        if (value?.kind === 'book' && value.edition) obsolete.push(value.edition.file)
+        if (value?.kind === 'book') obsolete.push(...editionFiles(value))
     for (const list of batches.values())
       for (const v of list) if (v.key === v.book) books.set(v.book, merge(books.get(v.book) ?? [], v))
     const needed = new Set<string>()
@@ -203,7 +204,7 @@ export async function reconcile(remote: Remote) {
       for (const { value } of versions)
         if (value?.kind === 'book') {
           needed.add(id)
-          if (value.edition) needed.add(value.edition.file)
+          for (const file of editionFiles(value)) needed.add(file)
         }
     }
     const downloads: { id: string; blob: Blob }[] = []
@@ -230,8 +231,9 @@ export async function reconcile(remote: Remote) {
           obsolete.push(id)
         } else if (h?.kind === 'book') {
           for (const { value } of h.versions)
-            if (value?.kind === 'book' && !(await db.files.get(value.edition?.file ?? id)))
-              throw Error('PDF während des Abgleichs geändert.')
+            if (value?.kind === 'book')
+              for (const file of [id, ...editionFiles(value)])
+                if (!(await db.files.get(file))) throw Error('PDF während des Abgleichs geändert.')
         }
       }
       if (obsolete.length) await releaseUnused(obsolete)

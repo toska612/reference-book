@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { current, db, hash, integrate, transaction, save, type Local, type Revision } from './db'
+import { editionFiles, keepsPages } from './pageOrder'
 import { tools, penKinds } from './model'
 import { builtinStickers } from './stickers'
 
@@ -40,20 +41,33 @@ const index = z.object({
   ocr: z.boolean(),
   crop: z.object({ ...point, ...dims }).optional(),
 })
+const bookPages = {
+  edition: z.object({ file: original, order: page.array() }).optional(),
+  cover: image,
+  first: z.object(dims),
+  count: page,
+  size: number,
+  outline: chapter.array(),
+  labels: str.array(),
+}
+const versionIndex = number.int().nonnegative()
 const value = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('book'),
     trashedAt: number.positive().optional(),
-    edition: z.object({ file: original, order: page.array() }).optional(),
+    ...bookPages,
     title: str,
     author: str,
-    cover: image,
-    first: z.object(dims),
-    count: page,
-    size: number,
     scan: z.boolean(),
-    outline: chapter.array(),
-    labels: str.array(),
+    history: z
+      .object({
+        active: versionIndex,
+        versions: z
+          .object({ ...bookPages, at: number, parent: versionIndex.optional() })
+          .array()
+          .min(1),
+      })
+      .optional(),
   }),
   z.object({
     kind: z.literal('mark'),
@@ -130,15 +144,36 @@ export function revisions(data: unknown) {
   if (!out.success) throw Error('Unbekannte oder beschädigte Notizdaten. Lokaler Stand bleibt erhalten.')
   for (const r of out.data) {
     const v = r.value
+    if (v?.kind === 'book') {
+      const versions = v.history?.versions ?? []
+      for (const { edition, count } of [v, ...versions])
+        if (
+          edition &&
+          (edition.order.length !== count ||
+            new Set(edition.order).size !== count ||
+            edition.file === r.book)
+        )
+          throw Error('Ungültige Seitenzuordnung.')
+      if (v.history) {
+        const active = versions[v.history.active]
+        if (
+          !active ||
+          active.edition?.file !== v.edition?.file ||
+          active.count !== v.count ||
+          active.size !== v.size ||
+          active.edition?.order.some((n, i) => n !== v.edition?.order[i]) ||
+          versions.some((ver, i) =>
+            i === 0
+              ? ver.parent !== undefined
+              : ver.parent === undefined || ver.parent >= i || !keepsPages(versions[ver.parent], ver),
+          )
+        )
+          throw Error('Ungültige Buchsicherung.')
+      }
+    }
     if (
       (r.key === r.book && v !== null && v.kind !== 'book') ||
-      (v?.kind === 'book' &&
-        (r.key !== r.book ||
-          r.book === '*' ||
-          (v.edition &&
-            (v.edition.order.length !== v.count ||
-              new Set(v.edition.order).size !== v.count ||
-              v.edition.file === r.book)))) ||
+      (v?.kind === 'book' && (r.key !== r.book || r.book === '*')) ||
       (v?.kind === 'ocr' && (v.index.book !== r.book || v.index.id !== r.book + ':' + v.index.page))
     )
       throw Error('Falsche Buchzuordnung.')
@@ -146,11 +181,7 @@ export function revisions(data: unknown) {
   return out.data as Revision[]
 }
 function editions(edits: Revision[]) {
-  return [
-    ...new Set(
-      edits.flatMap(({ value: v }) => (v?.kind === 'book' && v.edition ? [v.edition.file] : [])),
-    ),
-  ]
+  return [...new Set(edits.flatMap(({ value: v }) => (v?.kind === 'book' ? [...editionFiles(v)] : [])))]
 }
 export async function archive(book: string, progress?: (s: string) => void) {
   const { ZipWriter, BlobWriter, BlobReader, TextReader } = await import('@zip.js/zip.js')

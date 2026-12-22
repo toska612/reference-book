@@ -50,7 +50,7 @@ export type BookRef = string | Item<Book>
 export const pageKey = (book: BookRef, page: number) =>
   typeof book === 'string' ? book + ':' + page : book.id + ':' + pageAnchor(book, page)
 export function displayHeads(heads: Head[], book?: Book) {
-  if (!book?.edition) return heads
+  if (!book?.edition && !book?.history) return heads
   return heads
     .map((h) => ({
       ...h,
@@ -103,7 +103,9 @@ export function items<T extends Value>(heads: Head[], kind: T['kind']): Item<T>[
 }
 export function current(h?: Head, book?: Book) {
   const v = h?.versions[0]?.value ?? null
-  return v && book?.edition ? mapPages(v, (n) => pageNumber(book, n)) : v
+  if (!v || (!book?.edition && !book?.history)) return v
+  const projected = mapPages(v, (n) => pageNumber(book, n))
+  return 'page' in projected && !projected.page ? null : projected
 }
 export function valueOf(v: Item): Value {
   const { id, ...value } = v
@@ -126,10 +128,28 @@ export const transaction = <T>(fn: () => Promise<T>) =>
   db.transaction('rw', [db.heads, db.pages, db.pending, db.files, db.views, db.state], fn)
 export function save(ref: BookRef, key: string, data: Value | null, resolve = false, base?: Clock) {
   const book = typeof ref === 'string' ? ref : ref.id
-  const value =
+  let value =
     typeof ref !== 'string' && data && ref.edition ? mapPages(data, (n) => pageAnchor(ref, n)) : data
   return transaction(async () => {
     const h = await db.heads.get(key)
+    // A user editing an older edition cannot see links to newer pages.
+    // Keep those links when saving so they return on redo.
+    if (typeof ref !== 'string' && ref.history && !resolve) {
+      const old = current(h)
+      const hidden = (n: number) => !pageNumber(ref, n)
+      if (old?.kind === 'collection' && value?.kind === 'collection')
+        value = { ...value, pages: collectionPages([...value.pages, ...old.pages.filter(hidden)]) }
+      if (old?.kind === 'toc' && value?.kind === 'toc')
+        value = {
+          ...value,
+          items: [...value.items, ...old.items.filter((c) => hidden(c.page))],
+          systematicPage:
+            value.systematicPage ??
+            (old.systematicPage && hidden(old.systematicPage) ? old.systematicPage : undefined),
+        }
+      if (old?.kind === 'labels' && value?.kind === 'labels')
+        value = { ...value, items: [...value.items, ...old.items.filter((c) => hidden(c.page))] }
+    }
     const seen = resolve ? h?.versions : base ? [{ clock: base }] : h?.versions.slice(0, 1)
     const clock = join((seen || []).map((v) => v.clock)),
       d = device()

@@ -313,8 +313,10 @@ function App() {
       [nav, !!active],
     ) || []
   const counts = new Map<string, number>()
-  for (const e of entries)
-    if (books.some((b) => b.id === e.book)) counts.set(e.book, (counts.get(e.book) || 0) + 1)
+  for (const e of entries) {
+    const owner = books.find((b) => b.id === e.book)
+    if (owner && current(e, owner)) counts.set(e.book, (counts.get(e.book) || 0) + 1)
+  }
   const countTitle = (n: number) =>
     n +
     ' ' +
@@ -507,6 +509,7 @@ function App() {
               {extending && chosenBook ? (
                 <BookExtension
                   key={chosenBook.id}
+                  initialPage={viewOf(chosenBook)}
                   book={chosenBook}
                   back={() => showShelf()}
                   open={open}

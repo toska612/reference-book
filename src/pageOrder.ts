@@ -1,4 +1,4 @@
-import { collectionPages, pagesOf, type Book, type Item, type Value } from './model'
+import { collectionPages, pagesOf, type Book, type BookPages, type Item, type Value } from './model'
 
 // Every "after" uses the same, unmodified PDF. Zero means before its first page.
 export type Insertion = { from: number; to: number; after: number }
@@ -33,16 +33,32 @@ export function insertionPlan(count: number, extra: number, entries: Insertion[]
 
 export const fileId = (book: Item<Book>) => book.edition?.file ?? book.id
 
+// All these immutable files are still needed, even after undo or a new branch.
+export function editionFiles(book: Book) {
+  return new Set(
+    [book, ...(book.history?.versions ?? [])].flatMap((b) => (b.edition ? [b.edition.file] : [])),
+  )
+}
+
+export function keepsPages(before: BookPages, after: BookPages) {
+  const order = after.edition?.order
+  if (!order || after.count <= before.count || order.length !== after.count) return false
+  let matched = 0
+  for (const anchor of order)
+    if (matched < before.count && anchor === pageAnchor(before, matched + 1)) matched++
+  return matched === before.count
+}
+
 // Existing database records keep their page keys, even when a device is offline during an insertion.
-export function pageAnchor(book: Book, page: number) {
+export function pageAnchor(book: BookPages, page: number) {
   if (!book.edition) return page
   const anchor = book.edition.order[page - 1]
   if (!anchor) throw Error('Diese Seite ist in der aktuellen Buchfassung nicht vorhanden.')
   return anchor
 }
 const lookups = new WeakMap<number[], Map<number, number>>()
-export function pageNumber(book: Book, anchor: number) {
-  if (!book.edition) return anchor
+export function pageNumber(book: BookPages, anchor: number) {
+  if (!book.edition) return anchor > 0 && anchor <= book.count ? anchor : 0
   const { order } = book.edition
   let cache = lookups.get(order)
   if (!cache) {

@@ -3,18 +3,22 @@ export type Size = { w: number; h: number }
 export type Box = Point & Size
 export type Word = Box & { s: string; line: number; angle?: number }
 export type Chapter = { name: string; page: number; depth: number; y?: number }
-export type Book = {
-  kind: 'book'
-  trashedAt?: number
+export type BookPages = {
   edition?: { file: string; order: number[] }
-  title: string
-  author: string
   count: number
   size: number
   cover: string
   outline: Chapter[]
   labels: string[]
   first: Size
+}
+export type BookVersion = BookPages & { at: number; parent?: number }
+export type Book = BookPages & {
+  kind: 'book'
+  trashedAt?: number
+  title: string
+  author: string
+  history?: { active: number; versions: BookVersion[] }
   scan: boolean
 }
 export const tools = {

@@ -87,14 +87,14 @@ export function BookTrash({
             </div>
             {destroy ? (
               <p>
-                Die PDF und alle zugehörigen Einträge werden aus der App gelöscht. Mit dem nächsten
+                Alle Buchfassungen und zugehörigen Einträge werden aus der App gelöscht. Mit dem nächsten
                 Abgleich gilt das auch für verbundene Geräte. Frühere Drive-Dateien und externe
                 Sicherungen bleiben erhalten. Dieser Schritt lässt sich im Papierkorb nicht rückgängig
                 machen.
               </p>
             ) : (
               <p>
-                Das Buch und alle Einträge kommen zusammen in den Papierkorb. Du kannst sie dort
+                Alle Buchfassungen und Einträge kommen zusammen in den Papierkorb. Du kannst sie dort
                 wiederherstellen. Deine PDF außerhalb der App bleibt erhalten.
               </p>
             )}

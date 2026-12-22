@@ -5,7 +5,15 @@ import { PDFDocument } from 'pdf-lib'
 import { current, db, save, displayHeads, addBook, hash, pageKey } from '../../src/db'
 import { fresh, styleFor, type Book, type Item, type Sheet } from '../../src/model'
 import { extendedBook, insertionPlan, pageAnchor, pageNumber, fileId } from '../../src/pageOrder'
-import { activeFile, commitExtension, setTrashed, purgeBook, registeredBook } from '../../src/books'
+import {
+  activeFile,
+  restoreVersion,
+  renameBook,
+  commitExtension,
+  setTrashed,
+  purgeBook,
+  registeredBook,
+} from '../../src/books'
 import { mergePdf } from '../../src/mergePdf'
 import { archive, restore, revisions } from '../../src/archive'
 import { reconcile, type Remote } from '../../src/sync'
@@ -163,10 +171,91 @@ test('notes, marks, collections, bookmarks, page index and reading position foll
   expect(current(await db.heads.get('col'), latest)).toMatchObject({ pages: [4, 7, 11] })
   expect(current(await db.heads.get('sheet'), latest)).toMatchObject({ page: 7, text: 'Nachher' })
   expect(current(await db.heads.get('neu'), latest)).toMatchObject({ page: 4 })
-  expect(await db.files.get(fileId(extended))).toBeUndefined()
+  expect(await db.files.get(fileId(extended))).toBeDefined()
   expect(await hash(await activeFile(original))).toBe(id)
   expect(await hash(await activeFile(await stored()))).toBe(latest.edition.file)
+  const last = await stored()
+  expect(last.history?.versions.map((v) => v.count)).toEqual([8, 11, 12])
+  await restoreVersion(last, 1)
+  expect(await hash(await activeFile(await stored()))).toBe(fileId(extended))
+  expect(current(await db.heads.get('neu'), await stored())).toMatchObject({ page: 3 })
+  await expect(restoreVersion(last, 0)).rejects.toThrow('inzwischen')
+  await restoreVersion(await stored(), 0)
+  expect(await hash(await activeFile(await stored()))).toBe(id)
+  expect(current(await db.heads.get('sheet'), await stored())).toMatchObject({
+    page: 4,
+    text: 'Nachher',
+  })
+  expect(current(await db.heads.get('neu'), await stored())).toBeNull()
+  expect(current(await db.heads.get('col'), await stored())).toMatchObject({ pages: [4, 7] })
+  await save(await stored(), 'col', { kind: 'collection', name: 'Kapitel II', pages: [1, 4, 7] })
+  await restoreVersion(await stored(), 2)
+  expect(current(await db.heads.get('col'), await stored())).toMatchObject({
+    pages: [2, 4, 7, 11],
+    name: 'Kapitel II',
+  })
+  expect(current(await db.heads.get('neu'), await stored())).toMatchObject({ page: 4 })
+  expect(current(await db.heads.get('toc'), await stored())).toMatchObject({
+    items: [{ ...chapter, page: 7 }],
+  })
+  await setTrashed(await stored(), true)
+  await purgeBook(await stored())
+  expect(await db.files.count()).toBe(0)
 })
+test('a different placement after undo keeps both versions, including their private page notes, in the ZIP', async () => {
+  await commitExtension(original, updated, merged)
+  const first = await stored()
+  await save(first, 'onlyOnInsert', { ...sheet, page: 3, name: 'Neue Seite' })
+  await db.views.put({ ...fresh(1000, false), page: pageAnchor(first, 3), id, sheet: 'onlyOnInsert' })
+  await restoreVersion(first, 0)
+  const back = await stored()
+  expect(await db.views.get(id)).toMatchObject({ page: 2, sheet: '' })
+  expect(displayHeads(await db.heads.toArray(), back).some((h) => h.key === 'onlyOnInsert')).toBe(false)
+  const alternate = [{ from: 1, to: 3, after: 8 }]
+  const pdf = await mergePdf({ base, supplement, count: 8, extra: 3, entries: alternate }, () => {})
+  const branch = extendedBook(back, await hash(pdf), pdf.size, insertionPlan(8, 3, alternate), [])
+  await commitExtension(back, branch, pdf)
+  await renameBook(await stored(), 'Neuer Titel')
+  const zip = await archive(id)
+  await reset()
+  await restore(zip)
+  const latest = await stored()
+  expect(latest.history?.versions.map((v) => v.parent)).toEqual([undefined, 0, 0])
+  expect(await db.files.count()).toBe(3)
+  expect(current(await db.heads.get('onlyOnInsert'), latest)).toBeNull()
+  await restoreVersion(latest, 1)
+  const recovered = await stored()
+  expect(recovered.title).toBe('Neuer Titel')
+  expect(current(await db.heads.get('onlyOnInsert'), recovered)).toMatchObject({
+    page: 3,
+    name: 'Neue Seite',
+  })
+  expect(await hash(await activeFile(recovered))).toBe(fileId(first))
+  expect(await registeredBook(fileId(latest))).toBe(id)
+})
+
+test('incomplete backups block activation and an invalid history is rejected', async () => {
+  await db.files.delete(id)
+  await expect(commitExtension(original, updated, merged)).rejects.toThrow('gesichert')
+  expect((await stored()).count).toBe(8)
+  expect(await db.files.count()).toBe(0)
+  await db.files.put({ id, blob: base })
+  await commitExtension(original, updated, merged)
+  const latest = await stored()
+  const rev = (await db.heads.get(id))!.versions[0]
+  const versions = latest.history!.versions
+  for (const history of [
+    { active: 2, versions },
+    { active: 1, versions: [versions[0], { ...versions[1], parent: 1 }] },
+  ]) {
+    expect(() => revisions([{ ...rev, value: { ...latest, history } }])).toThrow('Buchsicherung')
+  }
+  await db.files.put({ id, blob: new Blob([new Uint8Array(base.size)]) })
+  await expect(restoreVersion(latest, 0)).rejects.toThrow('beschädigt')
+  expect((await stored()).count).toBe(11)
+  expect(await hash(await activeFile(await stored()))).toBe(fileId(latest))
+})
+
 test('ZIP restores the original and expanded PDF together and refuses invalid page maps', async () => {
   await commitExtension(original, updated, merged)
   await save(extended, 'neu', { ...sheet, page: 9 })
@@ -237,7 +326,16 @@ test('sync verifies the new file before publishing its map and locates offline n
   expect(b.count).toBe(11)
   expect(current(await db.heads.get('offline'), b)).toMatchObject({ page: 6 })
   expect(current(await db.heads.get('new'), b)).toMatchObject({ page: 3 })
-  await setTrashed(b, true)
+  await restoreVersion(b, 0)
+  await reconcile(remote)
+  await reset()
+  await reconcile(remote)
+  expect((await stored()).count).toBe(8)
+  expect(await db.files.count()).toBe(2)
+  expect(current(await db.heads.get('new'), await stored())).toBeNull()
+  await restoreVersion(await stored(), 1)
+  expect(current(await db.heads.get('new'), await stored())).toMatchObject({ page: 3 })
+  await setTrashed(await stored(), true)
   await reconcile(remote)
   await reset()
   await reconcile(remote)

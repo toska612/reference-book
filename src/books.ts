@@ -1,6 +1,6 @@
-import { current, db, save, transaction } from './db'
-import { type Book, type Item } from './model'
-import { fileId, pageAnchor } from './pageOrder'
+import { current, db, hash, save, transaction } from './db'
+import { type Book, type BookPages, type Item } from './model'
+import { editionFiles, fileId, keepsPages, pageAnchor, pageNumber } from './pageOrder'
 
 export async function activeFile(book: Item<Book>) {
   const file = await db.files.get(fileId(book))
@@ -8,7 +8,7 @@ export async function activeFile(book: Item<Book>) {
   return file.blob
 }
 
-// Opening a downloaded copy of the current edition must lead back to the same notes.
+// A downloaded copy of any retained edition belongs to this library book.
 export async function registeredBook(hash: string) {
   const existing = await db.heads.get(hash)
   let head = existing?.kind === 'book' ? existing : undefined
@@ -18,7 +18,7 @@ export async function registeredBook(hash: string) {
       .equals('book')
       .filter((h) => {
         const book = current(h)
-        return book?.kind === 'book' && book.edition?.file === hash
+        return book?.kind === 'book' && editionFiles(book).has(hash)
       })
       .first()
   const data = current(head)
@@ -42,6 +42,10 @@ async function checkedBook(book: Item<Book>) {
   return stored
 }
 
+function snapshot({ edition, count, size, cover, outline, labels, first }: BookPages): BookPages {
+  return { edition, count, size, cover, outline, labels, first }
+}
+
 // Use the original hash as the permanent library ID. The actual merged PDF has a separate verified hash.
 export function commitExtension(book: Item<Book>, updated: Book, blob: Blob) {
   return transaction(async () => {
@@ -57,14 +61,54 @@ export function commitExtension(book: Item<Book>, updated: Book, blob: Blob) {
       new Set(order).size !== updated.count
     )
       throw Error('Die Erweiterung passt nicht zum Buch.')
-    let matched = 0
-    for (const anchor of order)
-      if (matched < stored.count && anchor === pageAnchor(stored, matched + 1)) matched++
-    if (matched !== stored.count)
+    if (!keepsPages(stored, updated))
       throw Error('Die bisherigen Seiten müssen vollständig in ihrer Reihenfolge erhalten bleiben.')
+    // Pin the exact previous PDF and page map before publishing the replacement.
+    // The entire change, including the backup, commits or fails together.
+    const previous = await db.files.get(fileId(book))
+    if (!previous || previous.blob.size !== stored.size || id === book.id)
+      throw Error('Die bisherige PDF konnte nicht gesichert werden. Das Buch bleibt unverändert.')
+    const at = Date.now()
+    const { versions, active } = stored.history ?? { versions: [{ ...snapshot(stored), at }], active: 0 }
+    const next = { ...snapshot(updated), at, parent: active }
+    const history = { active: versions.length, versions: [...versions, next] }
     if (!(await db.files.get(id))) await db.files.put({ id, blob })
-    await save(book.id, book.id, { ...updated, title: stored.title, author: stored.author })
-    if (stored.edition) await releaseUnused([stored.edition.file])
+    await save(book.id, book.id, { ...stored, ...snapshot(updated), history })
+  })
+}
+
+export async function restoreVersion(book: Item<Book>, index: number) {
+  const target = book.history?.versions[index]
+  if (!target || index === book.history!.active || book.trashedAt)
+    throw Error('Bitte wähle eine andere Buchfassung aus.')
+  const id = target.edition?.file ?? book.id
+  // Hash outside Dexie's transaction. The PDF store is content-addressed and immutable.
+  const file = await db.files.get(id)
+  if (!file || file.blob.size !== target.size || (await hash(file.blob)) !== id)
+    throw Error('Die Sicherung fehlt oder ist beschädigt. Das Buch bleibt unverändert.')
+  await transaction(async () => {
+    const stored = await checkedBook(book)
+    const h = stored.history
+    const version = h?.versions[index]
+    if (
+      !h ||
+      !version ||
+      version.at !== target.at ||
+      version.edition?.file !== target.edition?.file ||
+      h.active !== book.history?.active ||
+      !(await db.files.get(id))
+    )
+      throw Error('Die Sicherung hat sich geändert. Bitte wähle sie erneut aus.')
+    const next = { ...stored, ...snapshot(version), history: { ...h, active: index } }
+    const view = await db.views.get(book.id)
+    if (view && !pageNumber(next, view.page)) {
+      // If the open page disappears, use the closest preceding page shared by both editions.
+      let n = pageNumber(stored, view.page)
+      while (n > 0 && !pageNumber(next, pageAnchor(stored, n))) n--
+      const page = n ? pageAnchor(stored, n) : pageAnchor(next, 1)
+      await db.views.update(book.id, { page, y: 0, sheet: '', collection: '' })
+    }
+    await save(book.id, book.id, next)
   })
 }
 
@@ -88,7 +132,7 @@ export async function releaseUnused(ids: string[]) {
   for (const head of books) {
     unused.delete(head.key)
     for (const { value } of head.versions)
-      if (value?.kind === 'book' && value.edition) unused.delete(value.edition.file)
+      if (value?.kind === 'book') for (const file of editionFiles(value)) unused.delete(file)
   }
   await db.files.bulkDelete([...unused])
 }
@@ -105,6 +149,6 @@ export function purgeBook(book: Item<Book>) {
       if (record.kind !== 'deleted') await save(book.id, record.key, null, true)
     await db.views.delete(book.id)
     await db.pages.where('book').equals(book.id).delete()
-    await releaseUnused([book.id, fileId(book)])
+    await releaseUnused([book.id, ...editionFiles(data)])
   })
 }

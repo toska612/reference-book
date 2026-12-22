@@ -3417,15 +3417,21 @@ pre {
 .shelfCard .book {
   width: 100%;
 }
+.shelfCard:has(.deleteBook) .book {
+  height: 100%;
+}
+.shelfCard:has(.deleteBook) .book small {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-right: 42px;
+}
 .shelfCard .deleteBook {
   position: absolute;
-  top: 14px;
-  right: 14px;
-  background: var(--paper);
+  bottom: 25px;
+  right: 6px;
   color: var(--rose);
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  box-shadow: 0 2px 6px #54253617;
   width: 44px;
   height: 44px;
 }
@@ -3451,7 +3457,8 @@ pre {
   margin: 4px 0;
 }
 .bookSummary small,
-.extendActions small,
+.versionBar small,
+.versionList small,
 .placementList small {
   display: block;
 }
@@ -3509,239 +3516,12 @@ pre {
 .extensionResult .row {
   justify-content: center;
 }
-.extraFile {
-  color: var(--rose);
-  padding: 8px 14px 8px 18px;
-  background: var(--soft);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  gap: 12px;
-}
-.extraFile strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.extraFile small {
-  white-space: nowrap;
-}
-.extensionGrid {
-  display: grid;
-  grid-template-columns: minmax(298px, 30%) minmax(0, 1fr);
-  gap: 20px;
-  margin-top: 18px;
-}
-.blockList,
-.orderPreview {
-  border: 1px solid var(--line);
-  background: var(--white);
-  border-radius: 20px;
-  min-width: 0;
-  padding: 20px;
-}
-.blockList {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.rangeTabs {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-height: 142px;
-  overflow: auto;
-}
-.rangeTabs button {
-  border: 1px solid var(--line);
-  font-size: 13px;
-  min-height: 44px;
-  padding-inline: 10px;
-  gap: 5px;
-}
-.pairInput {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.pairInput.target {
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-}
-.pairInput label {
-  display: grid;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.pairInput :is(input, select) {
-  width: 100%;
-  font-size: 15px;
-  min-height: 44px;
-  color: var(--ink);
-  padding: 8px;
-}
-.blockList .allExtra {
-  font-size: 13px;
-  color: var(--rose);
-  margin: -8px 0;
-  padding-inline: 0;
-  justify-content: flex-start;
-}
-.addRange {
-  border: 1px dashed color-mix(in srgb, var(--rose) 50%, var(--line));
-  color: var(--rose);
-  background: var(--paper);
-  margin-top: auto;
-}
-.orderPreview {
-  background: var(--soft);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding-block: 12px;
-}
-.orderPreview .row {
-  font-size: 13px;
-  color: var(--rose);
-  text-align: center;
-}
-.orderPreview h3 {
-  color: var(--ink);
-}
-.neighbours {
-  flex: 1;
-  display: grid;
-  align-items: center;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.neighbours .leaf {
-  width: 100%;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: center;
-  justify-items: center;
-  gap: 12px;
-  padding: 10px 7px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.neighbours .leaf span {
-  white-space: normal;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.leaf.inserted {
-  color: var(--rose);
-  font-weight: 600;
-  box-shadow: 0 0 0 1px var(--rose);
-  background: var(--blush);
-}
-.neighbours .thumb,
-.extensionLoupe .thumb {
-  width: 100%;
-  max-height: none;
-  pointer-events: none;
-}
-.neighbours .thumb {
-  max-width: 158px;
-}
-.extensionLoupe {
-  overflow: auto;
-  max-height: 70dvh;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.extensionLoupe .thumb {
-  min-width: 650px;
-}
-.pageEdge {
-  height: 85%;
-  border: 1px dashed var(--line);
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-  text-align: center;
-  font-size: 13px;
-}
-.orderPreview .steps {
-  justify-content: center;
-  min-height: 42px;
-}
-.extendActions {
-  margin-top: 20px;
-  border-top: 1px solid var(--line);
-  padding-top: 18px;
-}
-.extendActions strong {
-  color: var(--rose);
-}
 .extension [role='alert'],
 .bookTrash [role='alert'] {
   color: var(--rose);
   font-weight: 600;
   margin: 8px 0;
   overflow-wrap: anywhere;
-}
-.placementList {
-  display: grid;
-  gap: 6px;
-  max-height: 36vh;
-  overflow: auto;
-}
-.placementList button {
-  text-align: left;
-  border: 1px solid var(--line);
-  padding: 12px;
-  gap: 12px;
-}
-.placementList button span:last-child {
-  color: var(--rose);
-}
-.extendReview p {
-  margin-top: 0;
-  overflow-wrap: anywhere;
-}
-.extendReview .check {
-  overflow-wrap: anywhere;
-}
-@container (max-width:780px) {
-  .extensionGrid {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .blockList {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: center;
-    gap: 8px 20px;
-  }
-  .blockList h3,
-  .blockList .rangeTabs,
-  .blockList p {
-    grid-column: 1/-1;
-  }
-  .blockList .row {
-    grid-column: 1/-1;
-  }
-  .blockList .pairInput.target {
-    grid-row: 4;
-    grid-column: 2;
-  }
-  .blockList small {
-    grid-column: 2;
-    grid-row: 5;
-  }
-  .blockList .addRange {
-    grid-column: 1/-1;
-  }
-  .neighbours {
-    max-width: 550px;
-    width: 100%;
-    margin: auto;
-  }
 }
 @container (max-width:520px) {
   .extensionHead {
@@ -3753,48 +3533,6 @@ pre {
   }
   .extensionHead .backToBooks {
     margin: 0;
-  }
-  .blockList {
-    display: flex;
-    align-items: stretch;
-  }
-  .blockList,
-  .orderPreview {
-    padding: 12px;
-  }
-  .orderPreview .row {
-    gap: 2px;
-    font-size: 12px;
-  }
-  .orderPreview h3 {
-    font-size: 16px;
-  }
-  .neighbours {
-    gap: 6px;
-  }
-  .neighbours .leaf {
-    padding: 6px 3px;
-    font-size: 11px;
-  }
-  .neighbours .leaf svg {
-    display: none;
-  }
-  .extraFile {
-    padding: 8px;
-    gap: 4px;
-  }
-  .extraFile button {
-    padding-inline: 4px;
-  }
-  .extendActions div {
-    width: 100%;
-  }
-  .extendActions .primary {
-    padding: 10px 12px;
-  }
-  .pageEdge {
-    font-size: 11px;
-    overflow-wrap: anywhere;
   }
 }
 @media (max-width: 670px) {
@@ -3821,5 +3559,437 @@ pre {
   .bookSummary .cover {
     width: 52px;
     height: 76px;
+  }
+}
+.versionBar,
+.backupNotice {
+  padding: 12px 16px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin-bottom: 16px;
+}
+.versionBar > svg,
+.versionBar button,
+.backupNotice > svg,
+.restoreStatus {
+  color: var(--rose);
+}
+.restoreStatus {
+  margin-bottom: 12px;
+}
+.versionList button {
+  text-align: left;
+  border: 1px solid var(--line);
+}
+.versionList button small {
+  margin-top: 4px;
+}
+.versionList button.active {
+  opacity: 1;
+}
+dialog.placementDesk {
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  overflow: hidden;
+}
+.placementDesk .mainbar {
+  gap: 6px;
+}
+.placementDesk .mainbar .bookIdentity {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.placementDesk .mainbar .docTitle {
+  padding: 2px 6px;
+}
+.placementDesk .mainbar .primary {
+  min-height: 44px;
+  padding: 10px 16px;
+}
+.placementDesk .mainbar .primary span {
+  display: inline;
+}
+.placementDesk .mainbar .primary .shortReview {
+  display: none;
+}
+.placementDesk button {
+  min-height: 44px;
+}
+.placementDesk button.icon {
+  min-width: 44px;
+}
+.placementTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--rose);
+  font-weight: 500;
+}
+.placementDesk .readingArea {
+  flex-direction: row;
+}
+.placementBook {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+.placementBook .document {
+  background: var(--well);
+}
+.placementBook .surface {
+  cursor: default;
+}
+.placementBook .newLeaf {
+  box-shadow:
+    0 0 0 2px var(--rose),
+    0 2px 14px #4823351c;
+}
+.placementBook .pageTag {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  padding: 4px 10px;
+  background: var(--soft);
+  font-weight: 500;
+  color: var(--muted);
+  border-radius: 9px;
+  pointer-events: none;
+}
+.placementBook .newLeaf .pageTag {
+  background: var(--rose);
+  color: var(--paper);
+}
+.placementBook footer.strip input,
+.supplementNav input,
+.rangeFields input {
+  text-align: center;
+  width: 66px;
+  padding: 5px;
+  min-height: 40px;
+  font-variant-numeric: tabular-nums;
+}
+.placementBook footer.strip button:not(.icon) {
+  font-size: 13px;
+  padding: 6px;
+}
+.supplement {
+  flex: none;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  border-left: 1px solid var(--line);
+  background: var(--paper);
+  min-width: 334px;
+  max-width: calc(100% - 270px);
+  container-type: inline-size;
+}
+.supplement .grip {
+  right: auto;
+  left: -7px;
+  width: 15px;
+}
+.supplement .grip:hover {
+  background: var(--blush);
+}
+.supplementName {
+  padding: 15px 20px 2px;
+  gap: 12px;
+}
+.supplementName h3 {
+  flex: none;
+}
+.supplementName span {
+  white-space: nowrap;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+.supplementName small {
+  white-space: nowrap;
+  border-radius: 30px;
+  background: var(--blush);
+  color: var(--rose);
+  padding: 5px 10px;
+  font-weight: 500;
+}
+.supplementNav {
+  padding: 4px 9px;
+  gap: 4px;
+}
+.extraPage {
+  flex: 1;
+  min-height: 80px;
+  margin: 0 12px;
+  overflow: auto;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  scrollbar-gutter: stable both-edges;
+  overscroll-behavior: contain;
+}
+.extraPage button {
+  display: block;
+  width: 100%;
+  max-width: 680px;
+  padding: 14px 0;
+  margin: auto;
+  cursor: zoom-in;
+  background: none;
+}
+.extraPage button:focus-visible {
+  outline-offset: -3px;
+}
+.extraPage .thumb,
+.extensionLoupe .thumb,
+.supplementThumbs .thumb {
+  width: 100%;
+  max-height: none;
+  pointer-events: none;
+}
+.supplementThumbs {
+  padding: 10px 15px;
+  justify-content: center;
+  flex: none;
+}
+.supplementThumbs button {
+  padding: 4px;
+  flex-direction: column;
+  gap: 3px;
+  width: clamp(44px, 14cqi, 64px);
+  font-size: 12px;
+  color: var(--muted);
+  border: 1px solid transparent;
+}
+.supplementThumbs .thumb {
+  width: clamp(32px, 10cqi, 44px);
+  max-height: 64px;
+}
+.supplementThumbs button[aria-current] {
+  border-color: var(--rose);
+}
+.supplementThumbs span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.insertControls {
+  padding: 10px 18px 16px;
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+.insertMode {
+  gap: 4px;
+}
+.insertMode button,
+.rangeFields button {
+  font-size: 13px;
+  padding-inline: 12px;
+}
+.insertMode .here {
+  min-width: 0;
+  color: var(--rose);
+  overflow: auto;
+  white-space: nowrap;
+  justify-content: start;
+  padding-inline: 5px;
+}
+.insertMode button:not(.here) {
+  flex: none;
+}
+.rangeFields {
+  font-size: 13px;
+}
+.insertAction select {
+  font-size: 14px;
+  min-height: 46px;
+  flex: 1;
+}
+.insertAction .primary {
+  flex: 1.35;
+  padding: 9px 10px;
+  font-size: 14px;
+}
+.insertControls .conflict,
+.placementDesk [role='alert'] {
+  font-size: 13px;
+  color: var(--rose);
+}
+.insertControls .conflict {
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+.extensionLoupe {
+  overflow: auto;
+  max-height: 70dvh;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.extensionLoupe .thumb {
+  min-width: 650px;
+}
+.placementList {
+  display: grid;
+  gap: 6px;
+  max-height: 40vh;
+  overflow: auto;
+}
+.placementList .row {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  gap: 2px;
+}
+.placementList button:first-child {
+  text-align: left;
+  flex: 1;
+  padding: 12px;
+  gap: 10px;
+}
+.placementList button span:last-child,
+.placementList button.icon {
+  color: var(--rose);
+}
+.extendReview fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+}
+.extendReview strong,
+.extendReview .check {
+  overflow-wrap: anywhere;
+}
+.backupNotice {
+  margin: 0;
+  font-size: 13px;
+  gap: 12px;
+}
+@container (max-width:540px) {
+  .placementBook footer.strip {
+    gap: 1px;
+    padding: 4px;
+  }
+}
+@container (max-width:480px) {
+  .placementBook footer.strip button:first-child,
+  .placementBook footer.strip button:nth-child(6) {
+    display: none;
+  }
+}
+@container (max-width:434px) {
+  .supplementName span {
+    display: none;
+  }
+  .insertControls {
+    padding: 8px 10px 12px;
+  }
+  .insertAction select,
+  .insertAction .primary {
+    padding-inline: 7px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .insertMode button {
+    padding-inline: 9px;
+  }
+  .placementBook footer.strip button:nth-last-child(2) {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .placementTitle {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .placementDesk .readerBrand,
+  .placementDesk .grip {
+    display: none;
+  }
+  .placementDesk .mainbar .primary {
+    padding: 8px;
+  }
+  .placementDesk .mainbar .primary span {
+    display: none;
+  }
+  .placementDesk .mainbar .primary .shortReview {
+    display: inline;
+  }
+  .placementDesk .mainbar {
+    min-height: 54px;
+    padding: 4px;
+    gap: 1px;
+  }
+  .placementDesk .mainbar .docTitle {
+    max-width: 40vw;
+  }
+  .placementDesk .readingArea {
+    flex-direction: column;
+    overflow: auto;
+  }
+  .placementBook {
+    min-height: 200px;
+  }
+  .supplement {
+    height: 55%;
+    min-height: 390px;
+    width: 100% !important;
+    min-width: 0;
+    max-width: none;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .supplementName {
+    padding: 5px 14px 0;
+  }
+  .supplementName h3 {
+    font-size: 17px;
+  }
+}
+@media (max-height: 670px), (max-width: 700px) {
+  .supplementThumbs {
+    padding: 4px 10px;
+  }
+  .supplementThumbs button {
+    padding: 1px;
+  }
+  .supplementThumbs .thumb {
+    display: none;
+  }
+  .insertControls {
+    padding: 4px 9px 8px;
+    gap: 3px;
+  }
+  .supplementNav {
+    padding-block: 0;
+  }
+  .supplementName {
+    padding-top: 6px;
+  }
+  .insertControls .conflict {
+    min-height: 32px;
+    padding: 4px;
+  }
+}
+
+@media (max-height: 480px) and (min-width: 701px) {
+  .placementDesk .readingArea {
+    overflow: auto;
+  }
+  .placementBook,
+  .supplement {
+    min-height: 405px;
   }
 }
