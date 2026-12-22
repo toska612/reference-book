@@ -348,11 +348,18 @@ export function useReader(props: ReaderProps) {
   }, [v.side])
   const local = () =>
     db.views.put({ ...view.current, page: pageAnchor(book, view.current.page), id, visited: Date.now() })
-  // Persist navigation immediately. Only debounce continuous changes like scrolling.
-  const savedPlace = useRef({ page: initial.page, collection: initial.collection })
+  // A layer switch must be saved before a quick library visit and reload.
+  // Reserve the delay for continuous view changes such as scrolling.
+  const savedPlace = useRef(initial)
   useEffect(() => {
-    if (savedPlace.current.page !== v.page || savedPlace.current.collection !== v.collection) {
-      savedPlace.current = { page: v.page, collection: v.collection }
+    const last = savedPlace.current
+    if (
+      last.page !== v.page ||
+      last.collection !== v.collection ||
+      last.layers !== v.layers ||
+      last.layout !== v.layout
+    ) {
+      savedPlace.current = v
       void local().catch(alertError)
       return
     }
