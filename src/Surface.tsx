@@ -121,7 +121,17 @@ export const PdfCanvas = memo(function PdfCanvas({
   }, [p, z, config])
   return <canvas className="under" style={{ filter }} ref={ref} />
 })
-export function Thumbnail({ pdf, page, width = 230 }: { pdf: PDF; page: number; width?: number }) {
+export function Thumbnail({
+  pdf,
+  page,
+  width = 230,
+  config,
+}: {
+  pdf: PDF
+  page: number
+  width?: number
+  config?: ReturnType<PDF['getOptionalContentConfig']>
+}) {
   const [ref, near] = useNear(),
     [p, set] = useState<Page>()
   useEffect(() => {
@@ -141,11 +151,11 @@ export function Thumbnail({ pdf, page, width = 230 }: { pdf: PDF; page: number; 
   }, [near, page, pdf])
   return (
     <div ref={ref} className="thumb" style={{ aspectRatio: p ? size(p).w / size(p).h : 595 / 842 }}>
-      {p && near && <PdfCanvas p={p} z={width / size(p).w} />}
+      {p && near && <PdfCanvas p={p} z={width / size(p).w} config={config} />}
     </div>
   )
 }
-const TextLayer = memo(function TextLayer({ words }: { words: Word[] }) {
+export const TextLayer = memo(function TextLayer({ words }: { words: Word[] }) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const nodes = Array.from(ref.current!.children) as HTMLElement[]

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   FileText,
+  BookOpenText,
   List,
   ListTree,
   Bookmark,
@@ -24,6 +25,7 @@ import {
   CornerUpLeft,
   Check,
 } from 'lucide-react'
+import type { Hit } from './text'
 import type { Workspace } from './workspace'
 import {
   Bow,
@@ -62,7 +64,8 @@ import { collectionSheets } from './collectionNotes'
 import { CollectionSheetPicker } from './SheetCollections'
 import { useChapterDrag } from './useChapterDrag'
 
-const panels = {
+export const panels = {
+  directory: ['Inhaltsverzeichnis', BookOpenText],
   toc: ['Inhalt', List],
   pages: ['Seiten', FileText],
   bookmarks: ['Lesezeichen', Bookmark],
@@ -71,6 +74,37 @@ const panels = {
   search: ['Suche', Search],
   stickers: ['Sticker', StickerIcon],
 } as const
+const navigation = ['toc', 'pages', 'bookmarks', 'notes', 'collections'] as const
+export type JumpPanel = (typeof navigation)[number] | 'search'
+export function NavigationTabs({ panel, select }: { panel: Panel; select: (panel: JumpPanel) => void }) {
+  return (
+    <div className="strip">
+      {navigation.map((k) => (
+        <Btn
+          key={k}
+          label={panels[k][0]}
+          active={k === panel}
+          icon={panels[k][1]}
+          onClick={() => select(k)}
+        />
+      ))}
+    </div>
+  )
+}
+export function DirectoryButton({ open }: { open: () => void }) {
+  return (
+    <Btn
+      icon={BookOpenText}
+      className="directoryButton"
+      label="Inhaltsverzeichnis als PDF"
+      onClick={open}
+    >
+      Inhaltsverzeichnis
+      <i />
+      <ChevronRight size={16} />
+    </Btn>
+  )
+}
 const contains = (s: string, q: string) => s.toLowerCase().includes(q.toLowerCase())
 export function Sidebar({ r }: { r: Workspace }) {
   const { v } = r,
@@ -97,17 +131,8 @@ export function Sidebar({ r }: { r: Workspace }) {
       className={'sidebar' + (panel === 'collections' ? ' collectionList' : '')}
       style={{ width: Math.min(v.sideWidth, innerWidth * 0.91) }}
     >
-      <div className="strip">
-        {(Object.keys(panels) as Panel[]).slice(0, 5).map((k) => (
-          <Btn
-            key={k}
-            label={panels[k][0]}
-            active={k === panel}
-            icon={panels[k][1]}
-            onClick={() => r.panel(k)}
-          />
-        ))}
-      </div>
+      <NavigationTabs panel={panel} select={r.panel} />
+      {!r.draft && <DirectoryButton open={() => r.panel('directory')} />}
       <div className="row">
         <h2>{panels[panel][0]}</h2>
         <i />
@@ -245,7 +270,60 @@ export function Sidebar({ r }: { r: Workspace }) {
     </aside>
   )
 }
-function SearchPanel({ r }: { r: Workspace }) {
+export type SearchModel = Pick<
+  Workspace,
+  | 'searchStatus'
+  | 'query'
+  | 'search'
+  | 'searchSelection'
+  | 'searchOrigin'
+  | 'printed'
+  | 'results'
+  | 'hit'
+  | 'gotoHit'
+  | 'recenterSearch'
+  | 'chapter'
+  | 'collection'
+> & { v: { page: number } }
+// Limit the number of live buttons for very common terms in a large scan.
+// All hits are counted, searchable with Enter and available in document order.
+export function SearchResults({
+  results,
+  hit,
+  gotoHit,
+  printed,
+  snippet = (h) => h.snippet,
+}: Pick<SearchModel, 'results' | 'hit' | 'gotoHit' | 'printed'> & { snippet?: (h: Hit) => string }) {
+  const batch = 100
+  const [range, show] = useState({ start: 0, end: batch })
+  const target = Math.max(hit, 0)
+  const skip =
+    target >= range.start && target < range.end ? range.start : Math.floor(target / batch) * batch
+  const end = skip === range.start ? range.end : skip + batch
+  return (
+    <>
+      {skip > 0 && (
+        <Btn onClick={() => show({ start: Math.max(0, skip - batch), end })}>
+          Frühere Treffer anzeigen
+        </Btn>
+      )}
+      {results.slice(skip, end).map((h, i) => (
+        <Btn
+          key={skip + i}
+          className="result"
+          active={hit === skip + i}
+          onClick={() => gotoHit(skip + i)}
+        >
+          <b>S. {printed(h.page)}</b> {snippet(h)}
+        </Btn>
+      ))}
+      {results.length > end && (
+        <Btn onClick={() => show({ start: skip, end: end + batch })}>Weitere Treffer anzeigen</Btn>
+      )}
+    </>
+  )
+}
+export function SearchPanel({ r }: { r: SearchModel }) {
   const q = r.query,
     patch = (delta: Partial<typeof q>) => r.search({ ...q, ...delta })
   const selection = r.searchSelection
@@ -283,6 +361,7 @@ function SearchPanel({ r }: { r: Workspace }) {
           onClick={() => r.gotoHit(r.hit + 1)}
         />
       </div>
+      {r.searchStatus && <small role="status">{r.searchStatus}</small>}
       <div className="searchSettings">
         <Field
           label="Suchbereich"
@@ -376,11 +455,7 @@ function SearchPanel({ r }: { r: Workspace }) {
       </div>
       <Toggle label="Groß-/Kleinschreibung" on={q.sensitive} set={(sensitive) => patch({ sensitive })} />
       {!selection && <Toggle label="Ab aktueller Seite" on={q.from} set={(from) => patch({ from })} />}
-      {r.results.map((h, i) => (
-        <Btn key={i} className="result" active={i === r.hit} onClick={() => r.gotoHit(i)}>
-          <b>S. {r.printed(h.page)}</b> {h.snippet}
-        </Btn>
-      ))}
+      <SearchResults key={q.q} results={r.results} printed={r.printed} hit={r.hit} gotoHit={r.gotoHit} />
     </>
   )
 }
@@ -846,7 +921,7 @@ function Stickers({ r, filter }: Props) {
     </>
   )
 }
-function pageLabel(r: Workspace, page: number) {
+function pageLabel(r: Pick<Workspace, 'printed'>, page: number) {
   const printed = r.printed(page)
   return printed === String(page) ? 'Seite ' + page : 'Seite ' + printed + ' · PDF ' + page
 }

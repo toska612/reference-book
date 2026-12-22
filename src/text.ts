@@ -99,13 +99,53 @@ export function pageSummary(pages: number[]) {
   return parts.join(', ')
 }
 
+export const codePattern = /^\d{4}(?:-\d{1,3})?$/
+const digits = (s: string) => s.replace(/[‐‑–—]/g, '-').replace(/\s/g, '')
+// OCR sometimes splits a marginal code into individual digits. Restrict joins to
+// adjacent fragments in the same row, never to numbers across different columns.
+export function joinCodes(ws: Word[]) {
+  const out: Word[] = []
+  for (let i = 0; i < ws.length; i++) {
+    const first = ws[i]
+    if (!/^[0-9]/.test(first.s)) {
+      out.push(first)
+      continue
+    }
+    let j = i
+    let code = digits(first.s)
+    while (j + 1 < ws.length && code.length < 8) {
+      const a = ws[j],
+        b = ws[j + 1]
+      const next = digits(b.s)
+      if (
+        !/^[0-9-]+$/.test(next) ||
+        b.line !== first.line ||
+        Math.abs(b.y - first.y) > first.h * 0.55 ||
+        b.x < a.x ||
+        b.x - a.x - a.w > first.h * 0.45
+      )
+        break
+      if (codePattern.test(code) && !next.startsWith('-')) break
+      code += next
+      j++
+    }
+    if (!codePattern.test(code) || j === i) {
+      out.push(first)
+      continue
+    }
+    out.push({ ...first, ...bounds(ws.slice(i, j + 1)), s: code })
+    i = j
+  }
+  return out
+}
+
 export type Hit = { page: number; words: Word[]; snippet: string }
 export function matches(index: IndexPage, q: Query): Hit[] {
   const normal = (s: string) => (q.sensitive ? s : s.toLocaleLowerCase('de'))
   const needle = normal(clean(q.q))
   if (!needle) return []
   const positions: number[] = [],
-    ws = index.words
+    ws = codePattern.test(needle) ? joinCodes(index.words) : index.words
   let text = ''
   for (const [i, w] of ws.entries()) {
     if (i && ws[i - 1].line !== w.line && /[\p{L}][-‐]$/u.test(text) && /^\p{Ll}/u.test(w.s)) {

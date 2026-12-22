@@ -28,6 +28,7 @@ import {
   uid,
   clamp,
 } from './model'
+import { usePageSearch } from './usePageSearch'
 import { pageAnchor } from './pageOrder'
 import {
   displayHeads,
@@ -47,10 +48,8 @@ import {
   systematicHeading,
   defaultSearch,
   label,
-  matches,
   readPages,
   searchSelection,
-  type Hit,
   extract,
   bounds,
   byLine,
@@ -295,8 +294,6 @@ export function useReader(props: ReaderProps) {
   const [jump, setJump] = useState({ page: v.page, y: v.y, seq: 0, x: 0 })
   const [progress, setProgress] = useState({ done: 0, scans: 0, active: false, page: 0 })
   const [query, search] = useState({ ...defaultSearch, scope: v.collection ? 'collection' : 'book' })
-  const [results, setResults] = useState<Hit[]>([])
-  const [hit, setHit] = useState(-1)
   const [space, hold] = useState(false)
   const [scale, reportScale] = useState(1)
   // Only an expanded sheet reports its automatic scale. The PDF keeps its own zoom.
@@ -399,7 +396,9 @@ export function useReader(props: ReaderProps) {
       y,
       collection: scope,
       ...(scope !== v.collection ? { sheet: '', followSheets: !!scope } : {}),
-      ...(tablet && innerWidth < 1100 && !keepCollectionBar ? { side: false } : {}),
+      ...(tablet && innerWidth < 1100 && v.panel !== 'directory' && !keepCollectionBar
+        ? { side: false }
+        : {}),
     })
     setJump((j) => ({ page, y, seq: j.seq + 1, x }))
   }
@@ -780,6 +779,7 @@ export function useReader(props: ReaderProps) {
             !!forcePage,
             signal,
           )
+          if (!signal.aborted) indexed.current?.(n, idx)
           if (Math.abs(view.current.page - n) > 3) p.cleanup()
         }
         if (signal.aborted) return
@@ -827,40 +827,31 @@ export function useReader(props: ReaderProps) {
     if (query.scope === 'collection') return pages.join(',')
     return ''
   }, [selection, query.scope, chapter?.name, pages])
-  useEffect(() => {
-    setHit(-1)
-    setResults((old) => (old.length ? [] : old))
+  const searchPages = useMemo(() => {
+    if (!query.q.trim()) return []
+    const source = query.scope === 'collection' ? pages : bookPages
+    return (
+      selection?.pages ??
+      source.filter(
+        (n) =>
+          (!query.from || n >= v.page) &&
+          (query.scope !== 'chapter' || chapterAt(toc, n)?.name === chapter?.name),
+      )
+    )
   }, [query, searchKey, v.collection])
-  useEffect(() => {
-    if (!query.q.trim() || selection?.pages.length === 0) return
-    let cancel = false
-    const t = setTimeout(async () => {
-      const source = query.scope === 'collection' ? pages : bookPages
-      const list =
-        selection?.pages ??
-        source.filter(
-          (n) =>
-            (!query.from || n >= v.page) &&
-            (query.scope !== 'chapter' || chapterAt(toc, n)?.name === chapter?.name),
-        )
-      const found: Hit[] = []
-      for await (const p of readPages(book, list)) {
-        if (cancel) return
-        found.push(...matches(p, query))
-      }
-      if (!cancel) setResults(found)
-    }, 130)
-    return () => {
-      cancel = true
-      clearTimeout(t)
-    }
-  }, [query, Math.floor(progress.done / 10), progress.active, searchKey, v.collection, forcePage])
+  const {
+    results,
+    hit,
+    select: selectHit,
+    status: searchStatus,
+    indexed,
+  } = usePageSearch(book, query, searchPages)
   function gotoHit(i: number) {
     if (!results.length) return
     const n = (i + results.length) % results.length,
       target = results[n]
     if (nearby) setVisit({ origin: searchOrigin, target: target.page })
-    setHit(n)
+    selectHit(target)
     go(target.page, Math.max(0, target.words[0].y - 80))
   }
   return {
@@ -963,6 +954,7 @@ export function useReader(props: ReaderProps) {
     searchSelection: selection,
     recenterSearch: () => setVisit(undefined),
     results,
+    searchStatus,
     hit,
     space,
     hold,

@@ -6,6 +6,8 @@ import {
   ChevronLeft,
   ChevronRight,
   FilePlus2,
+  PanelLeft,
+  Search,
   Plus,
   Redo2,
   ShieldCheck,
@@ -18,6 +20,8 @@ import { insertionPlan, type Insertion } from './pageOrder'
 import type { PDF } from './pdf'
 import { Thumbnail } from './Surface'
 import { Btn, Check as CheckBox, Grip, Modal, Wordmark, useSize } from './ui'
+import { DirectoryPanel } from './DirectoryPanel'
+import { PlacementNavigator, usePlacementNavigation } from './PlacementNavigator'
 import { PlacementBook, PageField } from './PlacementBook'
 
 type Props = {
@@ -65,7 +69,30 @@ export function PlacementReader({
   const [body, screen] = useSize<HTMLDivElement>()
   const [ratio, resize] = useState(0.39)
   const [page, setPage] = useState(initialPage)
-  const [jump, move] = useState({ n: initialPage })
+  const [jump, move] = useState({ n: initialPage, y: 0, x: 0 })
+  const nav = usePlacementNavigation(book, original, page, go)
+  const directory = nav.visible && nav.mode === 'directory'
+  function find() {
+    nav.open('search')
+    modal.current
+      ?.querySelector<HTMLInputElement>('.placementNav .sideList input[type=search]')
+      ?.select()
+  }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (
+        directory ||
+        !(e.ctrlKey || e.metaKey) ||
+        e.key.toLowerCase() !== 'f' ||
+        document.querySelector('dialog[open]:not(.placementDesk)')
+      )
+        return
+      e.preventDefault()
+      find()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
   const [before, place] = useState(false)
   const [current, preview] = useState(1)
   const [range, choose] = useState<{ from: string; to: string }>()
@@ -109,9 +136,9 @@ export function PlacementReader({
     window.addEventListener('beforeunload', prevent)
     return () => window.removeEventListener('beforeunload', prevent)
   }, [entries.length])
-  function go(n: number) {
+  function go(n: number, y = 0, x = 0) {
     setPage(n)
-    move({ n })
+    move({ n, y, x })
   }
   function select(n: number) {
     if (n > 0) return setPage(n)
@@ -195,9 +222,10 @@ export function PlacementReader({
           discard ||
           zoom ||
           busy ||
-          (e.target as HTMLElement).closest('input,select,dialog:not(.placementDesk)')
+          (e.target as HTMLElement).closest('dialog:not(.placementDesk)')
         )
           return
+        if ((e.target as HTMLElement).closest('input,select')) return
         if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
           e.preventDefault()
           if (e.shiftKey || e.key.toLowerCase() === 'y') redo()
@@ -207,6 +235,13 @@ export function PlacementReader({
     >
       <header className="mainbar strip">
         <Btn label="Datei wechseln" icon={ArrowLeft} onClick={close} />
+        <Btn
+          label="Seitenleiste"
+          icon={PanelLeft}
+          active={nav.visible}
+          onClick={() => nav.show(!nav.visible)}
+        />
+        <Btn label="Suchen" icon={Search} active={nav.visible && nav.mode === 'search'} onClick={find} />
         <div className="bookIdentity">
           <div className="readerBrand">
             <Wordmark />
@@ -230,7 +265,24 @@ export function PlacementReader({
         </Btn>
       </header>
       <div className="readingArea" ref={body}>
+        {nav.visible &&
+          (directory ? (
+            <DirectoryPanel
+              book={book}
+              pdf={original}
+              back={nav.back}
+              r={nav}
+              status={nav.searchStatus}
+              hint={nav.directory?.systematicPage}
+            />
+          ) : (
+            <PlacementNavigator r={nav} />
+          ))}
         <PlacementBook
+          directory={directory}
+          openDirectory={() => (directory ? nav.show(false) : nav.open('directory'))}
+          results={nav.results}
+          active={nav.results[nav.hit]}
           book={book}
           original={original}
           extra={extra}
@@ -240,7 +292,11 @@ export function PlacementReader({
           go={go}
           select={select}
         />
-        <aside className="supplement" style={{ width: ratio * 100 + '%' }} aria-label="Ergänzung">
+        <aside
+          className="supplement"
+          style={{ width: ratio * (nav.visible ? 80 : 100) + '%' }}
+          aria-label="Ergänzung"
+        >
           <Grip resize={(d) => resize((r) => clamp(r - d / Math.max(1, screen.w), 0.28, 0.6))} />
           <div className="row supplementName">
             <h3>Ergänzung</h3>

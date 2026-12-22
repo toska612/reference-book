@@ -3993,3 +3993,247 @@ dialog.placementDesk {
     min-height: 405px;
   }
 }
+
+/* The directory is a separate PDF viewport. Its search and text selection
+   never depend on the scale, position or active tool of the main page. */
+.directoryButton {
+  flex: none;
+  background: var(--soft);
+  color: var(--rose);
+  border: 1px solid var(--line);
+  padding: 8px 11px;
+}
+.directoryPane {
+  flex: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-width: 52%;
+  background: var(--paper);
+  border-right: 1px solid var(--line);
+  container: directory / inline-size;
+}
+.directorySearch,
+.directoryMatches {
+  padding: 8px;
+  gap: 4px;
+  flex: none;
+}
+.directorySearch label {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+.directorySearch label svg {
+  color: var(--muted);
+  position: absolute;
+  left: 11px;
+  top: calc(50% - 8px);
+  pointer-events: none;
+}
+.directorySearch input {
+  padding-left: 34px;
+  width: 100%;
+}
+.directoryMatches {
+  padding-top: 0;
+  justify-content: space-between;
+}
+.directoryMatches select {
+  max-width: 36%;
+  font-size: 13px;
+}
+.directoryMatches small {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.directoryStatus {
+  padding: 0 12px 6px;
+  color: var(--muted);
+}
+.directoryResults {
+  position: relative;
+  max-height: 27%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--line);
+  padding: 4px 8px;
+  scrollbar-width: thin;
+}
+.directoryResults .result {
+  width: 100%;
+  font-size: 13px;
+}
+.directoryResults .result b {
+  color: var(--rose);
+  margin-right: 4px;
+  white-space: nowrap;
+}
+.directoryScroll {
+  flex: 1;
+  padding: 0 12px 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--line);
+  scrollbar-width: thin;
+  background: var(--soft);
+  outline-offset: -2px;
+}
+.directoryPage > small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 2px 6px;
+  color: var(--rose);
+  font-weight: 500;
+}
+.directoryPage > small span {
+  color: var(--muted);
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.directoryPaper {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 2px 10px #51233219;
+  background: white;
+}
+.directoryPaper .thumb {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+}
+.directorySelection {
+  position: absolute;
+  width: max-content;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  border-radius: 15px;
+  background: var(--paper);
+  padding: 4px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+}
+.directorySelection span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.directorySelection button.primary {
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+.placementNav .jumpLink {
+  justify-content: space-between;
+  text-align: left;
+  width: 100%;
+  padding: 8px;
+}
+.jumpLink small {
+  flex: none;
+  color: var(--muted);
+}
+.placementDesk .directoryPane,
+.placementDesk .placementNav {
+  max-width: min(38%, calc(100% - 638px));
+}
+.placementDesk .readingArea:has(> .directoryPane, > .placementNav) .supplement {
+  max-width: 37%;
+}
+@container directory (max-width:340px) {
+  .directoryMatches,
+  .directorySearch {
+    padding-inline: 3px;
+    gap: 0;
+  }
+  .directoryMatches select {
+    padding-inline: 3px;
+  }
+  .directorySearch label svg {
+    display: none;
+  }
+  .directorySearch input {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+}
+@container directory (max-width:270px) {
+  .directoryMatches {
+    flex-wrap: wrap;
+  }
+  .directoryMatches select {
+    width: 100%;
+    max-width: none;
+  }
+}
+@media (min-width: 921px) {
+  .readingArea:has(> .sheetSlot) .bookColumns > .directoryPane {
+    max-width: calc(100% - 660px);
+  }
+}
+@media (max-width: 999px) {
+  .placementDesk .placementNav {
+    position: absolute;
+    inset: 0 auto 0 0;
+    max-width: 85vw;
+    box-shadow: var(--shadow);
+  }
+  .placementDesk .readingArea:has(> .directoryPane) {
+    display: grid;
+    grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+    grid-template-rows: minmax(265px, 1fr) minmax(395px, 45%);
+    overflow: auto;
+  }
+  .placementDesk .directoryPane {
+    max-width: 100%;
+    width: 100% !important;
+  }
+  .placementDesk .readingArea:has(> .directoryPane) .supplement {
+    grid-column: 1/-1;
+    width: 100% !important;
+    max-width: none;
+    min-width: 0;
+    height: 100%;
+    border-top: 1px solid var(--line);
+  }
+  .placementDesk .readingArea:has(> .directoryPane) .grip {
+    display: none;
+  }
+}
+@media (max-width: 920px) {
+  .bookColumns:has(> .directoryPane) {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+  }
+  .directoryPane {
+    max-width: 44%;
+  }
+}
+@media (max-width: 640px) {
+  .placementDesk .mainbar .bookIdentity {
+    display: none;
+  }
+  .placementDesk .readingArea:has(> .directoryPane) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(300px, 38vh) minmax(240px, 36vh) 410px;
+  }
+  .bookColumns:has(> .directoryPane) {
+    flex-direction: column;
+  }
+  .directoryPane {
+    height: 43%;
+    width: 100% !important;
+    max-width: 100%;
+  }
+  .directoryPane .grip {
+    display: none;
+  }
+  .placementDesk .directoryPane {
+    height: 100%;
+  }
+}

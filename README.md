@@ -68,6 +68,15 @@ Die Erkennung läuft lokal und erfasst nur selbst gezeichnete Stiftstriche im Ra
 5. Über das **Notizblocksymbol** ein Blatt zur aktuellen Seite öffnen. Im Buch bietet **Notizen** auch Kapitelblätter. Mit **Text** schreiben, mit **Stift** zeichnen. Der [Papierkorb im Blatt](docs/Notizblatt-loeschen.png) fragt vor dem Löschen nach. **Rückgängig** holt das Blatt samt Text, Zeichnungen und Stickern zurück.
 6. Unter **Sammlungen → Neue Sammlung** einen Namen eingeben und **Speichern** wählen. Die offene Seite ist bereits eingetragen. Über [**+** und **−** neben dem Sammlungsnamen](docs/Sammeln.png) fügst du die aktuelle Seite direkt hinzu oder entfernst sie wieder.
 
+### Im Buch und im gedruckten Verzeichnis suchen
+
+Beim Lesen und unter **Buch erweitern** öffnet das Symbol **Seitenleiste** links oben die Kapitel, Miniaturen, Lesezeichen, Notizen und Sammlungen. Beim Erweitern dienen die Einträge zum Springen im bisherigen Buch. Die Lupe und **Strg+F** oder **⌘F** öffnen die Buchsuche mit Suchbereich und Seitenfiltern. Der Entwurf und die Auswahl der Ergänzungsseiten bleiben beim Springen erhalten.
+
+- **Seitenleiste → Inhaltsverzeichnis** ersetzt die Leiste durch ein eigenes PDF zum Scrollen. Im VSV stehen das systematische und das alphabetische Verzeichnis untereinander. Die Trennlinie verändert die Breite. Mit zwei Fingern oder **Strg/⌘ + Mausrad** über dem Verzeichnis kannst du unabhängig hineinzoomen.
+- Eine Nummer wie **1102** anklicken oder mehrere Wörter markieren und **„…“ suchen** wählen. Du kannst Text auch ins Suchfeld kopieren oder direkt eintippen. Die Treffer erscheinen nach Buchseite geordnet. Die Suche prüft die PDF-Textebene und vorhandene OCR. Eine sichtbare Nummer kann im Scan fehlen oder falsch erkannt sein.
+- Mit **Buch** im Suchfeld springt ein Klick auf einen Treffer im Hauptdokument zur Fundstelle. **Verzeichnis** sucht und springt nur links. **Enter** und **Umschalt+Enter** wechseln den Treffer. Der kleine Pfeil rechts klappt die Liste ein. Der Pfeil links oben bringt dich zur Seitenleiste zurück.
+- Über **Verzeichnisseiten festlegen** kannst du die erkannten Bereiche ändern. Für das ursprüngliche VSV sind das die PDF-Seiten **15–18** und **19–22**. Die manuelle Auswahl gilt für dieses Buch auf diesem Gerät und folgt den gewählten Seiten bei späteren Einfügungen. **Automatisch erkennen** hebt sie auf.
+
 ### Buch erweitern
 
 1. Im Hauptmenü **Buch erweitern** öffnen, das Buch wählen und die **Ergänzungs-PDF** auswählen oder hineinziehen. Die App startet an der letzten Lesestelle. Links siehst du das Buch, rechts die Ergänzung. Auf schmalen Bildschirmen stehen die beiden Ansichten untereinander.

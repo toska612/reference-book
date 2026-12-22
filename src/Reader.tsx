@@ -69,6 +69,7 @@ import { BookmarkRemoval } from './BookmarkRemoval'
 import { Document, SheetPane } from './Document'
 import { sheetZoomRange } from './sheetLayout'
 import { filters } from './Surface'
+import { DirectoryPanel } from './DirectoryPanel'
 import { Sidebar, TocDialog, CollectionPane, LabelDialog } from './Sidebar'
 import { Toolbar, Context, Styles, ToolsMenu, CommentPane } from './Tools'
 import { type View as ViewData, type Layout, clamp, fresh, scanDefaults } from './model'
@@ -157,6 +158,8 @@ export function Reader(props: ReaderProps) {
   const r = useReader(props),
     { v, dialog, modal, update } = r
   const [keys] = usePref('keys', keyDefaults)
+  const previous = useRef(v.panel === 'directory' ? ('toc' as const) : v.panel)
+  if (v.panel !== 'directory') previous.current = v.panel
   const close = () => dialog('')
   const normal = () => {
     r.setFocus(false)
@@ -172,7 +175,12 @@ export function Reader(props: ReaderProps) {
   }
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (r.loadingSelection || document.querySelector('dialog[open]')) return
+      if (
+        (e.target as HTMLElement)?.closest('.directoryPane') ||
+        r.loadingSelection ||
+        document.querySelector('dialog[open]')
+      )
+        return
       const k = e.key.toLowerCase()
       const input = (e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable=true]')
       const sheetShortcut =
@@ -398,7 +406,25 @@ export function Reader(props: ReaderProps) {
       <div className="desk">
         <div className="readingArea">
           <div className={'bookColumns' + (r.draft && !hidden ? ' withCollection' : '')}>
-            {v.side && !hidden && <Sidebar r={r} />}
+            {v.side &&
+              !hidden &&
+              (v.panel === 'directory' ? (
+                <DirectoryPanel
+                  key={r.book.id}
+                  r={r}
+                  book={r.book}
+                  pdf={r.pdf}
+                  config={r.pdfLayers.config}
+                  hint={r.systematicPage}
+                  status={
+                    r.searchStatus ||
+                    (r.progress.active ? 'Index · ' + r.progress.done + ' / ' + r.book.count : '')
+                  }
+                  back={() => r.panel(previous.current)}
+                />
+              ) : (
+                <Sidebar r={r} />
+              ))}
             {r.draft && !hidden && <CollectionPane r={r} />}
             {r.flow ? <ReadingText key={v.page} r={r} /> : <Document r={r} />}
           </div>

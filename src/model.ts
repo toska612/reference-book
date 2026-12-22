@@ -139,7 +139,8 @@ export type Value =
   | { kind: 'ocr'; index: IndexPage }
 export type Item<T extends Value = Value> = T & { id: string }
 export type Layout = 'single' | 'double' | 'cover' | 'grid'
-export type Panel = 'toc' | 'pages' | 'notes' | 'bookmarks' | 'collections' | 'search' | 'stickers'
+export type Panel =
+  'directory' | 'toc' | 'pages' | 'notes' | 'bookmarks' | 'collections' | 'search' | 'stickers'
 export type View = {
   layout: Layout
   manual: boolean

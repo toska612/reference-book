@@ -11,9 +11,10 @@ import {
 import { type Book, type Item, type Size, clamp } from './model'
 import { type Page, type PDF, size } from './pdf'
 import { PdfCanvas } from './Surface'
-import { Btn, Modal, alertError, useSize } from './ui'
+import { Btn, alertError, useSize } from './ui'
 import { useZoomGestures } from './useZoomGestures'
-import { current, db } from './db'
+import { Highlights } from './DirectoryPanel'
+import type { Hit } from './text'
 
 export function PageField({
   label,
@@ -83,7 +84,7 @@ function Leaf({
       loaded?.cleanup()
     }
   }, [pdf, page])
-  return p && <PdfCanvas p={p} z={width / size(p).w} />
+  return p && <PdfCanvas p={p} z={(Math.max(1.35, devicePixelRatio) * width) / size(p).w} />
 }
 
 type Props = {
@@ -92,24 +93,33 @@ type Props = {
   extra: PDF
   sequence: number[]
   page: number
-  jump: { n: number }
+  jump: { n: number; y: number; x: number }
+  results: Hit[]
+  active?: Hit
+  directory: boolean
+  openDirectory: () => void
   select: (n: number) => void
   go: (n: number) => void
 }
 
-export function PlacementBook({ book, original, extra, sequence, page, jump, select, go }: Props) {
+export function PlacementBook({
+  book,
+  original,
+  extra,
+  sequence,
+  page,
+  jump,
+  select,
+  go,
+  results,
+  active,
+  directory,
+  openDirectory,
+}: Props) {
   const [ref, screen] = useSize<HTMLDivElement>()
   const [top, scroll] = useState(0)
   const [known, sizes] = useState<Record<number, Size>>({})
   const [zoom, scale] = useState<number>()
-  const [contents, show] = useState(false)
-  const [chapters, setChapters] = useState(book.outline)
-  useEffect(() => {
-    void db.heads.get(book.id + ':toc').then((head) => {
-      const toc = current(head, book)
-      if (toc?.kind === 'toc') setChapters([...toc.items, ...book.outline])
-    })
-  }, [book.id])
   const fit = Math.min(1.38, Math.max(100, screen.w - 48) / book.first.w)
   const z = zoom ?? fit
   useZoomGestures(ref, z, scale, 0.12, 4)
@@ -132,14 +142,19 @@ export function PlacementBook({ book, original, extra, sequence, page, jump, sel
     const el = ref.current
     if (!el || !screen.w) return
     const explicit = seen.current !== jump
-    if (explicit) position.current = { n: jump.n, offset: 0 }
+    if (explicit) {
+      const s = known[jump.n] ?? book.first
+      const row = layout.rows.find((a) => a.n === jump.n)!
+      const margin = Math.min(170, screen.h * 0.33, row.h * 0.4)
+      position.current = { n: jump.n, offset: clamp(jump.y / s.h, 0, 1 - margin / row.h) }
+      el.scrollLeft = Math.max(0, (jump.x * width) / s.w - 48)
+    }
     seen.current = jump
     const pos = position.current
     const row = layout.rows.find((a) => a.n === pos.n) ?? layout.rows.find((a) => a.n === page)
     if (!row) return
     el.scrollTop = row.y + pos.offset * row.h
     scroll(el.scrollTop)
-    if (explicit && width <= screen.w) el.scrollLeft = 0
   }, [layout, jump, screen.w, screen.h])
   const step = (delta: number) => go(clamp(page + delta, 1, book.count))
   return (
@@ -194,6 +209,13 @@ export function PlacementBook({ book, original, extra, sequence, page, jump, sel
                         )
                       }
                     />
+                    {n > 0 && (
+                      <Highlights
+                        hits={results.filter((h) => h.page === n)}
+                        size={known[n] ?? book.first}
+                        active={active}
+                      />
+                    )}
                     <small className="pageTag">{n < 0 ? 'Neu · Ergänzung ' + -n : 'S. ' + n}</small>
                   </div>
                 </div>
@@ -217,9 +239,7 @@ export function PlacementBook({ book, original, extra, sequence, page, jump, sel
           disabled={page === book.count}
           onClick={() => go(book.count)}
         />
-        {!!chapters.length && (
-          <Btn label="Inhaltsverzeichnis" icon={ListTree} onClick={() => show(true)} />
-        )}
+        <Btn label="Inhaltsverzeichnis" icon={ListTree} active={directory} onClick={openDirectory} />
         <i />
         <Btn
           icon={Minus}
@@ -237,26 +257,6 @@ export function PlacementBook({ book, original, extra, sequence, page, jump, sel
           onClick={() => scale(Math.min(4, z + 0.1))}
         />
       </footer>
-      {contents && (
-        <Modal title="Inhaltsverzeichnis" close={() => show(false)}>
-          <div className="form versionList">
-            {chapters.map((c, i) => (
-              <Btn
-                key={i}
-                style={{ paddingLeft: 10 + Math.min(5, c.depth) * 10 }}
-                onClick={() => {
-                  go(c.page)
-                  show(false)
-                }}
-              >
-                {c.name}
-                <i />
-                <small>{c.page}</small>
-              </Btn>
-            ))}
-          </div>
-        </Modal>
-      )}
     </section>
   )
 }
