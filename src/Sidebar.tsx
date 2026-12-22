@@ -40,7 +40,7 @@ import {
   useSize,
   usePref,
 } from './ui'
-import { sortStickers, stickerOrders } from './stickers'
+import { matchesSticker, sortStickers, stickerOrders } from './stickers'
 import { Thumbnail } from './Surface'
 import { save } from './db'
 import { chapterAt, insertChapter, pageSummary, readPages, suggestions } from './text'
@@ -887,7 +887,7 @@ function Stickers({ r, filter }: Props) {
         {sortStickers(r.stickers, order)
           .filter(
             (s) =>
-              contains(s.name + ' ' + s.set, filter) &&
+              matchesSticker(s, filter) &&
               (set === 'Alle' || s.set === set || (set === 'Favoriten' && s.favorite)),
           )
           .map((s) => (
@@ -903,7 +903,7 @@ function Stickers({ r, filter }: Props) {
                   if (tablet || innerWidth <= 920) r.update({ side: false })
                 }}
               >
-                <img src={s.src} alt={s.name} />
+                <img src={s.src} alt={s.name} loading="lazy" decoding="async" />
                 <span>{s.name}</span>
               </Btn>
               <div className="row">

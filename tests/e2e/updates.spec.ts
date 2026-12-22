@@ -107,10 +107,10 @@ test('Vogelsticker auf Buch und Blatt und ihr Favoritenstatus überstehen eine Z
   const search = p.getByPlaceholder('Sticker durchsuchen …')
   const icons = p.locator('.stickers img')
   await search.fill('Vögel')
-  await expect(icons).toHaveCount(6)
+  await expect(icons).toHaveCount(12)
   await search.clear()
   await field(p, 'Set').selectOption('Vögel')
-  await expect(icons).toHaveCount(6)
+  await expect(icons).toHaveCount(12)
   await icons.evaluateAll((images) =>
     Promise.all(images.map((img) => (img as HTMLImageElement).decode())),
   )
@@ -152,6 +152,59 @@ test('Vogelsticker auf Buch und Blatt und ihr Favoritenstatus überstehen eine Z
   expect(notes.count).toBe(3)
   await clean.close()
 })
+test('SEVENTEEN und neue Vögel auf Buchseite und Notizblatt nach einer ZIP-Wiederherstellung', async ({
+  page: p,
+  browser,
+}) => {
+  await load(p)
+  await btn(p, 'Bearbeiten').click()
+  await btn(p, 'Sticker').click()
+  const search = p.getByPlaceholder('Sticker durchsuchen …')
+  const names = p.locator('.stickers > div > button > span')
+  await field(p, 'Set').selectOption('SEVENTEEN')
+  await expect(names).toHaveCount(16)
+  await search.fill('svt tiger')
+  await expect(names).toHaveText(['Hoshi'])
+  await search.fill('CARAT')
+  await expect(names).toHaveText(['Carat Bong', 'Diamant', 'Mixtape 17'])
+  await search.fill('Kopfhörer')
+  const portrait = btn(p, 'Woozi')
+  await portrait.locator('..').getByRole('button', { name: 'Favorit', exact: true }).click()
+  await count(p, 'sticker', 1)
+  await portrait.click()
+  await paper(p).click({ position: { x: 180, y: 200 } })
+  await count(p, 'mark', 1)
+  await btn(p, 'Auswahl aufheben').click()
+  await btn(p, 'Notizblatt').click()
+  await btn(p, 'Sticker').click()
+  await search.clear()
+  await field(p, 'Set').selectOption('Vögel')
+  await btn(p, 'Schleifenspiel').click()
+  await p.locator('.sheetPane .surface').click({ position: { x: 120, y: 175 } })
+  await count(p, 'mark', 2)
+  await btn(p, 'Auswahl aufheben').click()
+  await btn(p, 'Blatt schließen').click()
+  const before = await marks(p)
+  expect(before.find((m) => !m.sheet)?.image).toBe('/seventeen/woozi.webp')
+  const sheet = before.find((m) => m.sheet)!
+  expect(sheet.image).toBe('/birds/bow.webp')
+  expect(sheet.w / sheet.h).toBeCloseTo(574 / 422)
+  await btn(p, 'Menü').click()
+  const zip = await download(p, 'ZIP-Sicherung')
+  const clean = await browser.newPage()
+  try {
+    await clean.goto('/')
+    await field(clean, 'Sicherungsdatei').setInputFiles(zip)
+    await expect(clean.locator('.reader')).toBeVisible()
+    expect(await marks(clean)).toEqual(before)
+    await btn(clean, 'Sticker').click()
+    await field(clean, 'Set').selectOption('Favoriten')
+    await expect(clean.locator('.stickers img')).toHaveAttribute('src', '/seventeen/woozi.webp')
+    expect((await report(clean, true)).count).toBe(3)
+  } finally {
+    await clean.close()
+  }
+})
 test('Sticker per Dropdown einem neuen oder vorhandenen Set zuordnen und wiederfinden', async ({
   page: p,
 }) => {
@@ -170,7 +223,7 @@ test('Sticker per Dropdown einem neuen oder vorhandenen Set zuordnen und wiederf
   await count(p, 'sticker', 1)
   await action('Lesestunde')
   await expect(set).toHaveValue('Vögel')
-  await expect(set.locator('option')).toHaveText(['Coquette', 'Vögel', '＋ Neues Set …'])
+  await expect(set.locator('option')).toHaveText(['Coquette', 'SEVENTEEN', 'Vögel', '＋ Neues Set …'])
   await set.selectOption('')
   const newName = field(p, 'Name des neuen Sets')
   await expect(newName).toBeFocused()
@@ -216,13 +269,13 @@ test('Im Hochformat ist die unterste Stickerreihe auch über dem Notizblatt anti
   await field(p, 'Notizblatt-Text').fill('Meine Vögel')
   await btn(p, 'Sticker').tap()
   await field(p, 'Set').selectOption('Vögel')
-  await btn(p, 'Bleistift').tap()
+  await btn(p, 'Schleifenspiel').tap()
   await expect(p.locator('.sidebar')).toBeHidden()
   await p.locator('.sheetPane .surface').tap({ position: { x: 150, y: 180 } })
   await count(p, 'mark', 1)
   expect((await marks(p))[0]).toMatchObject({
     sheet: expect.any(String),
-    image: '/birds/blue.webp',
+    image: '/birds/bow.webp',
   })
   await expect.poll(async () => (await stored(p, 'sheet'))[0].text).toBe('Meine Vögel')
   await p.close()

@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto'
+import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { beforeEach, expect, test, vi } from 'vitest'
 import {
   db,
@@ -12,7 +13,13 @@ import {
   transaction,
 } from '../../src/db'
 import { archive, restore, revisions } from '../../src/archive'
-import { builtinStickers, removeStickers, sortStickers, stickerLibrary } from '../../src/stickers'
+import {
+  builtinStickers,
+  matchesSticker,
+  removeStickers,
+  sortStickers,
+  stickerLibrary,
+} from '../../src/stickers'
 import { A4, sheetSlices, usedSections } from '../../src/sheetLayout'
 import { reconcile, Drive, type Remote } from '../../src/sync'
 import {
@@ -83,6 +90,25 @@ test('sticker paths in backups and sync stay limited to the shipped catalog and 
   expect(revisions([{ ...saved, value: embedded }])[0].value).toMatchObject({ src: embedded.src })
   for (const src of ['/birds/unknown.webp', '/birds/../bow.png', 'https://example.org/image.webp']) {
     expect(() => revisions([{ ...saved, value: { ...first, src } }])).toThrow()
+  }
+})
+test('Alle Vogel- und SEVENTEEN-Sticker haben transparente Ränder und die richtigen Proportionen', async () => {
+  const pictures = builtinStickers.filter((s) => s.src.endsWith('.webp'))
+  expect(new Set(pictures.map((s) => s.src)).size).toBe(pictures.length)
+  expect(pictures.filter((s) => s.set === 'Vögel')).toHaveLength(12)
+  expect(pictures.filter((s) => matchesSticker(s, 'SVT'))).toHaveLength(16)
+  expect(pictures.filter((s) => matchesSticker(s, '  Scoups   K-Pop ')).map((s) => s.name)).toEqual([
+    'S.Coups',
+  ])
+  const ctx = createCanvas(48, 48).getContext('2d')
+  for (const { src, ratio } of pictures) {
+    const img = await loadImage(readFileSync('public' + src))
+    expect(img.width / img.height, src).toBeCloseTo(ratio, 5)
+    ctx.clearRect(0, 0, 48, 48)
+    ctx.drawImage(img, 0, 0, 48, 48)
+    const alpha = ctx.getImageData(0, 0, 48, 48).data.filter((_, i) => i % 4 === 3)
+    expect(alpha.filter((a) => a < 30).length, src).toBeGreaterThan(100)
+    expect(alpha.filter((a) => a > 210).length, src).toBeGreaterThan(100)
   }
 })
 test('extended sheets and sticker dates survive editing, revision validation and backup', async () => {

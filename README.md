@@ -14,7 +14,12 @@ Unter [**Sammlungen**](docs/Sammlungen-Buecher.png), [**Lesezeichen**](docs/Lese
 
 Mit **Bearbeiten** blendest du die Zeichenleiste ein oder aus. Das Notizblocksymbol rechts neben dem Lesezeichen öffnet das Blatt zur aktuellen Buchseite oder legt das erste Blatt an. Ein zweiter Klick schließt das Blatt und speichert den letzten Text.
 
-Unter **Bearbeiten → Sticker → Set → Vögel** findest du [sechs Vogelsticker für Buchseiten und Notizblätter](docs/Vogelsticker.png). Wähle ein Motiv und tippe auf die gewünschte Stelle. [Auf dem Tablet](docs/Vogelsticker-Tablet.png) klappt die Auswahl nach dem Antippen des Motivs wieder zu. Ziehe an einer Ecke, um die Größe zu ändern. Mit dem Stern speicherst du einen Favoriten.
+Unter **Bearbeiten → Sticker → Set** findest du die [Sticker für Buchseiten und Notizblätter](docs/Sticker-Voegel-SEVENTEEN.png). Wähle ein Motiv und tippe auf die gewünschte Stelle. [Auf dem Tablet](docs/Vogelsticker-Tablet.png) klappt die Auswahl nach dem Antippen des Motivs wieder zu. Ziehe an einer Ecke, um die Größe zu ändern. Mit dem Stern speicherst du einen Favoriten.
+
+- **Vögel** enthält die [sechs bisherigen Motive](docs/Vogelsticker.png) sowie Rosentasse, Briefpost, Schaukel, Erdbeerzeit, Mondtraum und Schleifenspiel.
+- **SEVENTEEN** enthält 13 illustrierte Einzelporträts und die drei Fanmotive Carat Bong, Diamant und Mixtape 17. Du kannst nach dem Namen, nach „SVT“ oder nach Details wie „Tiger“ und „Kopfhörer“ suchen.
+
+Die Motive sind offline verfügbar. Aktualisiere vor dem Abgleich oder dem Einlesen einer Sicherung auch deine anderen Geräte, damit sie alle neuen Bilder kennen.
 
 Mit [**Sortierung** unter der Set-Auswahl](docs/Sticker-Reihenfolge.png) wechselst du zwischen **Standard**, **Neueste zuerst**, **Älteste zuerst** und **Name (A–Z)**. Die Auswahl gilt auch für Favoriten und Suchtreffer und bleibt auf diesem Gerät gespeichert. Mitgelieferte Sticker zählen als älteste Motive. Neue Importe behalten ihr Datum beim Umbenennen und beim Setwechsel. Fehlt bei früheren Importen das Datum, verwendet die App näherungsweise den letzten gespeicherten Änderungszeitpunkt.
 
@@ -92,7 +97,7 @@ Beispiel für ein Buch mit 3.526 Seiten. Die Seiten 1–2 der Ergänzung sollen 
 
 Vor jeder Erweiterung sichert die App die aktuelle Buchfassung samt Seitenzuordnung. Die bisherige PDF bleibt unverändert gespeichert. Falls die Sicherung oder das Speichern fehlschlägt, bleibt der bisherige Stand aktiv. Du kannst direkt nach dem Speichern oder später unter **Buch erweitern → Buch auswählen → Erweiterung rückgängig machen** zurückwechseln. **Erweiterung wiederholen** holt die neuere Fassung zurück. **Alle Fassungen** zeigt auch frühere Versuche, wenn du nach dem Zurückwechseln eine andere Platzierung speicherst.
 
-Die Einträge bleiben mit ihren Seiten verbunden. Änderungen an Notizen auf gemeinsamen Seiten bleiben erhalten. Einträge auf Seiten, die in der gewählten Fassung fehlen, sind ausgeblendet. Du siehst sie wieder, wenn du die zugehörige Fassung wählst. Bereits fehlende Fassungen aus älteren App-Versionen lassen sich nicht nachträglich erzeugen.
+Für die Anzahl gesicherter Fassungen gibt es keine feste Obergrenze. Maßgeblich ist der verfügbare Speicherplatz. Die Einträge bleiben mit ihren Seiten verbunden. Änderungen an Notizen auf gemeinsamen Seiten bleiben erhalten. Einträge auf Seiten, die in der gewählten Fassung fehlen, sind ausgeblendet. Du siehst sie wieder, wenn du die zugehörige Fassung wählst. Bereits fehlende Fassungen aus älteren App-Versionen lassen sich nicht nachträglich erzeugen.
 
 Jede neue PDF-Fassung braucht ungefähr so viel Platz wie das ganze Buch. Bei großen Scans empfiehlt sich der Mac. Die automatische Sicherung liegt in der App. Für eine unabhängige Kopie mit allen Fassungen, bearbeitbaren Anmerkungen und Seitenzuordnungen **ZIP-Sicherung speichern** wählen und die ZIP getrennt aufbewahren. **Erweiterte PDF speichern** gibt nur die aktuellen Buchseiten aus. Für die Weitergabe mit sichtbaren Markierungen nutze **Drucken und Export**.
 

@@ -444,6 +444,36 @@ test('Blatt manuell verlängern, unten zeichnen und Sticker nach Neustart und im
   await pdf.loadingTask.destroy()
 })
 
+test('Sofort nach Weiterlesen öffnet sich das vorhandene Blatt mit Sticker ohne leeres Duplikat', async ({
+  page: p,
+}) => {
+  await load(p)
+  await btn(p, 'Notizblatt').click()
+  await editor(p).fill('Bereits gespeichert')
+  await btn(p, 'Sticker').click()
+  await field(p, 'Set').selectOption('SEVENTEEN')
+  await btn(p, 'Wonwoo').click()
+  await sheet(p).click({ position: { x: 120, y: 180 } })
+  await btn(p, 'Auswahl aufheben').click()
+  await btn(p, 'Blatt schließen').click()
+  await btn(p, 'Bibliothek').click()
+  await p.reload()
+  // Trigger the very first possible click, before Playwright waits for a stable layout.
+  await p.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const button = document.querySelector<HTMLButtonElement>('.reader button[aria-label="Notizblatt"]')
+      if (!button || button.disabled) return
+      observer.disconnect()
+      button.click()
+    })
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true })
+  })
+  await btn(p, 'Weiterlesen').click()
+  await expect(editor(p)).toHaveValue('Bereits gespeichert')
+  expect(await stored(p, 'sheet')).toHaveLength(1)
+  expect(await stored(p, 'mark')).toMatchObject([{ image: '/seventeen/wonwoo.webp' }])
+})
+
 test('Stickersortierung merkt sich die Importreihenfolge trotz Bearbeitung, Favorit und Neustart', async ({
   page: p,
 }) => {

@@ -865,7 +865,8 @@ export function useReader(props: ReaderProps) {
     view,
     update,
     pdfLayers,
-    loadingSelection: !!(v.collection || v.sheet) && stored === defaults,
+    // Before the first query, "no sheets" and "no sticker overrides" are only placeholders.
+    loadingSelection: stored === defaults,
     live,
     marks,
     allSheets,

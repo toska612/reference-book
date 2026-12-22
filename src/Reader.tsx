@@ -253,7 +253,7 @@ export function Reader(props: ReaderProps) {
     }, r.seconds * 1000)
     return () => clearTimeout(t)
   }, [r.presentation, r.seconds, r.v.page])
-  // Do not let a quick first page turn navigate the full book while the collection is loading.
+  // Wait for the saved page, sheets and stickers before accepting the first action.
   if (r.loadingSelection)
     return (
       <div role="status" className="busy">
