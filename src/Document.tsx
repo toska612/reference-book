@@ -11,7 +11,7 @@ import {
   type Size,
   type View,
 } from './model'
-import { optional, type Page, size, raster, findCrop } from './pdf'
+import { type Page, size, raster, findCrop } from './pdf'
 import { Surface, cropFor, Filter } from './Surface'
 import { useSize, Btn, Bow, Grip, Field, FontField, Slider, Reset, alertError } from './ui'
 import { db, pageKey } from './db'
@@ -39,14 +39,12 @@ function LoadedPage({
   z,
   s,
   change,
-  config,
 }: {
   r: Workspace
   n: number
   z: number
   s: Info
   change: (n: number, s: Info) => void
-  config: ReturnType<typeof optional>
 }) {
   const [p, set] = useState<Page>()
   useEffect(() => {
@@ -72,7 +70,17 @@ function LoadedPage({
       used?.cleanup()
     }
   }, [n, r.v.crop])
-  return <Surface r={r} page={n} z={z} s={s} p={p} crop={cropFor(r.v, s, s.crop)} config={config} />
+  return (
+    <Surface
+      r={r}
+      page={n}
+      z={z}
+      s={s}
+      p={p}
+      crop={cropFor(r.v, s, s.crop)}
+      config={r.pdfLayers.config}
+    />
+  )
 }
 export function Document({ r }: { r: Workspace }) {
   const { v } = r,
@@ -80,7 +88,6 @@ export function Document({ r }: { r: Workspace }) {
     [known, setKnown] = useState<Record<number, Info>>({})
   const [top, setTop] = useState(0),
     lastLayout = useRef<View['layout']>('single')
-  const config = useMemo(() => optional(r.pdf, v), [r.pdf, v.layers])
   const layout = r.presentation ? 'single' : v.layout,
     continuous = !r.presentation && v.continuous
   const cols = layout === 'grid' ? v.cols : layout === 'single' ? 1 : 2
@@ -252,7 +259,6 @@ export function Document({ r }: { r: Workspace }) {
                       s={s}
                       z={row.z}
                       change={(n, s) => setKnown((prev) => ({ ...prev, [n]: s }))}
-                      config={config}
                     />
                     {commentGroups(comments, g, row.z).map(({ top, marks }) => {
                       const [first] = marks,

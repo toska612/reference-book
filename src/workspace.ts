@@ -43,7 +43,7 @@ import {
   bounds,
   byLine,
 } from './text'
-import { type PDF, indexOne, stopOCR } from './pdf'
+import { type PDF, indexOne, optional, stopOCR } from './pdf'
 import { stickerLibrary } from './stickers'
 import { collectionSheets, sheetOrder } from './collectionNotes'
 import { alertError, pause, usePref, type Notice } from './ui'
@@ -94,6 +94,40 @@ export type ReaderProps = {
   backup: () => void
 }
 const defaults: Head[] = []
+type PdfLayer = { id: string; name: string; visible: boolean }
+
+function usePdfLayers(pdf: PDF, v: View, update: (patch: Partial<View>) => void) {
+  const config = useMemo(() => optional(pdf, v), [pdf, v.layers])
+  const [groups, setGroups] = useState<PdfLayer[]>([])
+  useEffect(() => {
+    let active = true
+    config.then(
+      (oc) => {
+        if (active) setGroups(Array.from(oc, ([id, g]) => ({ id, name: g.name, visible: g.visible })))
+      },
+      (error) => {
+        if (active) alertError(error)
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [config])
+  // A combined PDF can have a separate reading layer for each original part.
+  const editions = groups.filter((g) => g.name === 'Noto Serif · Lesefassung')
+  function setVisible(targets: PdfLayer[], visible: boolean) {
+    // The view stores differences from PDF defaults, not a list of visible layers.
+    const changes = targets.filter((g) => g.visible !== visible)
+    if (!changes.length) return
+    const layers = new Set(v.layers)
+    for (const { id } of changes) {
+      if (!layers.delete(id)) layers.add(id)
+    }
+    update({ layers: [...layers] })
+  }
+  return { config, groups, editions, setVisible }
+}
+
 export const readingDefaults = { font: 'Lora', size: 21, spacing: '1.7', paper: 'Automatisch' }
 export function useReader(props: ReaderProps) {
   const { book, pdf, initial, notice } = props,
@@ -112,6 +146,7 @@ export function useReader(props: ReaderProps) {
     setFlow(enable)
   }
   const update = (patch: Partial<View>) => setView((prev) => ({ ...prev, ...patch }))
+  const pdfLayers = usePdfLayers(pdf, v, update)
   const live =
     useLiveQuery(
       () =>
@@ -817,6 +852,7 @@ export function useReader(props: ReaderProps) {
     v,
     view,
     update,
+    pdfLayers,
     live,
     marks,
     allSheets,

@@ -26,7 +26,9 @@ Der Schriftzug wechselt in Bibliothek und Buchansicht mit dem App-Design zwische
 
 ## Schrift und Handschrift
 
-**Lesen** zeigt die Original-PDF mit deinen Anmerkungen. [**Lesetext**](docs/Lesetext.png) bricht den Text der aktuellen Seite neu um. Du kannst Schrift, Größe, Zeilenabstand und [Hintergrund](docs/Lesetext-Tablet.png) für jedes Buch auf dem Gerät einstellen. Über **Lesetext** oder **Originalseite** kommst du zur gleichen Seite zurück. Die Seitenauswahl einer Sammlung bleibt aktiv.
+**Lesen** zeigt die PDF mit deinen Anmerkungen. Enthält sie die Ebene **Noto Serif · Lesefassung**, kannst du oben zwischen **Lesefassung** und **Original** wechseln. **Original** zeigt den Scan an derselben Stelle. Die farbig hinterlegte Fassung ist aktiv. Die Auswahl gilt für das ganze Buch und seine Sammlungen und wird auf diesem Gerät gespeichert. Auf Seiten ohne neu gesetzte Schrift sehen beide Fassungen gleich aus.
+
+[**Lesetext**](docs/Lesetext.png) bricht den Text der aktuellen Seite neu um. Du kannst Schrift, Größe, Zeilenabstand und [Hintergrund](docs/Lesetext-Tablet.png) für jedes Buch auf dem Gerät einstellen. Über **Lesetext** kommst du zur gleichen Seite zurück. Bei Büchern mit beiden Fassungen kannst du oben auch direkt die gewünschte Fassung wählen. Die Seitenauswahl einer Sammlung bleibt aktiv.
 
 Fehlt bei einem Scan die Textebene, wähle **Text dieser Seite erkennen**. Bei mehrspaltigen Texten, Tabellen und Fußnoten stimmt die Reihenfolge manchmal nicht. Vergleiche wichtige Stellen mit dem Original. Dort siehst du auch Abbildungen und kannst markieren und zeichnen.
 

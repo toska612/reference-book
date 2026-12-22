@@ -74,7 +74,7 @@ import { Toolbar, Context, Styles, ToolsMenu, CommentPane } from './Tools'
 import { type View as ViewData, type Layout, clamp, fresh, scanDefaults } from './model'
 import { tablet, readAloud, output, png, speech, android, call } from './native'
 import { save, valueOf } from './db'
-import { raster, optional } from './pdf'
+import { raster } from './pdf'
 import { PrintDialog } from './Print'
 import { InkDialog } from './InkDialog'
 import { ReadingText, ReadingControls } from './ReadingText'
@@ -134,6 +134,25 @@ export function KeySettings() {
     </details>
   )
 }
+function EditionSwitch({ r }: { r: Workspace }) {
+  const { editions, setVisible } = r.pdfLayers
+  if (!editions.length) return null
+  function choose(reading: boolean) {
+    r.showFlow(false)
+    setVisible(editions, reading)
+  }
+  return (
+    <div className="editionSwitch" role="group" aria-label="PDF-Fassung">
+      <Btn active={!r.flow && editions.every((g) => g.visible)} onClick={() => choose(true)}>
+        Lesefassung
+      </Btn>
+      <Btn active={!r.flow && editions.every((g) => !g.visible)} onClick={() => choose(false)}>
+        Original
+      </Btn>
+    </div>
+  )
+}
+
 export function Reader(props: ReaderProps) {
   const r = useReader(props),
     { v, dialog, modal, update } = r
@@ -195,6 +214,7 @@ export function Reader(props: ReaderProps) {
           getSelection()?.removeAllRanges()
         }
       } else if (k === ' ') {
+        if ((e.target as HTMLElement)?.closest('.editionSwitch')) return
         r.hold(true)
       } else if (k === 'arrowright' || k === 'pagedown') r.step(v.rtl ? -1 : 1)
       else if (k === 'arrowleft' || k === 'pageup') r.step(v.rtl ? 1 : -1)
@@ -247,6 +267,7 @@ export function Reader(props: ReaderProps) {
               </Btn>
             </div>
             <Btn label="Dokument schließen" className="desktop" icon={X} onClick={r.close} />
+            {!r.sheetScale && <EditionSwitch r={r} />}
             <i />
             <Btn
               icon={BookOpen}
@@ -264,7 +285,7 @@ export function Reader(props: ReaderProps) {
             <Btn
               icon={BookOpenText}
               label="Lesetext"
-              aria-description="Zwischen Lesetext und Originalseite wechseln"
+              aria-description="Zwischen Lesetext und Buchseite wechseln"
               active={r.flow}
               onClick={() => r.showFlow(!r.flow)}
             >
@@ -391,6 +412,7 @@ export function Reader(props: ReaderProps) {
       {v.drawing && tablet && !hidden && <Toolbar r={r} />}
       {hidden && (
         <div className="context floating row">
+          <EditionSwitch r={r} />
           <Btn icon={ChevronLeft} label="Zurück" onClick={() => r.step(-1)} />
           {r.printed(v.page)}
           <Btn icon={ChevronRight} label="Weiter" onClick={() => r.step(1)} />
@@ -541,7 +563,10 @@ export function Reader(props: ReaderProps) {
               icon={ImageDown}
               onClick={async () => {
                 const p = await r.pdf.getPage(v.page)
-                await output(await png(await raster(p, 2)), 'Seite-' + v.page + '.png')
+                await output(
+                  await png(await raster(p, 2, r.pdfLayers.config)),
+                  'Seite-' + v.page + '.png',
+                )
               }}
             >
               Originalseite als PNG
@@ -921,12 +946,6 @@ function ScanControls({ r }: { r: Workspace }) {
 function ViewDialog({ r }: { r: Workspace }) {
   const { v, update } = r
   const original = fresh(innerWidth - (v.side ? v.sideWidth : 0), tablet)
-  const [groups, set] = useState<{ id: string; name: string; visible: boolean }[]>([])
-  useEffect(() => {
-    optional(r.pdf, v).then((config) =>
-      set(Array.from(config, ([id, g]) => ({ id, name: g.name, visible: g.visible }))),
-    )
-  }, [v.layers])
   const close = () => r.dialog('')
   return (
     <Modal title="Ansicht" close={close}>
@@ -986,18 +1005,12 @@ function ViewDialog({ r }: { r: Workspace }) {
           on={v.links}
           set={(links) => update({ links })}
         />
-        {groups.map((g) => (
+        {r.pdfLayers.groups.map((g) => (
           <Toggle
             key={g.id}
             label={'Ebene · ' + g.name}
             on={g.visible}
-            set={() =>
-              update({
-                layers: v.layers.includes(g.id)
-                  ? v.layers.filter((a) => a !== g.id)
-                  : [...v.layers, g.id],
-              })
-            }
+            set={(visible) => r.pdfLayers.setVisible([g], visible)}
           />
         ))}
         <Toggle

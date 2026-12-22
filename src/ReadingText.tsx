@@ -145,7 +145,7 @@ export function ReadingText({ r }: { r: Workspace }) {
             Seite {r.printed(page)} · {index?.ocr ? 'OCR' : 'PDF'} {page}
           </span>
           <Btn icon={BookOpen} onClick={() => r.showFlow(false)}>
-            Originalseite
+            {r.pdfLayers.editions.length ? 'Zur Buchseite' : 'Originalseite'}
           </Btn>
         </div>
         {!index ? (

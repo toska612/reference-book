@@ -636,6 +636,32 @@ main {
   padding-inline: 6px;
   min-width: 66px;
 }
+.editionSwitch {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  margin-inline: 5px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--soft);
+}
+.editionSwitch button {
+  font-size: 13px;
+  min-height: 36px;
+  padding-inline: 12px;
+}
+.editionSwitch button.active {
+  background: var(--rose);
+  color: var(--paper);
+}
+.focused .context:has(.editionSwitch) {
+  flex-wrap: wrap;
+}
+.mainbar:has(.editionSwitch) .bookIdentity {
+  flex-shrink: 1;
+  min-width: 0;
+}
 .tabs {
   padding-block: 0;
   background: var(--soft);
@@ -3273,6 +3299,73 @@ pre {
 @media (max-width: 1180px) {
   .mainbar .docTitle {
     max-width: 13vw;
+  }
+}
+@media (max-width: 1400px) {
+  .mainbar:has(.editionSwitch) > button:has(span) {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 1250px) {
+  .mainbar:has(.editionSwitch) > button span {
+    display: none;
+  }
+  .mainbar:has(.editionSwitch) > button:has(span) {
+    min-width: 42px;
+    padding: 6px;
+  }
+}
+@media (max-width: 1120px) {
+  .mainbar:has(.editionSwitch) {
+    gap: 1px;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 920px) {
+  .mainbar:has(.editionSwitch) {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-block: 4px;
+  }
+  .mainbar .editionSwitch {
+    margin: 0 0 0 auto;
+  }
+  .mainbar:has(.editionSwitch) .bookIdentity {
+    max-width: calc(100% - 280px);
+  }
+  .mainbar:has(.editionSwitch) > i:first-of-type {
+    flex-basis: 100%;
+  }
+}
+@media (min-width: 690px) and (max-width: 920px) {
+  .mainbar:has(.editionSwitch) > button span {
+    display: inline;
+  }
+}
+@media (max-width: 520px) {
+  .mainbar:has(.editionSwitch) {
+    gap: 0;
+    padding-inline: 4px;
+  }
+  .mainbar:has(.editionSwitch) .bookIdentity {
+    flex: 1 1 55%;
+    max-width: none;
+  }
+  .mainbar .editionSwitch {
+    margin: 0 auto 0 0;
+  }
+  .mainbar:has(.editionSwitch) > i:first-of-type {
+    display: none;
+  }
+  .mainbar:has(.editionSwitch) > i:last-of-type {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 355px) {
+  .mainbar .editionSwitch button:not(.docTitle) {
+    padding-inline: 2px;
+    font-size: 12px;
   }
 }
 @media (max-width: 920px) {
