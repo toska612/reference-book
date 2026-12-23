@@ -16,7 +16,7 @@ Mit **Bearbeiten** blendest du die Zeichenleiste ein oder aus. Das Notizblocksym
 
 Unter **Bearbeiten → Sticker → Set** findest du die [Sticker für Buchseiten und Notizblätter](docs/Sticker-Voegel-SEVENTEEN.png). Wähle ein Motiv und tippe auf die gewünschte Stelle. [Auf dem Tablet](docs/Vogelsticker-Tablet.png) klappt die Auswahl nach dem Antippen des Motivs wieder zu. Ziehe an einer Ecke, um die Größe zu ändern. Mit dem Stern speicherst du einen Favoriten.
 
-- **Vögel** enthält die [sechs bisherigen Motive](docs/Vogelsticker.png) sowie Rosentasse, Briefpost, Schaukel, Erdbeerzeit, Mondtraum und Schleifenspiel.
+- **Vögel** enthält 20 Motive. Zu den [ersten sechs](docs/Vogelsticker.png) und den Motiven Rosentasse, Briefpost, Schaukel, Erdbeerzeit, Mondtraum und Schleifenspiel kommen Blütenpicknick, Spitzenschirm, Farbenzauber, Lieblingslied, Geigenstunde, Macarons, Notizen mit Schleife und Neue Seiten.
 - **SEVENTEEN** enthält 13 illustrierte Einzelporträts und die drei Fanmotive Carat Bong, Diamant und Mixtape 17. Du kannst nach dem Namen, nach „SVT“ oder nach Details wie „Tiger“ und „Kopfhörer“ suchen.
 
 Die Motive sind offline verfügbar. Aktualisiere vor dem Abgleich oder dem Einlesen einer Sicherung auch deine anderen Geräte, damit sie alle neuen Bilder kennen.
@@ -25,9 +25,13 @@ Mit [**Sortierung** unter der Set-Auswahl](docs/Sticker-Reihenfolge.png) wechsel
 
 Mit dem **Stift unter einem Sticker** öffnest du die Bearbeitung. Wähle im [Dropdown **Set**](docs/Sticker-Sets.png) ein vorhandenes Set oder gib über **＋ Neues Set …** einen Namen ein. Ein Häkchen zeigt die aktuelle Auswahl auch [im Dunkelmodus](docs/Sticker-Sets-Tablet.png). Mit **Speichern** verschiebst du den Sticker. Sein Favoritenstatus und bereits platzierte Exemplare bleiben erhalten.
 
+Mit dem **Stift neben der Set-Auswahl** benennst du das ganze Set um, auch wenn die Suche gerade einzelne Sticker ausblendet. Wähle einen freien Namen und bestätige mit **Speichern** oder der Eingabetaste. „Alle“ und „Favoriten“ bleiben als Filter reserviert.
+
 Für ein einzelnes Motiv wählst du im selben Fenster [**Sticker löschen**](docs/Sticker-entfernen.png) und bestätigst mit **Ja, löschen**. Für ein ganzes Set wählst du links das Set und dann den [Papierkorb neben der Set-Auswahl](docs/Sticker-Set-entfernen.png). **Nur Set löschen** behält die Motive in „Eigene“. Beim Löschen von „Eigene“ kommen sie in „Einzelsticker“. **Set und Sticker löschen** entfernt alle Motive des Sets aus der Stickerleiste, auch die von der Suche ausgeblendeten. Bereits platzierte Bilder bleiben in deinen Büchern und Notizblättern.
 
 Der Schriftzug wechselt in Bibliothek und Buchansicht mit dem App-Design zwischen [Altrosa auf Creme](docs/Kopfzeile-hell.png) und [hellem Rosa im Dunkelmodus](docs/Kopfzeile-dunkel.png). Den Dunkelmodus findest du unter **Einstellungen → Dunkle Oberfläche**.
+
+Im Dunkelmodus umgibt ein warmer Kakaoton mit feinen Schleifen die Seiten. Hast du für ein Buch eine eigene Hintergrundfarbe gewählt, bleibt sie erhalten. Mit **Scan → Hintergrund zurücksetzen** folgt der Hintergrund wieder dem hellen oder dunklen Design. Das Papier der PDF und deiner Notizblätter bleibt unverändert.
 
 ## Schrift und Handschrift
 
@@ -161,11 +165,13 @@ Entfernst du mit **−** die aktuelle Seite aus der geöffneten Sammlung, spring
 
 ### Notizblätter in einer Sammlung
 
-Öffne eine Sammlung im Hauptmenü oder links im Buch. Sobald die Sammlung Blätter enthält, folgt das [Notizfenster](docs/Sammlung-Notizblatt.png) beim Blättern und Scrollen der aktiven Buchseite. Bei einer Doppelseite kannst du die gewünschte Hälfte antippen. Gibt es mehrere Blätter auf der Seite, wählst du oben im Fenster einen Titel aus. Auf einer Seite ohne Blatt kannst du **Notizblatt anlegen** wählen. Beim bloßen Blättern entsteht kein leeres Blatt.
+Öffnest du eine Sammlung über das Hauptmenü, erscheint links im Buch der Reiter **Sammlungen** mit der gewählten Sammlung in Rosa. Du kannst dort direkt zwischen Sammlungen wechseln.
+
+Sobald die Sammlung Blätter enthält, folgt das [Notizfenster](docs/Sammlung-Notizblatt.png) beim Blättern und Scrollen der aktiven Buchseite. Bei einer Doppelseite kannst du die gewünschte Hälfte antippen. Gibt es mehrere Blätter auf der Seite, wählst du oben im Fenster einen Titel aus. Auf einer Seite ohne Blatt kannst du **Notizblatt anlegen** wählen. Beim bloßen Blättern entsteht kein leeres Blatt.
 
 Mit **×** oder dem **Notizblocksymbol** schließt du das Fenster. Es bleibt beim Weiterblättern zu. Öffne ein Blatt oder die Sammlung erneut, um wieder automatisch mitzublättern.
 
-- Zu einer Sammlungsseite gehören zunächst alle ihre Notizblätter. Klicke im Blatt oder unter **Notizen** auf das [Symbol mit den drei Ebenen](docs/Blatt-zuordnen.png). Mit **+** und **−** ordnest du das Blatt einzelnen Sammlungen zu oder löst die Zuordnung. Du kannst dort auch eine neue Sammlung anlegen.
+- Zu einer Sammlungsseite gehören zunächst alle ihre Notizblätter. Klicke im Blatt oder unter **Notizen** auf das [Symbol mit den drei Ebenen](docs/Blatt-zuordnen.png). Gib oben einen Teil des Sammlungsnamens ein, um die Liste einzugrenzen. Mit **+** und **−** ordnest du das Blatt einzelnen Sammlungen zu oder löst die Zuordnung. Unten kannst du eine neue Sammlung anlegen.
 - Im Sammlungseditor öffnet **Notizblätter** die [Auswahl für das ganze Buch](docs/Blatt-Auswahl.png). Suche nach Titel, Text oder Seite, setze die Häkchen und wähle **Übernehmen** und **Speichern**.
 - Fügst du ein einzelnes Blatt von einer weiteren Buchseite hinzu, kommt die Seite mit. Andere bereits vorhandene Blätter dieser Seite bleiben abgewählt. Beim Entfernen eines Blatts aus der Sammlung bleiben seine Buchseite und das Originalblatt erhalten. Änderst du das Blatt, siehst du die Änderung im Buch und in allen zugeordneten Sammlungen.
 

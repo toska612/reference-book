@@ -883,6 +883,10 @@ footer.strip .sheetZoom input {
 .line {
   gap: 0;
 }
+.collectionList button[aria-current='true'] {
+  box-shadow: inset 3px 0 var(--rose);
+  font-weight: 600;
+}
 .line button:not(.icon),
 .sideList .entry button:not(.icon) {
   justify-content: flex-start;
@@ -1355,6 +1359,16 @@ footer.strip .sheetZoom input {
   justify-content: center;
   gap: 0;
 }
+.stickerFilter {
+  gap: 2px;
+}
+.stickerFilter button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.stickerFilter select {
+  padding-inline: 5px;
+}
 .stickerFilter .field,
 .stickerSort .field {
   flex: 1;
@@ -1508,8 +1522,19 @@ footer.strip .sheetZoom input {
   overflow-anchor: none;
 }
 .document {
+  background-color: var(--desk);
   /* At page fit a disappearing scrollbar must not move the text under the cursor. */
   scrollbar-gutter: stable;
+}
+.dark .document,
+.dark .readingText {
+  background:
+    url('./desk.svg') center top / 176px 152px,
+    radial-gradient(ellipse at 50% 0%, #efb6a51a, transparent 80%),
+    var(--desk);
+}
+.dark .document .surface[data-page] {
+  box-shadow: 0 4px 18px #120a0b55;
 }
 .noBars {
   scrollbar-width: none;
@@ -1880,6 +1905,12 @@ button.pageBadge {
 }
 .sheetCollections .scrollList button span {
   flex: 1;
+}
+.sheetCollections .scrollList > p {
+  margin: 0;
+  padding: 10px;
+  border: none;
+  color: var(--muted);
 }
 .sheetInfo,
 .collectionSheets {
@@ -3750,9 +3781,6 @@ dialog.placementDesk {
   display: flex;
   flex-direction: column;
   container-type: inline-size;
-}
-.placementBook .document {
-  background: var(--well);
 }
 .placementBook .surface {
   cursor: default;

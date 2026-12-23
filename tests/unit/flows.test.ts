@@ -17,6 +17,7 @@ import {
   builtinStickers,
   matchesSticker,
   removeStickers,
+  renameStickerSet,
   sortStickers,
   stickerLibrary,
 } from '../../src/stickers'
@@ -95,7 +96,7 @@ test('sticker paths in backups and sync stay limited to the shipped catalog and 
 test('Alle Vogel- und SEVENTEEN-Sticker haben transparente Ränder und die richtigen Proportionen', async () => {
   const pictures = builtinStickers.filter((s) => s.src.endsWith('.webp'))
   expect(new Set(pictures.map((s) => s.src)).size).toBe(pictures.length)
-  expect(pictures.filter((s) => s.set === 'Vögel')).toHaveLength(12)
+  expect(pictures.filter((s) => s.set === 'Vögel')).toHaveLength(20)
   expect(pictures.filter((s) => matchesSticker(s, 'SVT'))).toHaveLength(16)
   expect(pictures.filter((s) => matchesSticker(s, '  Scoups   K-Pop ')).map((s) => s.name)).toEqual([
     'S.Coups',
@@ -159,7 +160,22 @@ test('only occupied sheet sections print and a rotated sticker spanning a cut ke
   expect(sheetSlices(sheet, lines.slice(0, 100), [])).toHaveLength(1)
   expect(sheetSlices(sheet, [], [])).toHaveLength(1)
 })
-test('sticker removals survive sync and ZIP, while placed images and relocated favorites stay intact', async () => {
+test('Sets umbenennen schützt vorhandene Namen und erhält importierte Sticker, Datumsangaben und Favoriten', async () => {
+  const [bow, heart] = builtinStickers
+  await save('*', 'import', { ...bow, addedAt: 123, src: 'data:image/png;base64,QQ==' })
+  await save('*', bow.id, { ...bow, favorite: true })
+  await removeStickers([heart])
+  const members = async () => stickerLibrary(await db.heads.where('book').equals('*').toArray())
+  const before = await members()
+  for (const invalid of [' ', 'Alle', ' favoriten ', 'VÖGEL']) {
+    await expect(renameStickerSet('Coquette', invalid)).rejects.toThrow()
+    expect(await members()).toEqual(before)
+  }
+  await renameStickerSet('Coquette', '  Papier & Spitze  ')
+  const after = await members()
+  expect(after).toEqual(before.map((s) => (s.set === 'Coquette' ? { ...s, set: 'Papier & Spitze' } : s)))
+})
+test('sticker removals and set renames survive sync and ZIP while placed images stay intact', async () => {
   const files = new Map<string, Blob>()
   const remote: Remote = {
     list: async () => Array.from(files.keys(), (name) => ({ name, id: name })),
@@ -193,10 +209,11 @@ test('sticker removals survive sync and ZIP, while placed images and relocated f
   await expect(removeStickers([bow, heart])).rejects.toThrow('inzwischen geändert')
   expect(await db.heads.get(bow.id)).toBeUndefined()
   await removeStickers([bow, custom])
+  await renameStickerSet('Eigene', 'Rosengarten')
   const check = async () => {
     const active = await library()
     expect(active.some((s) => s.id === bow.id || s.id === custom.id)).toBe(false)
-    expect(active.find((s) => s.id === heart.id)).toMatchObject({ set: 'Eigene', favorite: true })
+    expect(active.find((s) => s.id === heart.id)).toMatchObject({ set: 'Rosengarten', favorite: true })
     expect(active).toContainEqual(ribbon)
     expect(current(await db.heads.get('art'))).toEqual(placed)
   }

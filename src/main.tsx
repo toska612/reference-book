@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   Library,
@@ -40,6 +40,7 @@ import {
   type Bookmark as BookmarkData,
   type Sheet,
   fresh,
+  scanDefaults,
   sheetDefaults,
 } from './model'
 import { importPDF, loadPDF, type PDF } from './pdf'
@@ -112,6 +113,7 @@ function App() {
     [closed, remember] = usePref<string[]>('closed', [])
   const [dark, theme] = usePref('dark', false),
     [reduced, motion] = usePref('motion', false)
+  const deskColor = dark ? '#3b302e' : scanDefaults().bg
   const [noteSize, setSize] = usePref('noteSize', sheetDefaults.size)
   const [noteFont, setFont] = usePref('noteFont', sheetDefaults.font)
   const [active, session] = useState<Session>(),
@@ -352,6 +354,7 @@ function App() {
   return (
     <div
       className={'app ' + (dark ? 'dark ' : '') + (reduced ? 'reduced ' : '') + (tablet ? 'tablet' : '')}
+      style={{ '--desk': deskColor } as CSSProperties}
       onDragOver={(e) => {
         if (extending) {
           e.preventDefault()
@@ -404,6 +407,7 @@ function App() {
           <Reader
             key={active.pdf.loadingTask.docId}
             book={book}
+            deskColor={deskColor}
             noteFont={noteFont}
             setNoteFont={setFont}
             noteSize={noteSize}
@@ -702,12 +706,19 @@ function App() {
                               onClick={() =>
                                 open(
                                   id,
-                                  a.kind === 'collection' && !a.pages.length
-                                    ? { collection: '', panel: 'collections', side: true, sheet: '' }
+                                  a.kind === 'collection'
+                                    ? {
+                                        panel: 'collections',
+                                        side: true,
+                                        collection: a.id,
+                                        ...(a.pages.length && { page: a.pages[0], y: 0 }),
+                                        followSheets: !!a.pages.length,
+                                        sheet: '',
+                                      }
                                     : {
-                                        collection: a.kind === 'collection' ? a.id : '',
-                                        followSheets: a.kind === 'collection',
-                                        page: a.kind === 'collection' ? a.pages[0] : a.page,
+                                        collection: '',
+                                        followSheets: false,
+                                        page: a.page,
                                         y: 0,
                                         sheet: a.kind === 'sheet' ? a.id : '',
                                       },

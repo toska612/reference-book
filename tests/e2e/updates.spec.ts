@@ -59,6 +59,16 @@ test('Anzeigename, Sonderzeichen und ursprünglicher Buchtitel', async ({ page: 
   await expect(readerName).toHaveText(title)
   await expect(readerName).toHaveCSS('color', 'rgb(236, 156, 184)')
   await expect(readerName.locator('.star')).toHaveCSS('color', 'rgb(236, 156, 184)')
+  const desk = p.locator('.document')
+  await expect(desk).toHaveCSS('background-image', /radial-gradient/)
+  await expect(desk).toHaveCSS('background-color', 'rgb(59, 48, 46)')
+  await btn(p, 'Scananzeige').click()
+  await field(p, 'Hintergrund').fill('#113355')
+  await expect(desk).toHaveCSS('background-image', 'none')
+  await expect(desk).toHaveCSS('background-color', 'rgb(17, 51, 85)')
+  await btn(p, 'Hintergrund zurücksetzen').click()
+  await expect(desk).toHaveCSS('background-image', /radial-gradient/)
+  await expect(field(p, 'Hintergrund')).toHaveValue('#3b302e')
 })
 test('Bücherstapel und Vogelpaar bleiben nach dem Import und beim Suchen sichtbar', async ({
   page: p,
@@ -97,6 +107,16 @@ test('Bücherstapel und Vogelpaar bleiben nach dem Import und beim Suchen sichtb
   await btn(p, 'Weiterlesen').click()
   await expect(p.locator('.reader')).toBeVisible()
 })
+test('Eigene Vogelbilder für Notizexport und Bucherweiterung', async ({ page: p }) => {
+  await p.goto('/')
+  for (const [section, file] of [
+    ['Notizen als PDF', 'notes'],
+    ['Buch erweitern', 'binder'],
+  ]) {
+    await btn(p, section).click()
+    await expect(p.locator('.sectionArt image')).toHaveAttribute('href', '/birds/' + file + '.webp')
+  }
+})
 test('Vogelsticker auf Buch und Blatt und ihr Favoritenstatus überstehen eine ZIP-Sicherung', async ({
   page: p,
   browser,
@@ -107,10 +127,10 @@ test('Vogelsticker auf Buch und Blatt und ihr Favoritenstatus überstehen eine Z
   const search = p.getByPlaceholder('Sticker durchsuchen …')
   const icons = p.locator('.stickers img')
   await search.fill('Vögel')
-  await expect(icons).toHaveCount(12)
+  await expect(icons).toHaveCount(20)
   await search.clear()
   await field(p, 'Set').selectOption('Vögel')
-  await expect(icons).toHaveCount(12)
+  await expect(icons).toHaveCount(20)
   await icons.evaluateAll((images) =>
     Promise.all(images.map((img) => (img as HTMLImageElement).decode())),
   )

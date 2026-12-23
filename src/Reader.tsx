@@ -999,7 +999,12 @@ function ScanControls({ r }: { r: Workspace }) {
           />
         </div>
       )}
-      <ColorField label="Hintergrund" original={original.bg} value={v.bg} set={(bg) => update({ bg })} />
+      <ColorField
+        label="Hintergrund"
+        original={r.deskColor}
+        value={v.bg === original.bg ? r.deskColor : v.bg}
+        set={(bg) => update({ bg: bg === r.deskColor ? original.bg : bg })}
+      />
       <Btn icon={RotateCcw} onClick={() => update(original)}>
         Originaldarstellung
       </Btn>

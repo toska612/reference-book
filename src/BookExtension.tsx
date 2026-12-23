@@ -325,7 +325,7 @@ export function BookExtension({ book, back, open, initialPage }: Props) {
       <Versions key={fileId(book)} book={book} busy={!!busy} restore={restore} />
       {result && result.file === fileId(book) ? (
         <div className="extensionResult">
-          <img src="/birds/read.webp" alt="" />
+          <img src="/birds/binder.webp" alt="" />
           <h2>Dein Buch hat jetzt {result.count} Seiten.</h2>
           <p>
             Die erste Ergänzung beginnt auf Seite {result.first}. Deine bisherigen Einträge bleiben mit
@@ -381,7 +381,7 @@ export function BookExtension({ book, back, open, initialPage }: Props) {
               else warn('Bitte wähle eine Ergänzungs-PDF aus.')
             }}
           >
-            <img src="/birds/read.webp" alt="" />
+            <img src="/birds/binder.webp" alt="" />
             <div className="sectionCount">2 · Ergänzung auswählen</div>
             <h2>Welche Seiten kommen dazu?</h2>
             <p>

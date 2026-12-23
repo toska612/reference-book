@@ -369,6 +369,7 @@ test('Minus in der aktiven Sammlung blättert weiter und lässt die leere Sammlu
   await expect(btn(p, 'Sammlung als PDF · Sommer')).toBeDisabled()
   await p.locator('.libraryEntry button').filter({ hasText: 'Sommer' }).click()
   await expect(btn(p, 'Sommer · 0')).toBeVisible()
+  await expect(btn(p, 'Sommer · 0')).toHaveAttribute('aria-current', 'true')
   await btn(p, 'Seite 1 zu „Sommer“ hinzufügen').click()
   await btn(p, 'Sommer · 1').click()
   await expect(btn(p, 'Sommer · Zum Original')).toBeVisible()

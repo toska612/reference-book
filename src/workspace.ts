@@ -86,6 +86,7 @@ export type ModalName =
   | 'tabs'
   | ''
 export type ReaderProps = {
+  deskColor: string
   manageSheet: (sheet: Item<Sheet>) => void
   noteFont: string
   setNoteFont: (font: string) => void

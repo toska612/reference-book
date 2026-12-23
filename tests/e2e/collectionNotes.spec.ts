@@ -74,6 +74,9 @@ test('linker Reiter und Hauptmenü öffnen Blätter, Scrollen folgt bis zum Schl
   await expect(p.locator('.sheetPane')).toHaveCount(0)
   await fromHome(p, 'Sammlungen')
   await p.locator('.libraryEntry .entry').click()
+  await expect(btn(p, 'Sammlungen')).toHaveAttribute('aria-pressed', 'true')
+  await expect(btn(p, 'Sommer · 3')).toHaveAttribute('aria-current', 'true')
+  await expect(btn(p, 'Sommer · 3')).toBeInViewport()
   await expect(text(p)).toHaveValue('Beim Blättern gespeichert')
   await btn(p, 'Nächste Seite').click()
   await btn(p, 'Notizblatt anlegen').click()
@@ -84,6 +87,37 @@ test('linker Reiter und Hauptmenü öffnen Blätter, Scrollen folgt bis zum Schl
   await expect(text(p)).toHaveValue('In der Mitte')
 })
 
+test('Sammlungen beim Zuordnen eines Blatts live filtern, ohne die Zuordnungen zu ändern', async ({
+  page: p,
+}) => {
+  await load(p)
+  await btn(p, 'Notizblatt').click()
+  await btn(p, membership).click()
+  const search = field(p, 'Sammlungen durchsuchen')
+  const create = field(p, 'Neue Sammlung')
+  for (const name of ['Rosen', 'Wildrosen', 'Klee']) {
+    await create.fill(name)
+    await btn(p, 'Sammlung mit diesem Blatt erstellen').click()
+    await expect(create).toHaveValue('')
+  }
+  const choices = p.locator('.sheetCollections .scrollList button')
+  const top = (await search.boundingBox())!.y
+  await search.fill('ROS')
+  await expect(choices).toHaveText(['Rosen', 'Wildrosen'])
+  await search.fill('Rosen')
+  await btn(p, 'Ganze Wörter und Zahlen').click()
+  await expect(choices).toHaveText(['Rosen'])
+  await btn(p, 'Blatt aus „Rosen“ entfernen').click()
+  await search.fill('Minze')
+  await expect(choices).toHaveCount(0)
+  await expect(p.getByText('Keine passende Sammlung.')).toBeVisible()
+  expect((await search.boundingBox())!.y).toBeCloseTo(top, 0)
+  await search.clear()
+  await expect(choices).toHaveText(['Klee', 'Rosen', 'Wildrosen'])
+  await expect(btn(p, 'Blatt zu „Rosen“ hinzufügen')).toBeVisible()
+  await expect(btn(p, 'Blatt aus „Wildrosen“ entfernen')).toBeVisible()
+  await expect(btn(p, 'Blatt aus „Klee“ entfernen')).toBeVisible()
+})
 test('einzelne Blätter auf derselben Seite auswählen, neu zuordnen und aus einer Sammlung lösen', async ({
   page: p,
 }) => {

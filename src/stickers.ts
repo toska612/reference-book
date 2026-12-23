@@ -57,6 +57,14 @@ export const builtinStickers = [
   sticker('birds-berry', 'Vögel', 'Erdbeerzeit', '/birds/berry.webp', 520 / 360),
   sticker('birds-moon', 'Vögel', 'Mondtraum', '/birds/moon.webp', 1),
   sticker('birds-bow', 'Vögel', 'Schleifenspiel', '/birds/bow.webp', 574 / 422),
+  sticker('birds-picnic', 'Vögel', 'Blütenpicknick', '/birds/picnic.webp', 1),
+  sticker('birds-parasol', 'Vögel', 'Spitzenschirm', '/birds/parasol.webp', 1),
+  sticker('birds-palette', 'Vögel', 'Farbenzauber', '/birds/palette.webp', 1),
+  sticker('birds-music', 'Vögel', 'Lieblingslied', '/birds/music.webp', 1),
+  sticker('birds-violin', 'Vögel', 'Geigenstunde', '/birds/violin.webp', 1),
+  sticker('birds-macarons', 'Vögel', 'Macarons', '/birds/macarons.webp', 1),
+  sticker('birds-notes', 'Vögel', 'Notizen mit Schleife', '/birds/notes.webp', 1160 / 602),
+  sticker('birds-binder', 'Vögel', 'Neue Seiten', '/birds/binder.webp', 1130 / 631),
   ...seventeen.map(([id, name]) =>
     sticker(
       'seventeen-' + id,
@@ -69,16 +77,18 @@ export const builtinStickers = [
 ]
 
 export function stickerLibrary(heads: Head[]) {
-  // Deleted built-ins have a global deletion revision, just like removed imports.
-  const overrides = new Set(heads.filter((h) => h.book === '*').map((h) => h.key))
+  // Replacing a built-in in place keeps its position when its set is renamed.
+  const library = new Map(builtinStickers.map((s) => [s.id, s]))
+  for (const h of heads) if (h.book === '*' && h.kind === 'deleted') library.delete(h.key)
   // Legacy imports have only a revision date. Retain that estimate on their next edit.
   const dates = new Map(
     heads.filter((h) => h.kind === 'sticker').map((h) => [h.key, h.versions[0].time]),
   )
-  const saved = items<Sticker>(heads, 'sticker').map((s) =>
-    s.addedAt != null || builtinIndex.has(s.id) ? s : { ...s, addedAt: dates.get(s.id) },
-  )
-  return [...builtinStickers.filter((s) => !overrides.has(s.id)), ...saved]
+  for (const s of items<Sticker>(heads, 'sticker')) {
+    if (s.addedAt == null && !builtinIndex.has(s.id)) s.addedAt = dates.get(s.id)
+    library.set(s.id, s)
+  }
+  return [...library.values()]
 }
 
 const builtinIndex = new Map(builtinStickers.map((s, i) => [s.id, i - builtinStickers.length]))
@@ -99,7 +109,26 @@ export function sortStickers(list: Item<Sticker>[], order: string) {
   )
 }
 
-// A set consists of its members. Only change the confirmed library items, never placed images.
+// Sets are stored on their members. Read the full library in the same transaction so
+// a search filter, a recent favorite or a concurrent deletion can't split the set.
+export function renameStickerSet(from: string, input: string) {
+  const name = input.trim()
+  return transaction(async () => {
+    const sameName = (s: string) => s.localeCompare(name, 'de', { sensitivity: 'accent' }) === 0
+    if (!name || ['Alle', 'Favoriten'].some(sameName))
+      throw Error('Bitte wähle einen Namen außerhalb der Filter „Alle“ und „Favoriten“.')
+    const library = stickerLibrary(await db.heads.where('book').equals('*').toArray())
+    const members = library.filter((s) => s.set === from)
+    if (!members.length) throw Error('Dieses Set gibt es nicht mehr.')
+    if (library.some((s) => s.set !== from && sameName(s.set)))
+      throw Error('Es gibt bereits ein Set mit diesem Namen.')
+    if (from !== name)
+      for (const sticker of members) await save('*', sticker.id, valueOf({ ...sticker, set: name }))
+    return name
+  })
+}
+
+// Only change the confirmed library items, never placed images.
 export function removeStickers(list: Item<Sticker>[], moveTo?: string) {
   return transaction(async () => {
     const records = await db.heads.bulkGet(list.map((s) => s.id))

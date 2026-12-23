@@ -19,17 +19,10 @@ export function SectionArt({
           </g>
           <image href="/birds/read.webp" x="74" y="7" width="209" height="139" />
         </>
-      ) : section === 'Notizen als PDF' || section === 'Buch erweitern' ? (
-        <>
-          <g transform="translate(49 18) rotate(-8 44 57)" stroke="#b8778e" strokeWidth="1.3">
-            <rect x="-7" y="6" width="93" height="111" rx="8" fill="#ecc3cf" />
-            <path d="M8 0H69L92 23V102Q92 110 84 110H8Q0 110 0 102V8Q0 0 8 0Z" fill="#fff9ee" />
-            <path d="M69 0V23H92" fill="#f6dce5" />
-            <path d="M16 40H76M16 51H76M16 62H64M16 73H76M16 84H58" stroke="#dcbdab" />
-            <image href="/bow.png" x="-14" y="-7" width="51" height="40" />
-          </g>
-          <image href="/birds/read.webp" x="96" y="18" width="186" height="124" />
-        </>
+      ) : section === 'Notizen als PDF' ? (
+        <image href="/birds/notes.webp" x="20" y="7" width="262" height="136" />
+      ) : section === 'Buch erweitern' ? (
+        <image href="/birds/binder.webp" x="25" y="3" width="250" height="140" />
       ) : section === 'Lesezeichen' ? (
         <>
           <image href="/books.svg" x="18" y="18" width="187" height="136" />

@@ -30,6 +30,8 @@ export function SheetCollections({
     [book],
   )
   const [name, setName] = useState('')
+  const [filter, setFilter] = useState(emptyFilter)
+  const matches = collections?.filter((c) => contains(c.name, filter))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function change(target: { id: string } | { name: string }, include: boolean) {
@@ -37,7 +39,10 @@ export function SheetCollections({
     setError('')
     try {
       await assignSheet(book.id, target, sheet.id, include)
-      if (!('id' in target)) setName('')
+      if (!('id' in target)) {
+        setName('')
+        setFilter(emptyFilter)
+      }
     } catch (e) {
       setError(failure(e))
     } finally {
@@ -58,8 +63,18 @@ export function SheetCollections({
           Beim Hinzufügen kommt die Buchseite mit. Beim Entfernen bleiben Seite und Originalblatt
           erhalten.
         </small>
-        <div className="scrollList">
-          {collections?.map((c) => {
+        <FilterSearch
+          label="Sammlungen durchsuchen"
+          placeholder="Sammlungen durchsuchen …"
+          filter={filter}
+          set={setFilter}
+        />
+        {/* Size the list from the unfiltered set so the centered dialog stays still while typing. */}
+        <div
+          className="scrollList"
+          style={{ minHeight: `min(39dvh, ${52 * (collections?.length || 1) + 2}px)` }}
+        >
+          {matches?.map((c) => {
             const included = collectionSheets(c, [sheet]).length > 0
             return (
               <Btn
@@ -79,6 +94,11 @@ export function SheetCollections({
               </Btn>
             )
           })}
+          {matches?.length === 0 && (
+            <p role="status">
+              {collections?.length ? 'Keine passende Sammlung.' : 'Noch keine Sammlungen.'}
+            </p>
+          )}
         </div>
         <form
           className="row"

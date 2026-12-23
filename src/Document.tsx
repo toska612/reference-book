@@ -6,6 +6,7 @@ import {
   clamp,
   geometry,
   rows,
+  scanDefaults,
   sheetDefaults,
   type Box,
   type Size,
@@ -229,7 +230,7 @@ export function Document({ r }: { r: Workspace }) {
     <div
       ref={ref}
       className={'document ' + (v.bars ? '' : 'noBars')}
-      style={{ background: v.bg }}
+      style={{ background: v.bg === scanDefaults().bg ? undefined : v.bg }}
       onScroll={(e) => {
         const y = e.currentTarget.scrollTop
         setTop(y)

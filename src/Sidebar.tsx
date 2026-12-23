@@ -39,10 +39,11 @@ import {
   Rename,
   Reset,
   alertError,
+  failure,
   useSize,
   usePref,
 } from './ui'
-import { matchesSticker, sortStickers, stickerOrders } from './stickers'
+import { matchesSticker, renameStickerSet, sortStickers, stickerOrders } from './stickers'
 import { Thumbnail } from './Surface'
 import { save } from './db'
 import { chapterAt, insertChapter, pageSummary, readPages, suggestions } from './text'
@@ -119,6 +120,16 @@ export function Sidebar({ r }: { r: Workspace }) {
     if (r.sheetListKey && list.current) list.current.scrollTop = 0
   }, [panel, r.sheetListKey])
   const created = r.bookmarks.find((b) => b.id === r.newBookmarkId)
+  // An empty collection can be highlighted, but has no pages to filter the PDF by.
+  const currentCollection =
+    r.collection?.id ??
+    r.collections.find(
+      (c) => c.id === r.initial.collection && !c.pages.length && !r.initial.followSheets,
+    )?.id
+  useEffect(() => {
+    if (panel === 'collections' && currentCollection)
+      list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [panel, currentCollection])
   useEffect(() => {
     if (created) set((query) => (contains(created.name, query) ? query : { ...query, q: '' }))
   }, [created?.id])
@@ -216,7 +227,8 @@ export function Sidebar({ r }: { r: Workspace }) {
                 return (
                   <div key={c.id} className="line">
                     <Btn
-                      active={r.collection?.id === c.id}
+                      active={currentCollection === c.id}
+                      aria-current={currentCollection === c.id ? 'true' : undefined}
                       disabled={!c.pages.length && !!r.draft}
                       onClick={() => (c.pages.length ? r.useCollection(c) : r.newCollection(c))}
                     >
@@ -252,7 +264,7 @@ export function Sidebar({ r }: { r: Workspace }) {
             )}
           </>
         )}
-        {panel === 'stickers' && <Stickers r={r} filter={filter} />}
+        {panel === 'stickers' && <Stickers r={r} filter={filter} clear={() => set(emptyFilter)} />}
         {panel === 'search' && <SearchPanel r={r} />}
       </div>
       <Grip
@@ -788,10 +800,60 @@ function Notes({ r, filter }: Props) {
     </>
   )
 }
-function Stickers({ r, filter }: Props) {
+function SetName({ name, close }: { name: string; close: (next?: string) => void }) {
+  const [value, change] = useState(name)
+  const [busy, saving] = useState(false)
+  const [error, warn] = useState('')
+  const disabled = busy || !value.trim() || value.trim() === name
+  return (
+    <Modal title="Sticker-Set umbenennen" close={() => !busy && close()}>
+      <form
+        className="form"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (disabled) return
+          saving(true)
+          try {
+            close(await renameStickerSet(name, value))
+          } catch (error) {
+            warn(failure(error))
+            saving(false)
+          }
+        }}
+      >
+        <label>
+          Name des Sets
+          <input
+            autoFocus
+            required
+            value={value}
+            disabled={busy}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => {
+              change(e.target.value)
+              warn('')
+            }}
+          />
+        </label>
+        {error && <small role="alert">{error}</small>}
+        <div className="row wrap">
+          <Btn disabled={busy} onClick={() => close()}>
+            Abbrechen
+          </Btn>
+          <i />
+          <Btn type="submit" className="primary" icon={Check} disabled={disabled}>
+            Speichern
+          </Btn>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+function Stickers({ r, filter, clear }: Props & { clear: () => void }) {
   const [selected, group] = useState('Alle')
   const [order, sort] = usePref('stickerOrder', 'default')
   const [editing, edit] = useState<Item<Sticker>>()
+  const [renaming, rename] = useState('')
   const [removal, confirm] = useState<StickerSelection>()
   const sets = [...new Set(r.stickers.map((s) => s.set))].sort((a, b) =>
     a.localeCompare(b, 'de', { numeric: true }),
@@ -817,6 +879,19 @@ function Stickers({ r, filter }: Props) {
   }
   return (
     <>
+      {renaming && (
+        <SetName
+          name={renaming}
+          close={(next) => {
+            rename('')
+            if (next) {
+              group(next)
+              clear()
+              r.notice('Set in „' + next + '“ umbenannt.')
+            }
+          }}
+        />
+      )}
       {editing && (
         <Rename
           title="Sticker bearbeiten"
@@ -865,12 +940,15 @@ function Stickers({ r, filter }: Props) {
       <div className="stickerFilter row">
         <Field label="Set" value={set} set={group} options={['Alle', 'Favoriten', ...sets]} />
         {realSet && (
-          <Btn
-            label="Sticker-Set löschen"
-            icon={Trash2}
-            className="removeSticker"
-            onClick={() => confirm({ list: members, setName: set })}
-          />
+          <>
+            <Btn label="Sticker-Set umbenennen" icon={Pencil} onClick={() => rename(set)} />
+            <Btn
+              label="Sticker-Set löschen"
+              icon={Trash2}
+              className="removeSticker"
+              onClick={() => confirm({ list: members, setName: set })}
+            />
+          </>
         )}
       </div>
       <div className="stickerSort row">
