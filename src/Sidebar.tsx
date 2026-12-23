@@ -711,6 +711,11 @@ function Notes({ r, filter }: Props) {
     [color, colour] = useState('Alle'),
     [scope, limit] = useState(r.sheetListKey ? 'Aktuelle Seite' : 'Alle Seiten')
   const visibleSheets = new Set(r.sheets.map((s) => s.id))
+  const currentId = r.sheet?.id ?? (r.pageSheets.length > 1 ? r.pageSheets[0].id : undefined)
+  const currentEntry = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    currentEntry.current?.scrollIntoView({ block: 'nearest' })
+  }, [currentId])
   const list = [...r.marks.filter((m) => !m.sheet || visibleSheets.has(m.sheet)), ...r.sheets]
     .filter((m) => r.pages.includes(m.page))
     .sort((a, b) => a.page - b.page)
@@ -749,8 +754,13 @@ function Notes({ r, filter }: Props) {
           !contains(name + ' ' + (m.text || ''), filter)
         )
           return
+        const current = m.kind === 'sheet' && m.id === currentId
         return (
-          <div key={m.id} className="entry noteEntry">
+          <div
+            key={m.id}
+            ref={current ? currentEntry : undefined}
+            className={'entry noteEntry' + (current ? ' currentSheet' : '')}
+          >
             <div className="line">
               <small>
                 {kind(m)} · S. {r.printed(m.page)}
@@ -773,6 +783,7 @@ function Notes({ r, filter }: Props) {
               />
             </div>
             <Btn
+              aria-current={current || undefined}
               onClick={() => {
                 r.go(m.page, m.kind === 'mark' && !m.sheet ? Math.max(0, m.y - 75) : 0)
                 r.showFlow(false)

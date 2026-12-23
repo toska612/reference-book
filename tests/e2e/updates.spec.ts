@@ -173,6 +173,29 @@ test('Vogelsticker auf Buch und Blatt und ihr Favoritenstatus überstehen eine Z
   expect(notes.count).toBe(3)
   await clean.close()
 })
+test('Coquette-Sticker lassen sich im Buch und auf einem Notizblatt verwenden', async ({ page: p }) => {
+  await load(p)
+  await btn(p, 'Bearbeiten').click()
+  await btn(p, 'Sticker').click()
+  await field(p, 'Set').selectOption('Coquette')
+  await expect(p.locator('.stickers img')).toHaveCount(12)
+  await expect(btn(p, 'Schmetterling')).toHaveCount(0)
+  await btn(p, 'Schwan mit Krone').click()
+  await paper(p).click({ position: { x: 180, y: 200 } })
+  await count(p, 'mark', 1)
+  await btn(p, 'Auswahl aufheben').click()
+  await btn(p, 'Notizblatt').click()
+  await btn(p, 'Sticker').click()
+  await p.getByPlaceholder('Sticker durchsuchen …').fill('Blumen')
+  await btn(p, 'Tulpenstrauß').click()
+  await p.locator('.sheetPane .surface').click({ position: { x: 120, y: 175 } })
+  await count(p, 'mark', 2)
+  await openAgain(p)
+  const placed = await marks(p)
+  expect(placed.find((m) => !m.sheet)?.image).toBe('/coquette/swan.webp')
+  expect(placed.find((m) => m.sheet)?.image).toBe('/coquette/tulips.webp')
+})
+
 test('SEVENTEEN und neue Vögel auf Buchseite und Notizblatt nach einer ZIP-Wiederherstellung', async ({
   page: p,
   browser,

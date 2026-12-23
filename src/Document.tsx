@@ -24,6 +24,7 @@ import {
   ArrowDownToLine,
   Minus,
   Layers,
+  Link2,
   MessageSquareText,
   X,
   Maximize2,
@@ -106,7 +107,7 @@ export function Document({ r }: { r: Workspace }) {
   const fitSplit = split && !r.zoomPastFit
   useLayoutEffect(() => {
     if (!r.sheetScale) r.setZoomPastFit(false)
-  }, [screen.w, split, v.sheet, layout, v.rotate, v.crop, v.edges])
+  }, [screen.w, split, layout, v.rotate, v.crop, v.edges])
   const scene = useMemo(() => {
     const margin = layout === 'grid' ? 20 : margins ? commentGutter + 4 : 16,
       available = Math.max(50, screen.w - margin * 2 - 12 * (cols - 1)),
@@ -401,6 +402,18 @@ export function SheetPane({ r }: { r: Workspace }) {
   }, [sheet?.id, sheet?.name])
   const stacked = innerWidth <= 920
   const barWidth = big ? { width: Math.max(600, A4.w * zoom), maxWidth: '100%' } : undefined
+  const followButton = (
+    <Btn
+      className="followSheets"
+      icon={Link2}
+      active={r.following}
+      label="Mitblättern"
+      aria-description="Beim Seitenwechsel das passende Notizblatt anzeigen"
+      onClick={r.toggleFollowSheets}
+    >
+      <span>Mitblättern</span>
+    </Btn>
+  )
   return (
     <aside
       ref={pane}
@@ -430,12 +443,17 @@ export function SheetPane({ r }: { r: Workspace }) {
           <div className="row sheetBar" style={barWidth}>
             <h3>Notizblatt</h3>
             <i />
+            {followButton}
             <Btn label="Blatt schließen" icon={X} onClick={() => r.openSheet()} />
           </div>
           <div className="sheetGap">
             <Bow size={52} />
             <h3>Seite {r.printed(r.v.page)}</h3>
-            <p>Zu dieser Seite gehört in der Sammlung noch kein Notizblatt.</p>
+            <p>
+              {r.collection
+                ? 'Zu dieser Seite gehört in der Sammlung noch kein Notizblatt.'
+                : 'Zu dieser Seite gibt es noch kein Notizblatt.'}
+            </p>
             <Btn className="primary" icon={Plus} onClick={() => r.note()}>
               Notizblatt anlegen
             </Btn>
@@ -480,6 +498,7 @@ export function SheetPane({ r }: { r: Workspace }) {
             </div>
             <div className="sheetActions">
               <div className="sheetAdd">
+                {!big && followButton}
                 <Btn
                   label="Notizblatt zu Sammlungen hinzufügen oder entfernen"
                   icon={Layers}
@@ -505,7 +524,7 @@ export function SheetPane({ r }: { r: Workspace }) {
               </div>
             </div>
           </div>
-          {r.collection && r.pageSheets.length > 1 && (
+          {(r.collection || r.following) && sheet.page === r.v.page && r.pageSheets.length > 1 && (
             <label className="field pageSheetPicker">
               Notizblatt
               <select

@@ -119,6 +119,7 @@ test('Blattsymbol einer Doppelseite öffnet alle Blätter genau dieser Seite tro
     await expect(field(p, 'Art')).toHaveValue('Notizblatt')
     await expect(entries).toHaveCount(2)
     await expect(entries.locator('small')).toHaveText(['Notizblatt · S. 2', 'Notizblatt · S. 2'])
+    await expect(entries.first().locator('button[aria-current="true"]')).toHaveText('Fragen')
   }
   await checkSheets()
   await field(p, 'Bereich').selectOption('Alle Seiten')

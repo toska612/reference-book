@@ -190,7 +190,7 @@ export function useReader(props: ReaderProps) {
     () => (collection ? collectionSheets(collection, allSheets) : allSheets),
     [collection, allSheets],
   )
-  const following = !!collection && v.followSheets !== false
+  const following = collection ? v.followSheets !== false : !v.collection && !!v.followSheets
   const pageSheets = sheets.filter((s) => s.page === v.page)
   // Follow the active page for every kind of navigation, including scrolling and spreads.
   // Keep the split stable across gaps without creating empty sheets.
@@ -198,10 +198,21 @@ export function useReader(props: ReaderProps) {
     ? (pageSheets.find((s) => s.id === v.sheet) ?? pageSheets[0])
     : sheets.find((s) => s.id === v.sheet)
   const sheetPane = !!sheet || (following && sheets.length > 0)
-  // Renaming the first of several sheets must not swap the open editor when the list re-sorts.
+  const openingSheet = useRef('')
+  const followedId = sheet?.id ?? ''
   useEffect(() => {
-    if (following && sheet && pageSheets.length > 1 && v.sheet !== sheet.id) update({ sheet: sheet.id })
-  }, [following, sheet?.id, pageSheets.length, v.sheet])
+    // A + click can open the new ID before the live query includes it. Never overwrite
+    // that choice with the first sheet from the previous query.
+    if (
+      openingSheet.current &&
+      openingSheet.current === v.sheet &&
+      !allSheets.some((s) => s.id === v.sheet)
+    )
+      return
+    openingSheet.current = ''
+    // Pin the selection through renames and release it when leaving the page, even for a gap.
+    if (following && stored !== defaults && v.sheet !== followedId) update({ sheet: followedId })
+  }, [following, stored, allSheets, v.sheet, followedId])
   const [deleteSheetId, setDeleteSheetId] = useState('')
   const sheetToDelete = sheets.find((s) => s.id === deleteSheetId)
   const bookmarks = items<Bookmark>(live, 'bookmark').sort((a, b) => a.page - b.page || a.y - b.y)
@@ -311,7 +322,9 @@ export function useReader(props: ReaderProps) {
   const [zoomPastFit, setZoomPastFit] = useState(false)
   const [zoomBox, setZoomBox] = useState<{ page: number; box: Box }>()
   const [source, setSource] = useState<'pdf' | 'own'>(book.outline.length ? 'pdf' : 'own')
-  const [editingSheet, setEditingSheet] = useState(!!initial.sheet || !!initial.collection)
+  const [editingSheet, setEditingSheet] = useState(
+    !!initial.sheet || !!initial.collection || !!initial.followSheets,
+  )
   const lastSheet = useRef(initial.sheet)
   const prev = useRef<Location[]>([]),
     next = useRef<Location[]>([])
@@ -606,7 +619,8 @@ export function useReader(props: ReaderProps) {
           image: img,
         },
       ])
-    if (collection && s.page !== v.page) go(s.page)
+    if ((collection || following) && s.page !== v.page) go(s.page)
+    openingSheet.current = s.id
     openSheet(s)
     setClip(null)
     dialog('')
@@ -614,9 +628,18 @@ export function useReader(props: ReaderProps) {
   function openSheet(s?: Item<Sheet>) {
     if (s) showFlow(false)
     if (s) lastSheet.current = s.id
-    update({ sheet: s?.id || '', followSheets: !!s && !!collection, drawing: s ? true : v.drawing })
+    update({
+      sheet: s?.id || '',
+      followSheets: !!s && (following || (!!collection && !sheetPane)),
+      drawing: s ? true : v.drawing,
+    })
     setEditingSheet(!!s)
     choose('read')
+  }
+  function toggleFollowSheets() {
+    window.dispatchEvent(new Event('flush'))
+    update({ followSheets: !following, sheet: (following ? sheet : pageSheets[0])?.id ?? '' })
+    if (!following && !collection && !tablet && innerWidth > 920) panel('pageSheets')
   }
   function toggleSheet() {
     if (sheetPane) return openSheet()
@@ -873,6 +896,8 @@ export function useReader(props: ReaderProps) {
     allSheets,
     sheets,
     pageSheets,
+    following,
+    toggleFollowSheets,
     sheetPane,
     sheet,
     sheetToDelete,

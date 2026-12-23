@@ -27,9 +27,21 @@ const seventeen = [
   ['mixtape', 'Mixtape 17', 'carat kassette'],
 ] as const
 
-const keywords = new Map(
-  seventeen.map(([id, , terms]) => ['seventeen-' + id, 'seventeen svt k-pop kpop ' + terms]),
-)
+const coquette = [
+  ['ballet', 'Ballettschuhe', 343 / 434, 'ballett spitzenschuhe satin'],
+  ['letter', 'Rosenbrief', 420 / 394, 'brief post umschlag rosen siegel'],
+  ['cherries', 'Kirschen mit Schleife', 398 / 410, 'kirsche karo'],
+  ['perfume', 'Parfümflakon', 330 / 422, 'parfum parfüm duft'],
+  ['swan', 'Schwan mit Krone', 444 / 420, 'schleife'],
+  ['cake', 'Erdbeertorte', 441 / 422, 'erdbeere torte kuchen'],
+  ['mirror', 'Rosenspiegel', 321 / 447, 'spiegel handspiegel rosen'],
+  ['tulips', 'Tulpenstrauß', 431 / 457, 'blumen blumenstrauß tulpen'],
+] as const
+
+const keywords = new Map([
+  ...seventeen.map(([id, , terms]) => ['seventeen-' + id, 'seventeen svt k-pop kpop ' + terms] as const),
+  ...coquette.map(([id, , , terms]) => ['coquette-' + id, terms] as const),
+])
 
 export function matchesSticker(s: Item<Sticker>, filter: string, whole = false) {
   const text = [s.name, s.set, keywords.get(s.id)].join(' ').toLowerCase()
@@ -45,6 +57,9 @@ export const builtinStickers = [
   sticker('builtin1', 'Coquette', 'Herzsiegel', '/heart.svg', 1),
   sticker('builtin2', 'Coquette', 'Lesezeichen', '/ribbon.svg', 0.6),
   sticker('builtin3', 'Coquette', 'Blüte', '/flower.svg', 1),
+  ...coquette.map(([id, name, ratio]) =>
+    sticker('coquette-' + id, 'Coquette', name, '/coquette/' + id + '.webp', ratio),
+  ),
   sticker('birds-pair', 'Vögel', 'Kuschelzeit', '/parrotlets.webp', 1610 / 977),
   sticker('birds-read', 'Vögel', 'Lesestunde', '/birds/read.webp', 1536 / 1024),
   sticker('birds-fly', 'Vögel', 'Rundflug', '/birds/fly.webp', 1536 / 1024),

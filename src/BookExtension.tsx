@@ -336,7 +336,15 @@ export function BookExtension({ book, back, open, initialPage }: Props) {
               className="primary"
               icon={BookOpen}
               disabled={!!busy}
-              onClick={() => open(book.id, { page: result.first, y: 0, sheet: '', collection: '' })}
+              onClick={() =>
+                open(book.id, {
+                  page: result.first,
+                  y: 0,
+                  sheet: '',
+                  collection: '',
+                  followSheets: false,
+                })
+              }
             >
               Zur ersten Ergänzung
             </Btn>

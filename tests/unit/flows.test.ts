@@ -93,9 +93,13 @@ test('sticker paths in backups and sync stay limited to the shipped catalog and 
     expect(() => revisions([{ ...saved, value: { ...first, src } }])).toThrow()
   }
 })
-test('Alle Vogel- und SEVENTEEN-Sticker haben transparente Ränder und die richtigen Proportionen', async () => {
+test('Alle WebP-Sticker haben transparente Ränder und die richtigen Proportionen', async () => {
   const pictures = builtinStickers.filter((s) => s.src.endsWith('.webp'))
   expect(new Set(pictures.map((s) => s.src)).size).toBe(pictures.length)
+  expect(pictures.filter((s) => s.set === 'Coquette')).toHaveLength(8)
+  expect(pictures.filter((s) => matchesSticker(s, 'coquette post')).map((s) => s.name)).toEqual([
+    'Rosenbrief',
+  ])
   expect(pictures.filter((s) => s.set === 'Vögel')).toHaveLength(20)
   expect(pictures.filter((s) => matchesSticker(s, 'SVT'))).toHaveLength(16)
   expect(pictures.filter((s) => matchesSticker(s, '  Scoups   K-Pop ')).map((s) => s.name)).toEqual([

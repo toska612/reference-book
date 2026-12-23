@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { btn, collect, download, field, layout, load, pageNo, stored } from './reader'
+import { btn, collect, download, drag, field, layout, load, pageNo, stored } from './reader'
 
 const membership = 'Notizblatt zu Sammlungen hinzufügen oder entfernen'
 const text = (p: Page) => field(p, 'Notizblatt-Text')
@@ -21,6 +21,87 @@ async function fromHome(p: Page, section: string) {
   await p.locator('.cards .book').click()
 }
 
+test('Mitblättern im Buch folgt der Seite, markiert die Auswahl und lässt sich anhalten', async ({
+  page: p,
+}) => {
+  await load(p)
+  await layout(p, 'single')
+  await add(p, 1, 'Anfang', 'Erste Seite')
+  await add(p, 3, 'Blatt 10', 'Zehn')
+  await btn(p, 'Notizblatt').click()
+  await btn(p, 'Weiteres Blatt').click()
+  await expect(field(p, 'Blatttitel')).toHaveValue('Notizblatt · 3')
+  await field(p, 'Blatttitel').fill('Blatt 2')
+  await text(p).fill('Zwei')
+  const follow = btn(p, 'Mitblättern')
+  const active = p.locator('.sidebar .noteEntry.currentSheet > button[aria-current="true"]')
+  await expect(follow).toHaveAttribute('aria-pressed', 'false')
+  await pageNo(p, 1)
+  await expect(text(p)).toHaveValue('Zwei')
+  await follow.click()
+  await expect(follow).toHaveAttribute('aria-pressed', 'true')
+  await expect(text(p)).toHaveValue('Erste Seite')
+  await expect(active).toHaveText('Anfang')
+  await btn(p, 'Nächste Seite').click()
+  await expect(btn(p, 'Notizblatt anlegen')).toBeVisible()
+  await expect(active).toHaveCount(0)
+  await btn(p, 'Nächste Seite').click()
+  await expect(text(p)).toHaveValue('Zwei')
+  await expect(active).toHaveText('Blatt 2')
+  await expect(active).toBeInViewport()
+  await btn(p, 'Blatt 10').click()
+  await expect(text(p)).toHaveValue('Zehn')
+  await expect(active).toHaveText('Blatt 10')
+  await text(p).fill('Zehn gespeichert')
+  await btn(p, 'Vorherige Seite').click()
+  await expect(btn(p, 'Notizblatt anlegen')).toBeVisible()
+  await btn(p, 'Nächste Seite').click()
+  await expect(active).toHaveText('Blatt 2')
+  await field(p, 'Notizblatt auf dieser Seite').selectOption({ index: 1 })
+  await expect(active).toHaveText('Blatt 10')
+  await expect(text(p)).toHaveValue('Zehn gespeichert')
+  await follow.click()
+  await pageNo(p, 1)
+  await expect(text(p)).toHaveValue('Zehn gespeichert')
+  await follow.click()
+  await expect(text(p)).toHaveValue('Erste Seite')
+  await btn(p, 'Blatt schließen').click()
+  await pageNo(p, 3)
+  await expect(p.locator('.sheetPane')).toHaveCount(0)
+  expect(await stored(p, 'sheet')).toHaveLength(3)
+})
+
+test('Mitblättern hält ein neues Zweitblatt offen und übersteht einen Neustart auf einer Seite ohne Blatt', async ({
+  page: p,
+}) => {
+  await load(p)
+  await layout(p, 'single')
+  await btn(p, 'Notizblatt').click()
+  await field(p, 'Blatttitel').fill('Anfang')
+  await text(p).fill('Erstes Blatt')
+  await drag(p, p.locator('.sheetPane .grip'), 8, 80, 80, 0)
+  const follow = btn(p, 'Mitblättern')
+  await expect(follow.locator('span')).toBeVisible()
+  const tools = await p.locator('.sheetTools').boundingBox()
+  expect((await follow.boundingBox())!.x).toBeGreaterThanOrEqual(tools!.x + tools!.width)
+  await follow.click()
+  await btn(p, 'Weiteres Blatt').click()
+  await expect(field(p, 'Notizblatt auf dieser Seite').locator('option')).toHaveCount(2)
+  await expect(text(p)).toHaveValue('')
+  await text(p).fill('Zweites Blatt')
+  await btn(p, 'Nächste Seite').click()
+  await expect(btn(p, 'Notizblatt anlegen')).toBeVisible()
+  await btn(p, 'Bibliothek').click()
+  await p.reload()
+  await btn(p, 'Weiterlesen').click()
+  await expect(follow).toHaveAttribute('aria-pressed', 'true')
+  await expect(btn(p, 'Notizblatt anlegen')).toBeVisible()
+  await btn(p, 'Vorherige Seite').click()
+  await expect(text(p)).toHaveValue('Erstes Blatt')
+  await field(p, 'Notizblatt auf dieser Seite').selectOption({ index: 1 })
+  await expect(text(p)).toHaveValue('Zweites Blatt')
+})
+
 test('linker Reiter und Hauptmenü öffnen Blätter, Scrollen folgt bis zum Schließen', async ({
   page: p,
 }) => {
@@ -28,6 +109,7 @@ test('linker Reiter und Hauptmenü öffnen Blätter, Scrollen folgt bis zum Schl
   await add(p, 1, 'Anfang', 'Am Anfang')
   await add(p, 7, 'Ende', 'Am Ende')
   await collect(p, 'Sommer', [1, 4, 7])
+  await expect(btn(p, 'Mitblättern')).toHaveAttribute('aria-pressed', 'true')
   await expect(text(p)).toHaveValue('Am Anfang')
   await btn(p, 'Nächste Seite').click()
   await expect(btn(p, 'Notizblatt anlegen')).toBeVisible()
@@ -77,6 +159,7 @@ test('linker Reiter und Hauptmenü öffnen Blätter, Scrollen folgt bis zum Schl
   await expect(btn(p, 'Sammlungen')).toHaveAttribute('aria-pressed', 'true')
   await expect(btn(p, 'Sommer · 3')).toHaveAttribute('aria-current', 'true')
   await expect(btn(p, 'Sommer · 3')).toBeInViewport()
+  await expect(btn(p, 'Mitblättern')).toHaveAttribute('aria-pressed', 'true')
   await expect(text(p)).toHaveValue('Beim Blättern gespeichert')
   await btn(p, 'Nächste Seite').click()
   await btn(p, 'Notizblatt anlegen').click()

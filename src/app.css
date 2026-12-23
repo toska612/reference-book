@@ -936,13 +936,15 @@ footer.strip .sheetZoom input {
 .addBookmark:hover {
   box-shadow: inset 0 0 0 1px var(--rose);
 }
-.entry.newBookmark {
+.entry.newBookmark,
+.entry.currentSheet {
   scroll-margin-block: 8px;
   background: linear-gradient(145deg, var(--blush), var(--soft) 75%);
   border-color: color-mix(in srgb, var(--rose) 60%, var(--line));
   box-shadow: 0 3px 8px #9e476815;
 }
-.newBookmark > button {
+.newBookmark > button,
+.currentSheet > button {
   color: var(--rose);
   font-weight: 600;
 }
@@ -1527,6 +1529,13 @@ footer.strip .sheetZoom input {
   /* At page fit a disappearing scrollbar must not move the text under the cursor. */
   scrollbar-gutter: stable;
 }
+.app:not(.dark) .document,
+.app:not(.dark) .readingText {
+  background:
+    url('./desk-light.svg') left top / 176px 152px,
+    radial-gradient(ellipse at 50% 0%, #fffaf0, #f8e4e89c 90%),
+    var(--desk);
+}
 .dark .document,
 .dark .readingText {
   background:
@@ -1766,6 +1775,7 @@ button.pageBadge {
 }
 .sheetPane {
   border: 0;
+  container: sheet / inline-size;
   border-left: 1px solid var(--line);
   padding: 12px;
   overflow: auto;
@@ -1791,7 +1801,6 @@ button.pageBadge {
   position: absolute;
   inset: 0;
   margin: auto;
-  container: sheet / inline-size;
   box-shadow: var(--shadow);
 }
 .sheetPane .title {
@@ -1834,7 +1843,18 @@ button.pageBadge {
   justify-self: start;
 }
 .sheetPane:not(.big) .sheetAdd {
-  grid-area: 2 / 2;
+  grid-area: 2 / 1 / 3 / 3;
+}
+.followSheets {
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 8px;
+  gap: 5px;
+  white-space: nowrap;
+  color: var(--rose);
+}
+.followSheets.active {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose) 35%, transparent);
 }
 .sheetAdd,
 .sheetPane.big .sheetActions {
@@ -1852,12 +1872,27 @@ button.pageBadge {
     overflow-x: auto;
     scrollbar-width: thin;
   }
-  .sheetTools svg {
+  .sheetPane.big .sheetTools svg {
     display: none;
   }
   .sheetTools button {
     min-width: 44px;
     padding-inline: 5px;
+    gap: 4px;
+  }
+}
+@container sheet (max-width: 370px) {
+  .sheetTools svg {
+    display: none;
+  }
+}
+@container sheet (max-width: 315px) {
+  .sheetAdd .followSheets svg {
+    display: none;
+  }
+  .sheetAdd .followSheets {
+    font-size: 13px;
+    padding-inline: 4px;
   }
 }
 .sheetPane.big > .setting,

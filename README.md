@@ -16,6 +16,7 @@ Mit **Bearbeiten** blendest du die Zeichenleiste ein oder aus. Das Notizblocksym
 
 Unter **Bearbeiten → Sticker → Set** findest du die [Sticker für Buchseiten und Notizblätter](docs/Sticker-Voegel-SEVENTEEN.png). Wähle ein Motiv und tippe auf die gewünschte Stelle. [Auf dem Tablet](docs/Vogelsticker-Tablet.png) klappt die Auswahl nach dem Antippen des Motivs wieder zu. Ziehe an einer Ecke, um die Größe zu ändern. Mit dem Stern speicherst du einen Favoriten.
 
+- [**Coquette**](docs/Coquette.png) enthält 12 Motive. Zu Schleife, Herzsiegel, Lesezeichen und Blüte kommen Ballettschuhe, Rosenbrief, Kirschen mit Schleife, Parfümflakon, Schwan mit Krone, Erdbeertorte, Rosenspiegel und Tulpenstrauß. Die Suche findet den Rosenbrief auch unter „Post“.
 - **Vögel** enthält 20 Motive. Zu den [ersten sechs](docs/Vogelsticker.png) und den Motiven Rosentasse, Briefpost, Schaukel, Erdbeerzeit, Mondtraum und Schleifenspiel kommen Blütenpicknick, Spitzenschirm, Farbenzauber, Lieblingslied, Geigenstunde, Macarons, Notizen mit Schleife und Neue Seiten.
 - **SEVENTEEN** enthält 13 illustrierte Einzelporträts und die drei Fanmotive Carat Bong, Diamant und Mixtape 17. Du kannst nach dem Namen, nach „SVT“ oder nach Details wie „Tiger“ und „Kopfhörer“ suchen.
 
@@ -31,7 +32,7 @@ Für ein einzelnes Motiv wählst du im selben Fenster [**Sticker löschen**](doc
 
 Der Schriftzug wechselt in Bibliothek und Buchansicht mit dem App-Design zwischen [Altrosa auf Creme](docs/Kopfzeile-hell.png) und [hellem Rosa im Dunkelmodus](docs/Kopfzeile-dunkel.png). Den Dunkelmodus findest du unter **Einstellungen → Dunkle Oberfläche**.
 
-Im Dunkelmodus umgibt ein warmer Kakaoton mit feinen Schleifen die Seiten. Hast du für ein Buch eine eigene Hintergrundfarbe gewählt, bleibt sie erhalten. Mit **Scan → Hintergrund zurücksetzen** folgt der Hintergrund wieder dem hellen oder dunklen Design. Das Papier der PDF und deiner Notizblätter bleibt unverändert.
+Im hellen Modus umgeben feine rosa Schleifen und goldene Sterne auf Creme und Rosé die Buchseiten. Im Dunkelmodus ist der Hintergrund kakaobraun. Hast du für ein Buch eine eigene Hintergrundfarbe gewählt, bleibt sie erhalten. Mit **Scan → Hintergrund zurücksetzen** folgt der Hintergrund wieder dem hellen oder dunklen Design. Das Papier der PDF und deiner Notizblätter bleibt unverändert.
 
 ## Schrift und Handschrift
 
@@ -146,6 +147,10 @@ Im [Hauptmenü unter **Notizen**](docs/Notizen-Buecher.png) siehst du nach der B
 Der linke Reiter [**Notizen**](docs/Notizen-Seitenleiste.png) öffnet sich mit **Art → Notizblatt** und **Bereich → Alle Seiten**. Wähle unter **Art** die Option **Alle**, um auch Kommentare, Markierungen und Zeichnungen zu sehen.
 
 Mit einem Klick auf den Titel öffnest du das Blatt. Rechts neben der Seitenzahl kannst du es über das Ebenensymbol einer Sammlung zuordnen oder mit dem Papierkorb nach Bestätigung löschen.
+
+Mit [**Mitblättern**](docs/Mitblaettern.png) neben **Text** und **Stift** wechselt das rechte Notizfenster beim Scrollen und Blättern zur aktuellen Buchseite. Im ganzen Buch schaltest du das selbst ein. In Sammlungen ist es beim Öffnen bereits aktiv. Ein zweiter Klick hält das angezeigte Blatt fest. Mit **×** beendest du das Mitblättern und schließt das Fenster.
+
+Gibt es mehrere Blätter auf einer Seite, sortiert die App sie nach Titel und öffnet das erste. Im linken Reiter **Notizen** ist es rosa markiert. Du kannst dort oder über die Auswahlliste im Notizfenster ein anderes Blatt wählen. Die Markierung wechselt mit. Auf Seiten ohne Blatt kannst du eines anlegen oder einfach weiterlesen.
 
 Das kleine Symbol oben rechts auf der Buchseite öffnet und schließt ein einzelnes Blatt. Bei mehreren Blättern öffnet es links die [Auswahl für diese Seite](docs/Notizblaetter-Seite.png). **Bereich** steht auf **Aktuelle Seite**, **Art** auf **Notizblatt**. Das gilt auch für die angeklickte Hälfte einer Doppelseite. Ein erneuter Klick auf das Symbol mit der Anzahl setzt frühere Suchbegriffe und Farbfilter zurück.
 

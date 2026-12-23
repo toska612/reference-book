@@ -106,7 +106,7 @@ export async function restoreVersion(book: Item<Book>, index: number) {
       let n = pageNumber(stored, view.page)
       while (n > 0 && !pageNumber(next, pageAnchor(stored, n))) n--
       const page = n ? pageAnchor(stored, n) : pageAnchor(next, 1)
-      await db.views.update(book.id, { page, y: 0, sheet: '', collection: '' })
+      await db.views.update(book.id, { page, y: 0, sheet: '', collection: '', followSheets: false })
     }
     await save(book.id, book.id, next)
   })
