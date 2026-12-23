@@ -25,7 +25,7 @@ jobs:
     if: github.event.repository.private == false
     name: macOS · Apple-Chips und Intel
     # Exercise the packaged Apple Silicon app natively and cross-build the Intel DMG.
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6

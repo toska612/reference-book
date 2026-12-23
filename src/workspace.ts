@@ -363,7 +363,8 @@ export function useReader(props: ReaderProps) {
   }, [v.side])
   const local = () =>
     db.views.put({ ...view.current, page: pageAnchor(book, view.current.page), id, visited: Date.now() })
-  // A layer switch must be saved before a quick library visit and reload.
+  // Persist closing a sheet before a fast library visit and reload. Otherwise
+  // the first tap on return could close a sheet that was meant to be closed already.
   // Reserve the delay for continuous view changes such as scrolling.
   const savedPlace = useRef(initial)
   useEffect(() => {
@@ -371,6 +372,8 @@ export function useReader(props: ReaderProps) {
     if (
       last.page !== v.page ||
       last.collection !== v.collection ||
+      last.sheet !== v.sheet ||
+      last.followSheets !== v.followSheets ||
       last.layers !== v.layers ||
       last.layout !== v.layout
     ) {

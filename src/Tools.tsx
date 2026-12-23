@@ -624,18 +624,28 @@ function Card({ r, m, margin }: { r: Workspace; m: Item<Mark>; margin?: boolean 
   const group = margin ? r.commentIds.flatMap((id) => r.marks.find((n) => n.id === id) ?? []) : []
   const [value, set] = useState(m.text || ''),
     current = useRef(m),
+    saving = useRef(0),
     dirty = useRef(false)
-  const base = useRef(r.live.find((h) => h.key === m.id)?.versions[0].clock)
+  const revision = r.live.find((h) => h.key === m.id)?.versions[0]
+  const base = useRef(revision?.clock)
+  // A fast reopen may mount the editor before the previous save reaches the live query.
+  useEffect(() => {
+    if (dirty.current || saving.current) return
+    base.current = revision?.clock
+    set(m.text || '')
+  }, [revision?.rev, m.text])
   current.current = { ...m, text: value }
   function flush() {
     if (dirty.current) {
       dirty.current = false
+      saving.current++
       r.write(current.current, base.current)
         .then((v) => (base.current = v.clock))
         .catch((e) => {
           dirty.current = true
           alertError(e)
         })
+        .finally(() => saving.current--)
     }
   }
   useEffect(() => {

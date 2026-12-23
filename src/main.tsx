@@ -893,9 +893,6 @@ function App() {
       {modal === 'Einstellungen' && (
         <Modal title="Einstellungen" close={close}>
           <div className="form">
-            <Btn icon={ShieldCheck} onClick={() => dialog('Sicherungen')}>
-              Sicherungen
-            </Btn>
             <Check label="Dunkle Oberfläche" original={false} on={dark} set={theme} />
             <DefaultDesk
               desk={desk}
@@ -946,6 +943,9 @@ function App() {
                 Android-APK laden
               </a>
             )}
+            <Btn icon={ShieldCheck} onClick={() => dialog('Sicherungen')}>
+              Sicherungen
+            </Btn>
             <Btn
               icon={ArchiveRestore}
               onClick={() => {
