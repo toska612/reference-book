@@ -1526,15 +1526,19 @@ footer.strip .sheetZoom input {
 }
 .app {
   --desk-plain: var(--desk);
+  --desk-powder: linear-gradient(#fff9f65c, #fff9f65c);
   --desk-bows:
-    url('./desk-light.svg') left top / 176px 152px,
-    radial-gradient(ellipse at 50% 0%, #fffaf0, #f8e4e89c 90%), var(--desk);
-  --desk-roses: url('./desk-roses.svg'), linear-gradient(130deg, #fdf2ed, #f8e3e7 65%, #faedec);
-  --desk-meadow: url('./desk-meadow.svg'), radial-gradient(ellipse at top, #f8f7e9, #deeadd);
-  --desk-moon: url('./desk-moon.svg'), linear-gradient(155deg, #e1e6f4, #eee6f4 60%, #fae9ec);
-  --desk-check: #d986952b;
-  --desk-thread: #fffaf3a1;
-  --desk-cloth: #fff7ee;
+    var(--desk-powder), url('./desk-light.svg') left top / 176px 152px,
+    radial-gradient(ellipse at 50% 0%, #fff9f4, #f2e5e6 90%);
+  --desk-roses:
+    var(--desk-powder), url('./desk-roses.svg'), linear-gradient(130deg, #faf2ed, #f4e3e6 65%, #f6eaea);
+  --desk-meadow:
+    var(--desk-powder), url('./desk-meadow.svg'), radial-gradient(ellipse at top, #f8f6ee, #e8ece3);
+  --desk-moon:
+    var(--desk-powder), url('./desk-moon.svg'), linear-gradient(155deg, #e9e9ef, #efe9ed 60%, #f6eced);
+  --desk-check: #b6697917;
+  --desk-thread: #fffaf380;
+  --desk-cloth: #fcf6f1;
   --desk-gingham:
     repeating-linear-gradient(
       90deg,
@@ -1545,6 +1549,16 @@ footer.strip .sheetZoom input {
     repeating-linear-gradient(transparent 0 7px, var(--desk-thread) 7px 8px, transparent 8px 32px),
     repeating-linear-gradient(90deg, var(--desk-check) 0 15px, transparent 15px 32px),
     repeating-linear-gradient(var(--desk-check) 0 15px, transparent 15px 32px), var(--desk-cloth);
+  --desk-trim: linear-gradient(#fff9f69e, #fff9f69e), url('./desks/trim.svg');
+  --desk-linen: #f4e1df;
+  --desk-sage: #e2e8dd;
+  --desk-cloud: #e6e2ed;
+  --desk-reading: var(--desk-trim), url('./desks/reading.webp') left top / 224px auto, var(--desk-linen);
+  --desk-tea: var(--desk-trim), url('./desks/tea.webp') left top / 224px auto, var(--desk-sage);
+  --desk-dreams: var(--desk-trim), url('./desks/dreams.webp') left top / 224px auto, var(--desk-cloud);
+  --desk-carat: var(--desk-trim), url('./desks/carat.webp') left top / 224px auto, var(--desk-cloud);
+  --desk-mixtape: var(--desk-trim), url('./desks/mixtape.webp') left top / 224px auto, var(--desk-linen);
+  --desk-members: var(--desk-trim), url('./desks/members.webp') left top / 672px auto, var(--desk-sage);
 }
 .app.dark {
   --desk-bows:
@@ -1556,6 +1570,10 @@ footer.strip .sheetZoom input {
   --desk-check: #ca81952e;
   --desk-thread: #ffddc51a;
   --desk-cloth: #372530;
+  --desk-trim: linear-gradient(#291e28b5, #291e28b5), url('./desks/trim.svg');
+  --desk-linen: #50323b;
+  --desk-sage: #304740;
+  --desk-cloud: #303657;
 }
 .document {
   background: var(--desk-fill);
@@ -2897,9 +2915,6 @@ pre {
   color: var(--rose);
   background: var(--blush);
 }
-.scanModes button {
-  flex: 1;
-}
 .deskPicker {
   display: grid;
   gap: 8px;
@@ -2933,8 +2948,27 @@ pre {
 }
 .deskChoices {
   display: grid;
+  gap: 12px;
+}
+.deskGroup {
+  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+}
+.deskGroup > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  grid-column: 1 / -1;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.deskGroup > span::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
 }
 .deskChoices button {
   position: relative;
@@ -2975,12 +3009,18 @@ pre {
   content: '';
   position: absolute;
   inset: 0;
-  width: 150%;
-  height: 150%;
-  transform: scale(0.666667);
+  --sample-scale: 0.666667;
+  width: calc(100% / var(--sample-scale));
+  height: calc(100% / var(--sample-scale));
+  transform: scale(var(--sample-scale));
   transform-origin: top left;
   background: var(--desk-fill);
   background-position: left top;
+}
+.deskGroup + .deskGroup .deskSample::before {
+  --sample-scale: 0.45;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 .deskToggle .deskSample {
   width: 54px;
@@ -2988,11 +3028,23 @@ pre {
   border: 1px solid var(--line);
 }
 @media (max-width: 410px) {
-  .deskChoices {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .deskGroup {
+    gap: 5px;
+  }
+  .deskChoices button {
+    font-size: 12px;
+    overflow-wrap: anywhere;
   }
   .deskToggle .deskSample {
     display: none;
+  }
+}
+@media (max-width: 345px) {
+  .deskGroup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .deskGroup + .deskGroup button:last-child {
+    grid-column: 1 / -1;
   }
 }
 .scanHint {

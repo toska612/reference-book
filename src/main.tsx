@@ -46,7 +46,7 @@ import {
 import { importPDF, loadPDF, type PDF } from './pdf'
 import { Reader, KeySettings } from './Reader'
 import { DefaultDesk, deskStyle } from './DeskPicker'
-import { bookBackground, defaultPatterns, isPattern, type Desk } from './desks'
+import { bookBackground, defaultPatterns, readPatterns, type Desk } from './desks'
 import { SectionArt } from './SectionArt'
 import { SheetCollections } from './SheetCollections'
 import { collectionCount, CollectionExport } from './CollectionExport'
@@ -109,12 +109,12 @@ function App() {
     [closed, remember] = usePref<string[]>('closed', [])
   const [dark, theme] = usePref('dark', false),
     [reduced, motion] = usePref('motion', false)
-  const [patterns, setPatterns] = usePref('desk-patterns', defaultPatterns)
+  const [patterns, setPatterns] = usePref('desk-patterns', defaultPatterns, readPatterns)
   const mode = dark ? 'dark' : 'light'
   const desk: Desk = {
     mode,
     color: dark ? '#3b302e' : scanDefaults().bg,
-    pattern: isPattern(patterns?.[mode]) ? patterns[mode] : defaultPatterns[mode],
+    pattern: patterns[mode],
   }
   const [noteSize, setSize] = usePref('noteSize', sheetDefaults.size)
   const [noteFont, setFont] = usePref('noteFont', sheetDefaults.font)
@@ -173,9 +173,12 @@ function App() {
     const saved = current(pos, data),
       useRemote =
         saved?.kind === 'position' && saved.page > 0 && (!view || pos!.versions[0].time > view.visited)
+    const defaults = fresh(innerWidth - (tablet ? 0 : 260), tablet, !!data.outline.length)
     const initial = {
-      ...fresh(innerWidth - (tablet ? 0 : 260), tablet, !!data.outline.length),
+      ...defaults,
       ...view,
+      // Older versions automatically saved a spread on wide screens.
+      layout: view?.manual ? view.layout : defaults.layout,
       ...(useRemote
         ? { page: saved.page, y: saved.y, ...(saved.page !== view?.page ? { collection: '' } : {}) }
         : {}),

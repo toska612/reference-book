@@ -1,20 +1,43 @@
 import { scanDefaults, type View } from './model'
 
-export const deskNames = {
+const classic = {
   plain: 'Schlicht',
   bows: 'Schleifen',
   roses: 'Rosen',
   meadow: 'Blumenwiese',
   gingham: 'Vichy-Karo',
   moon: 'Mondlicht',
-} as const
+}
+const birds = {
+  reading: 'Lesepause',
+  tea: 'Rosentee',
+  dreams: 'Mondtraum',
+}
+const seventeen = {
+  carat: 'CARAT',
+  mixtape: 'Mixtape',
+  members: 'Alle 13',
+}
+export const deskGroups = { Klassisch: classic, 'Unsere Vögel': birds, SEVENTEEN: seventeen }
+export const deskNames = { ...classic, ...birds, ...seventeen }
 export type Pattern = keyof typeof deskNames
 export type DeskMode = 'light' | 'dark'
 export type Desk = { mode: DeskMode; color: string; pattern: Pattern }
-export const defaultPatterns: Record<DeskMode, Pattern> = { light: 'bows', dark: 'bows' }
+type Patterns = Record<DeskMode, Pattern> & { version: number }
+export const defaultPatterns: Patterns = { light: 'plain', dark: 'plain', version: 2 }
 
 export function isPattern(value: unknown): value is Pattern {
   return typeof value === 'string' && Object.hasOwn(deskNames, value)
+}
+
+export function readPatterns(saved: Partial<Patterns>): Patterns {
+  // The unversioned preference stored 'bows' even when the picker was never opened.
+  const patterns = { ...defaultPatterns }
+  for (const mode of ['light', 'dark'] as const) {
+    const choice = saved[mode]
+    if (isPattern(choice) && (saved.version || choice !== 'bows')) patterns[mode] = choice
+  }
+  return patterns
 }
 
 // Older views saved a single custom colour. Keep it for both themes until each

@@ -428,10 +428,11 @@ export function useSize<T extends HTMLElement>() {
   }, [])
   return [ref, size] as const
 }
-export function usePref<T>(key: string, initial: T) {
+export function usePref<T>(key: string, initial: T, restore?: (saved: T) => T) {
   const [value, setValue] = useState<T>(() => {
     try {
-      return JSON.parse(localStorage.getItem(key) ?? 'null') ?? initial
+      const saved = JSON.parse(localStorage.getItem(key) ?? 'null') ?? initial
+      return restore ? restore(saved) : saved
     } catch {
       return initial
     }

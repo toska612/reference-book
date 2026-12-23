@@ -128,7 +128,32 @@ test('Seitensymbole links und rechts bleiben in einer Doppelseite ihrer Buchseit
   await expect(p.locator('.bookmarkToggle')).toHaveAttribute('aria-pressed', 'false')
 })
 
-test('Im Tablet-Querformat bleibt das automatisch gewählte Seitenpaar neben dem Blatt erhalten', async ({
+test('Einzelseite bleibt bei Fensterwechsel der Standard, gewählte Doppelseiten bleiben erhalten', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 1840, height: 900 })
+  await load(p)
+  const row = p.locator('.spread:has([data-page="2"]) [data-page]')
+  await pageNo(p, 2)
+  await expect(row).toHaveCount(1)
+  await p.setViewportSize({ width: 870, height: 900 })
+  await expect(row).toHaveCount(1)
+  await p.setViewportSize({ width: 1600, height: 900 })
+  await btn(p, 'Ansicht').click()
+  await expect(field(p, 'Layout')).toHaveValue('single')
+  await field(p, 'Layout').selectOption('double')
+  await btn(p, 'Fertig').click()
+  await expect(row).toHaveCount(2)
+  await btn(p, 'Bibliothek').click()
+  await p.reload()
+  await btn(p, 'Weiterlesen').click()
+  await btn(p, 'Ansicht').click()
+  await expect(field(p, 'Layout')).toHaveValue('double')
+  await btn(p, 'Ansicht zurücksetzen').click()
+  await expect(field(p, 'Layout')).toHaveValue('single')
+})
+
+test('Im Tablet-Querformat bleibt das gewählte Seitenpaar neben dem Blatt erhalten', async ({
   browser,
 }) => {
   const p = await browser.newPage({
@@ -137,6 +162,7 @@ test('Im Tablet-Querformat bleibt das automatisch gewählte Seitenpaar neben dem
     isMobile: true,
   })
   await load(p)
+  await layout(p, 'cover')
   await pageNo(p, 2)
   await btn(p, 'Lesezeichen hinzufügen').tap()
   await expect(p.locator('.sidebar .newBookmark')).toBeInViewport()

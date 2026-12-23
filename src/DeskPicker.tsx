@@ -5,6 +5,7 @@ import {
   bookBackground,
   changeBackground,
   defaultPatterns,
+  deskGroups,
   deskNames,
   isPattern,
   type Desk,
@@ -20,12 +21,17 @@ export function deskStyle(choice: string) {
 function Swatches({ value, choose }: { value: string; choose: (pattern: Pattern) => void }) {
   return (
     <div className="deskChoices" role="group" aria-label="Hintergründe">
-      {(Object.keys(deskNames) as Pattern[]).map((id) => (
-        <Btn key={id} label={deskNames[id]} active={id === value} onClick={() => choose(id)}>
-          <span className="deskSample" style={deskStyle(id)} />
-          {id === value && <Check size={18} strokeWidth={3} aria-hidden="true" />}
-          {deskNames[id]}
-        </Btn>
+      {Object.entries(deskGroups).map(([title, group]) => (
+        <div className="deskGroup" key={title} role="group" aria-label={title}>
+          <span>{title}</span>
+          {(Object.keys(group) as Pattern[]).map((id) => (
+            <Btn key={id} label={deskNames[id]} active={id === value} onClick={() => choose(id)}>
+              <span className="deskSample" style={deskStyle(id)} />
+              {id === value && <Check size={18} strokeWidth={3} aria-hidden="true" />}
+              {deskNames[id]}
+            </Btn>
+          ))}
+        </div>
       ))}
     </div>
   )

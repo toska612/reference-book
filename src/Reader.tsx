@@ -24,8 +24,6 @@ import {
   FolderOpen,
   Save,
   ScanText,
-  Sun,
-  Moon,
   Scan,
   Settings,
   Volume2,
@@ -958,14 +956,6 @@ function ScanControls({ r }: { r: Workspace }) {
             set={(n) => update({ edges: v.edges.map((e, j) => (i === j ? n : e)) })}
           />
         ))}
-      <div className="row scanModes">
-        <Btn icon={Sun} active={v.filter === 'Original'} onClick={() => update({ filter: 'Original' })}>
-          Hell
-        </Btn>
-        <Btn icon={Moon} active={v.filter === 'Dunkel'} onClick={() => update({ filter: 'Dunkel' })}>
-          Dunkel
-        </Btn>
-      </div>
       <Slider
         label="Helligkeit %"
         original={original.brightness}

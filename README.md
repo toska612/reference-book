@@ -32,7 +32,11 @@ Für ein einzelnes Motiv wählst du im selben Fenster [**Sticker löschen**](doc
 
 Der Schriftzug wechselt in Bibliothek und Buchansicht mit dem App-Design zwischen [Altrosa auf Creme](docs/Kopfzeile-hell.png) und [hellem Rosa im Dunkelmodus](docs/Kopfzeile-dunkel.png). Den Dunkelmodus findest du unter **Einstellungen → Dunkle Oberfläche**.
 
-Unter **Einstellungen → PDF-Hintergrund** wählst du den Standard für die [helle](docs/Hintergrund-hell.png) und die [dunkle Oberfläche](docs/Hintergrund-dunkel.png) getrennt. Schalte dafür **Dunkle Oberfläche** ein oder aus und tippe auf ein Vorschaubild. **Schlicht** zeigt eine einfarbige Fläche ohne Muster oder Verlauf. Außerdem stehen **Schleifen**, **Rosen**, **Blumenwiese**, **Vichy-Karo** und **Mondlicht** zur Wahl.
+Unter **Einstellungen → PDF-Hintergrund** wählst du den Standard für die [helle](docs/Hintergrund-hell.png) und die [dunkle Oberfläche](docs/Hintergrund-dunkel.png) getrennt. Schalte dafür **Dunkle Oberfläche** ein oder aus und tippe auf ein Vorschaubild. In beiden Modi ist **Schlicht** voreingestellt. Der runde Pfeil setzt den aktuellen Modus auf diese einfarbige Fläche ohne Muster oder Verlauf zurück.
+
+- **Klassisch** enthält zusätzlich Schleifen, Rosen, Blumenwiese, Vichy-Karo und Mondlicht.
+- Unter **Unsere Vögel** findest du das Vogelpaar bei der Lesepause, in der Rosenteetasse und schlafend im Mond.
+- Unter **SEVENTEEN** gibt es CARAT mit Leuchtstab und Diamant, Mixtape mit den beiden Vögeln und einer Kassette sowie Alle 13 mit den Porträts der Band.
 
 Für ein einzelnes Buch öffnest du **Ansicht → PDF-Hintergrund** oder **Scan → PDF-Hintergrund**. Dort wählst du ein Motiv oder über das Farbfeld eine eigene Farbe. Der runde Pfeil hebt die Buchauswahl für den aktuellen Modus auf. Dann gilt wieder dein Standard auf diesem Gerät. Früher eingestellte Buchfarben bleiben erhalten. Die Auswahl ändert nur den Bereich um die Seiten. PDF, Notizpapier und Export bleiben unverändert.
 
@@ -67,7 +71,7 @@ Die Erkennung läuft lokal und erfasst nur selbst gezeichnete Stiftstriche im Ra
 | [Randkommentar](docs/Randkommentar.png) | Text auswählen und **Kommentieren** drücken oder mit dem Werkzeug **Kommentar** eine Stelle antippen. Die Karte speichert beim Schreiben und beim Schließen. Zum Öffnen die Sprechblase am Außenrand antippen. Eine Zahl bündelt mehrere Karten, die sich über nummerierte Schalter wechseln lassen. Auf [schmalen Tablets](docs/Randkarte-Tablet.png) öffnet sich die Karte unten. |
 | [Lesezeichen setzen](docs/Lesezeichen-Seitenleiste.png) | Klicke auf das leere Lesezeichen oben im Buch oder drücke am Mac ⌘B, unter Windows Strg+B. Links öffnet sich die Liste und zeigt den neuen Eintrag in Rosa. Mit dem **+** neben der Überschrift setzt du weitere Lesezeichen, auch auf derselben Seite. Die Hervorhebung wechselt zum neuesten Eintrag und verschwindet beim Schließen oder Wechseln des Reiters. |
 | [Lesezeichen ändern](docs/Lesezeichen.png) | Klicke oben links auf der Seite auf das gefüllte Symbol und wähle bei mehreren Einträgen die gewünschte Stelle. Ändere den Namen und bestätige mit **Namen speichern** oder Enter. **Ja, entfernen** löscht den ausgewählten Eintrag. Während der Namensänderung ist das Löschen gesperrt. **Abbrechen** verwirft die Eingabe. |
-| [Scananzeige](docs/Scananzeige.png) | Das Scan-Symbol in der Kopfzeile öffnet Zoom, Drehung, Beschnitt, Hell/Dunkel, Helligkeit und Kontrast. Die Ansicht wird pro Buch im Geräteprofil gespeichert. **Originaldarstellung** setzt die Anzeige zurück. OCR ergänzt die Textebene für Suche, Auswahl und Markierungen. Die sichtbare Schrift bleibt Teil der eingescannten Seite. |
+| [Scananzeige](docs/Scananzeige.png) | Das Scan-Symbol in der Kopfzeile öffnet PDF-Hintergrund, Zoom, Drehung, Beschnitt, Helligkeit, Kontrast und Lesefilter. Die Ansicht wird pro Buch im Geräteprofil gespeichert. **Originaldarstellung** setzt die Anzeige zurück. OCR ergänzt die Textebene für Suche, Auswahl und Markierungen. Die sichtbare Schrift bleibt Teil der eingescannten Seite. |
 
 ![Tatsächliche Browseransicht mit sechs Markerfarben und zwei Kommentaren im Beispielbuch](docs/Marker.png)
 
@@ -198,7 +202,7 @@ Die Blätter folgen der Reihenfolge im Buch. Blätter derselben Seite sind nach 
 
 ### Buch und Notizblatt nebeneinander
 
-Die Leseansicht beginnt auf geeigneten breiten Flächen mit einer zentrierten Titelseite. **Ansicht** enthält Layout, Zoom, Drehung, Beschnitt, Leserichtung, Lesefarben, Fokus und Präsentation. Ein manuell gewähltes Layout bleibt beim Ändern der Fenstergröße erhalten. **Einstellungen** enthält dunkle Oberfläche, reduzierte Bewegung, Schriftgröße und Tastaturbelegung.
+Die Leseansicht beginnt auch auf breiten Bildschirmen mit **Einzelseite**. Unter **Ansicht → Layout** kannst du für jedes Buch ein anderes Layout wählen. Die Auswahl bleibt beim Ändern der Fenstergröße und beim erneuten Öffnen erhalten. **Ansicht** enthält auch Zoom, Drehung, Beschnitt, Leserichtung, Lesefarben, Fokus und Präsentation. **Einstellungen** enthält dunkle Oberfläche, reduzierte Bewegung, Schriftgröße und Tastaturbelegung.
 
 Ziehe die Trennlinie zum Notizblatt, um die Breite zu ändern. In [schmalen Fenstern](docs/Notizblatt-hoch.png) lässt sich die Höhe am Griff über dem Blatt einstellen. Die App merkt sich beide Größen pro Buch auf diesem Gerät und passt Einzel- und Doppelseiten, Doppelseiten mit einzelner Titelseite und das Raster an den freien Platz an. Der gespeicherte Lesezoom bleibt beim Einpassen erhalten. Du kannst weiterhin gezielt hineinzoomen.
 

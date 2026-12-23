@@ -122,6 +122,28 @@ test('Kartengestaltung einzeln und gemeinsam zurücksetzen, auch bei sofortigem 
     })
 })
 
+test('Frühere automatische Schleifen werden schlicht, eine neue Auswahl bleibt gespeichert', async ({
+  page: p,
+}) => {
+  await p.goto('/')
+  await p.evaluate(() =>
+    localStorage.setItem('desk-patterns', JSON.stringify({ light: 'bows', dark: 'moon' })),
+  )
+  await p.reload()
+  await btn(p, 'Einstellungen').click()
+  const current = p.locator('.deskChoices button[aria-pressed=true]')
+  await expect(current).toHaveText('Schlicht')
+  await btn(p, 'Schleifen').click()
+  await field(p, 'Dunkle Oberfläche').check()
+  await expect(current).toHaveText('Mondlicht')
+  await btn(p, 'Alle 13').click()
+  await p.reload()
+  await btn(p, 'Einstellungen').click()
+  await expect(current).toHaveText('Alle 13')
+  await field(p, 'Dunkle Oberfläche').uncheck()
+  await expect(current).toHaveText('Schleifen')
+})
+
 test('PDF-Hintergründe wechseln je Buch und Oberfläche und folgen nach Zurücksetzen wieder dem Standard', async ({
   page: p,
 }) => {
@@ -130,10 +152,10 @@ test('PDF-Hintergründe wechseln je Buch und Oberfläche und folgen nach Zurück
   const dark = field(p, 'Dunkle Oberfläche')
   const current = p.locator('.deskChoices button[aria-pressed=true]')
   await btn(p, 'Einstellungen').click()
-  await expect(current).toHaveText('Schleifen')
+  await expect(current).toHaveText('Schlicht')
   await btn(p, 'Rosen').click()
   await dark.check()
-  await expect(current).toHaveText('Schleifen')
+  await expect(current).toHaveText('Schlicht')
   await btn(p, 'Mondlicht').click()
   await dark.uncheck()
   await expect(current).toHaveText('Rosen')
@@ -143,15 +165,26 @@ test('PDF-Hintergründe wechseln je Buch und Oberfläche und folgen nach Zurück
   const roses = await image()
   const size = await page(p).boundingBox()
   await btn(p, 'Ansicht').click()
+  await expect(btn(p, 'Hell')).toHaveCount(0)
+  await expect(btn(p, 'Dunkel')).toHaveCount(0)
   await btn(p, 'PDF-Hintergrund').click()
   await expect(current).toHaveText('Rosen')
+  const illustrated = ['Lesepause', 'Rosentee', 'Mondtraum', 'CARAT', 'Mixtape', 'Alle 13']
   const images = new Set<string>()
-  for (const name of ['Rosen', 'Schleifen', 'Vichy-Karo', 'Blumenwiese', 'Mondlicht', 'Schlicht']) {
+  for (const name of [
+    ...illustrated,
+    'Rosen',
+    'Schleifen',
+    'Vichy-Karo',
+    'Blumenwiese',
+    'Mondlicht',
+    'Schlicht',
+  ]) {
     await btn(p, name).click()
     await expect(current).toHaveText(name)
     images.add(await image())
   }
-  expect(images.size).toBe(6)
+  expect(images.size).toBe(12)
   await expect(desk).toHaveCSS('background-image', 'none')
   await expect(desk).toHaveCSS('background-color', 'rgb(243, 235, 233)')
   await btn(p, 'Fertig').click()
@@ -164,8 +197,16 @@ test('PDF-Hintergründe wechseln je Buch und Oberfläche und folgen nach Zurück
   }
   await changeMode(true)
   await btn(p, 'Scananzeige').click()
+  await expect(btn(p, 'Hell')).toHaveCount(0)
+  await expect(btn(p, 'Dunkel')).toHaveCount(0)
   await btn(p, 'PDF-Hintergrund').click()
   await expect(current).toHaveText('Mondlicht')
+  for (const name of illustrated) {
+    await btn(p, name).click()
+    await expect(current).toHaveText(name)
+    images.add(await image())
+  }
+  expect(images.size).toBe(18)
   await btn(p, 'Schlicht').click()
   await expect(desk).toHaveCSS('background-image', 'none')
   await expect(desk).toHaveCSS('background-color', 'rgb(59, 48, 46)')
@@ -204,23 +245,24 @@ test('Auf schmalen Geräten sind alle Vorschaubilder und der Reset per Touch err
     await p.goto('/')
     await btn(p, 'Einstellungen').tap()
     const choices = p.locator('.deskChoices button')
-    await expect(choices).toHaveCount(6)
+    await expect(choices).toHaveCount(12)
     for (const tile of await choices.all()) {
+      await tile.scrollIntoViewIfNeeded()
       await expect(tile).toBeInViewport({ ratio: 1 })
       await expect(tile.locator('.deskSample')).toBeVisible()
     }
-    await btn(p, 'Vichy-Karo').tap()
-    await expect(btn(p, 'Vichy-Karo')).toHaveAttribute('aria-pressed', 'true')
+    await btn(p, 'Alle 13').tap()
+    await expect(btn(p, 'Alle 13')).toHaveAttribute('aria-pressed', 'true')
     await btn(p, 'PDF-Hintergrund zurücksetzen').tap()
-    await expect(btn(p, 'Schleifen')).toHaveAttribute('aria-pressed', 'true')
+    await expect(btn(p, 'Schlicht')).toHaveAttribute('aria-pressed', 'true')
     await btn(p, 'Schließen').tap()
     await load(p)
     await btn(p, 'Scananzeige').tap()
     await btn(p, 'PDF-Hintergrund').tap()
-    await btn(p, 'Schlicht').tap()
-    await expect(p.locator('.document')).toHaveCSS('background-image', 'none')
+    await btn(p, 'Mondtraum').tap()
+    await expect(p.locator('.document')).toHaveCSS('background-image', /dreams-.*webp/)
     await btn(p, 'Hintergrund zurücksetzen').tap()
-    await expect(p.locator('.document')).toHaveCSS('background-image', /radial-gradient/)
+    await expect(p.locator('.document')).toHaveCSS('background-image', 'none')
   } finally {
     await p.close()
   }
@@ -238,7 +280,7 @@ test('Marker, Scananzeige, Lesezeichen und Notizblatt kehren zu den Standardwert
   await expect(btn(p, 'Rosa')).toHaveAttribute('aria-pressed', 'true')
   await expect(field(p, 'Deckkraft')).toHaveValue('30')
   const desk = p.locator('.document')
-  await expect(desk).toHaveCSS('background-image', /url\(.*radial-gradient/)
+  await expect(desk).toHaveCSS('background-image', 'none')
   await btn(p, 'Scananzeige').click()
   await field(p, 'Lesefilter').selectOption('Eigene')
   await field(p, 'Hintergrund').fill('#113355')
@@ -249,7 +291,7 @@ test('Marker, Scananzeige, Lesezeichen und Notizblatt kehren zu den Standardwert
   await expect(field(p, 'Hintergrund')).toHaveValue('#113355')
   await btn(p, 'Originaldarstellung').click()
   await expect(field(p, 'Hintergrund')).toHaveValue(scanDefaults().bg)
-  await expect(desk).toHaveCSS('background-image', /url\(.*radial-gradient/)
+  await expect(desk).toHaveCSS('background-image', 'none')
   await btn(p, 'Fertig').click()
   await btn(p, 'Lesezeichen hinzufügen').click()
   await btn(p, 'Lesezeichen').click()

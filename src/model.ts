@@ -194,7 +194,7 @@ export const scanDefaults = () => ({
 })
 export const fresh = (width: number, tablet: boolean, outline = false): View => ({
   ...scanDefaults(),
-  layout: width >= 1050 ? 'cover' : 'single',
+  layout: 'single',
   manual: false,
   gap: 12,
   cols: tablet ? Math.min(5, Math.max(2, Math.floor(width / 240))) : 3,

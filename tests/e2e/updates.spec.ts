@@ -60,14 +60,14 @@ test('Anzeigename, Sonderzeichen und ursprünglicher Buchtitel', async ({ page: 
   await expect(readerName).toHaveCSS('color', 'rgb(236, 156, 184)')
   await expect(readerName.locator('.star')).toHaveCSS('color', 'rgb(236, 156, 184)')
   const desk = p.locator('.document')
-  await expect(desk).toHaveCSS('background-image', /radial-gradient/)
+  await expect(desk).toHaveCSS('background-image', 'none')
   await expect(desk).toHaveCSS('background-color', 'rgb(59, 48, 46)')
   await btn(p, 'Scananzeige').click()
   await field(p, 'Hintergrund').fill('#113355')
   await expect(desk).toHaveCSS('background-image', 'none')
   await expect(desk).toHaveCSS('background-color', 'rgb(17, 51, 85)')
   await btn(p, 'Hintergrund zurücksetzen').click()
-  await expect(desk).toHaveCSS('background-image', /radial-gradient/)
+  await expect(desk).toHaveCSS('background-image', 'none')
   await expect(field(p, 'Hintergrund')).toHaveValue('#3b302e')
 })
 test('Bücherstapel und Vogelpaar bleiben nach dem Import und beim Suchen sichtbar', async ({
@@ -397,6 +397,7 @@ test('Randkarte schließt sofort, bleibt außerhalb des Textes und folgt Zoom, B
   page: p,
 }) => {
   await load(p)
+  await layout(p, 'cover')
   await pageNo(p, 2)
   await word(p, 'Klee').dblclick()
   await btn(p, 'Kommentieren').click()
@@ -439,7 +440,7 @@ test('Randkarte schließt sofort, bleibt außerhalb des Textes und folgt Zoom, B
   await btn(p, 'Rechts drehen').click()
   await field(p, 'Helligkeit %').press('ArrowRight')
   await field(p, 'Kontrast %').press('ArrowLeft')
-  await btn(p, 'Dunkel').click()
+  await field(p, 'Lesefilter').selectOption('Dunkel')
   await btn(p, 'Fertig').click()
   await aligned(true)
   await layout(p, 'single')
@@ -652,6 +653,7 @@ test('Auf der rechten Buchseite wählt die Textstelle die aktuelle Lesezeichense
   page: p,
 }) => {
   await load(p)
+  await layout(p, 'cover')
   await pageNo(p, 2)
   await word(p, 'Rosengarten', 3).dblclick()
   await expect(field(p, 'Buchseite')).toHaveValue('3')
