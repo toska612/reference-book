@@ -204,10 +204,24 @@ export async function importPDF(file: File, title: string, progress: (s: string)
     // A sliced File can still point at the user's path in Chromium (including private profiles).
     // Stream to a standalone Blob before committing the library record.
     progress('Unabhängige Buchkopie speichern …')
-    const snapshot = await new Response(file.stream(), {
-      headers: { 'Content-Type': 'application/pdf' },
-    }).blob()
-    if (snapshot.size !== file.size) throw Error('Die PDF konnte nicht vollständig kopiert werden.')
+    let snapshot: Blob
+    try {
+      snapshot = await new Response(file.stream(), {
+        headers: { 'Content-Type': 'application/pdf' },
+      }).blob()
+    } catch {
+      // Chromium can report a local disk-space failure as a network error here.
+      throw Error(
+        'Die PDF konnte nicht lokal kopiert werden. Bitte freien Speicher und Dateizugriff prüfen.',
+      )
+    }
+    if (
+      snapshot.size !== file.size ||
+      (await hash(snapshot, (f) => progress('Buchkopie prüfen · ' + Math.round(100 * f) + ' %'))) !== id
+    )
+      throw Error(
+        'Die Kopie stimmt nicht mit der ursprünglichen PDF überein. Bitte die Datei erneut öffnen.',
+      )
     await addBook(id, book, snapshot)
     await navigator.storage?.persist?.().catch(() => false)
     return id

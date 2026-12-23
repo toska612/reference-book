@@ -65,3 +65,32 @@ test('Sicherungsordner, Vorabprüfung und Wiederherstellung im leeren Tablet-Pro
     await tablet.close()
   }
 })
+
+test('Abgebrochene und veränderte Buchkopien werden vor dem Import abgewiesen', async ({ page: p }) => {
+  for (const fail of [true, false]) {
+    await p.goto('/')
+    await p.evaluate((fail) => {
+      File.prototype.stream = function () {
+        const size = this.size
+        return new ReadableStream<Uint8Array<ArrayBuffer>>({
+          start(controller) {
+            if (fail) controller.error(new TypeError('Failed to fetch'))
+            else {
+              controller.enqueue(new Uint8Array(size))
+              controller.close()
+            }
+          },
+        })
+      }
+    }, fail)
+    await field(p, 'PDF-Datei').setInputFiles('test-results/samples/Text.pdf')
+    await expect(p.getByRole('dialog')).toContainText(
+      fail
+        ? 'freien Speicher und Dateizugriff prüfen'
+        : 'stimmt nicht mit der ursprünglichen PDF überein',
+    )
+    expect(await stored(p, 'book')).toHaveLength(0)
+  }
+  await load(p)
+  expect(await stored(p, 'book')).toHaveLength(1)
+})
