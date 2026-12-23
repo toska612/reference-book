@@ -343,6 +343,65 @@ test('Sammlungen exportiert nur gewählte Buchseiten in Buchreihenfolge mit Rand
   await expect(text(p)).toHaveValue('Separater Export')
 })
 
+async function exportedPages(p: Page) {
+  const file = await download(p, 'PDF speichern')
+  const pdf = await getDocument({ data: new Uint8Array(await readFile(file)) }).promise
+  const pages: string[] = []
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const c = await (await pdf.getPage(n)).getTextContent()
+    pages.push(c.items.flatMap((x) => ('str' in x ? [x.str] : [])).join(' '))
+  }
+  await pdf.loadingTask.destroy()
+  return pages
+}
+
+test('Notizen exportiert ein Blatt, alle Blätter oder nur Suchtreffer ohne Sammlung', async ({
+  page: p,
+}) => {
+  await load(p)
+  await add(p, 5, 'Wildrosen', 'Blüte im Juni')
+  await add(p, 2, 'Wiesenblumen', 'Blüte im Mai')
+  await btn(p, 'Notizblatt').click()
+  await btn(p, 'Weiteres Blatt').click()
+  await expect(field(p, 'Blatttitel')).toHaveValue('Notizblatt · 2')
+  await field(p, 'Blatttitel').fill('Intern')
+  await text(p).fill('Privater Text')
+  await btn(p, 'Blatt schließen').click()
+  await fromHome(p, 'Notizen')
+
+  const save = async (label: string) => {
+    await btn(p, label).click()
+    await expect(p.locator('.preview canvas')).toBeVisible({ timeout: 15000 })
+    const pages = await exportedPages(p)
+    await btn(p, 'Schließen').click()
+    return pages
+  }
+  const single = await save('Notizblatt als PDF · Wiesenblumen')
+  expect(single).toEqual([expect.stringContaining('Blüte im Mai')])
+  expect(single[0]).toContain('S. 2 (PDF 2)')
+  expect(single[0]).not.toContain('Privater Text')
+
+  const all = await save('Alle als PDF')
+  expect(all).toEqual([
+    expect.stringContaining('Privater Text'),
+    expect.stringContaining('Blüte im Mai'),
+    expect.stringContaining('Blüte im Juni'),
+  ])
+  const search = field(p, 'Bibliothek durchsuchen')
+  await search.fill('Blüte')
+  await expect(btn(p, 'Alle als PDF')).toHaveCount(0)
+  const results = await save('Treffer als PDF')
+  expect(results).toEqual([
+    expect.stringContaining('Blüte im Mai'),
+    expect.stringContaining('Blüte im Juni'),
+  ])
+  expect(results.join(' ')).not.toContain('Privater Text')
+  await expect(search).toHaveValue('Blüte')
+  await search.fill('unbekannt')
+  await expect(btn(p, 'Treffer als PDF')).toHaveCount(0)
+  await expect(p.locator('.libraryEntry')).toHaveCount(0)
+})
+
 test('PDF-Vorschau und Download enthalten nur die zugehörigen Blätter mit Seitenbezug und Fortsetzung', async ({
   page: p,
 }) => {
@@ -384,14 +443,7 @@ test('PDF-Vorschau und Download enthalten nur die zugehörigen Blätter mit Seit
   await expect(btn(p, 'Nächste Druckseite')).toBeDisabled()
   await index.first().click()
   await expect(btn(p, 'Vorherige Druckseite')).toBeDisabled()
-  const file = await download(p, 'PDF speichern')
-  const pdf = await getDocument({ data: new Uint8Array(await readFile(file)) }).promise
-  const pages: string[] = []
-  for (let n = 1; n <= pdf.numPages; n++) {
-    const c = await (await pdf.getPage(n)).getTextContent()
-    pages.push(c.items.flatMap((x) => ('str' in x ? [x.str] : [])).join(' '))
-  }
-  await pdf.loadingTask.destroy()
+  const pages = await exportedPages(p)
   expect(pages.length).toBeGreaterThanOrEqual(3)
   expect(pages[0]).toContain('Erster Abschnitt')
   for (const first of pages.slice(0, -1)) expect(first).toContain('S. B-12 (PDF 1)')

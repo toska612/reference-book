@@ -50,7 +50,7 @@ import { DefaultDesk, deskStyle } from './DeskPicker'
 import { bookBackground, defaultPatterns, readPatterns, type Desk } from './desks'
 import { SectionArt } from './SectionArt'
 import { SheetCollections } from './SheetCollections'
-import { collectionCount, CollectionExport } from './CollectionExport'
+import { collectionCount, CollectionExport, SheetExport } from './CollectionExport'
 import { deleteCollection, sheetOrder } from './collectionNotes'
 import {
   Btn,
@@ -371,6 +371,7 @@ function App() {
       ].join(' '),
     ),
   )
+  const visibleSheets = nav === 'Notizen' ? found.filter((a) => a.kind === 'sheet') : []
   const extensionView = extending && chosenBook && views.find((v) => v.id === chosenBook.id)
   const background = extensionView ? bookBackground(extensionView, mode) : undefined
   return (
@@ -627,6 +628,13 @@ function App() {
                         : 'Alle Bücher'}
                     </h2>
                     <i />
+                    {chosenBook && visibleSheets.length > 1 && (
+                      <SheetExport
+                        book={chosenBook}
+                        sheets={visibleSheets}
+                        filtered={!!filter.q.trim()}
+                      />
+                    )}
                     <FilterSearch
                       library
                       label="Bibliothek durchsuchen"
@@ -757,11 +765,8 @@ function App() {
                               <span>
                                 {name}
                                 <small>
-                                  {a.kind === 'collection'
-                                    ? collectionCount(a)
-                                    : (a.kind === 'sheet' ? b.title + ' · ' : '') +
-                                      'PDF-Seite ' +
-                                      a.page}
+                                  {a.kind === 'sheet' && <span className="sheetBook">{b.title} · </span>}
+                                  {a.kind === 'collection' ? collectionCount(a) : 'PDF-Seite ' + a.page}
                                 </small>
                                 {description && <span className="collectionSummary">{description}</span>}
                               </span>
@@ -771,7 +776,7 @@ function App() {
                               <>
                                 <CollectionExport book={b} collection={a} />
                                 <Btn
-                                  className="shelfDelete"
+                                  className="shelfAction"
                                   icon={Trash2}
                                   label={'Sammlung löschen · ' + name}
                                   onClick={() =>
@@ -781,15 +786,19 @@ function App() {
                               </>
                             )}
                             {a.kind === 'sheet' && (
-                              <Btn
-                                icon={Layers}
-                                label={'Sammlungen für „' + a.name + '“'}
-                                onClick={() => assign({ book: b, sheet: a })}
-                              />
+                              <>
+                                <SheetExport book={b} sheets={[a]} />
+                                <Btn
+                                  className="shelfAction"
+                                  icon={Layers}
+                                  label={'Sammlungen für „' + a.name + '“'}
+                                  onClick={() => assign({ book: b, sheet: a })}
+                                />
+                              </>
                             )}
                             {a.kind === 'bookmark' && (
                               <Btn
-                                className="shelfDelete"
+                                className="shelfAction"
                                 label={'Lesezeichen entfernen · ' + name}
                                 icon={Trash2}
                                 onClick={() => confirmBookmark({ id: a.id, book: id })}

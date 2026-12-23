@@ -20,9 +20,15 @@ import { Thumbnail } from './Surface'
 import { label } from './text'
 import { Btn, Modal, failure } from './ui'
 
-type Selection = { book: Item<Book>; collection: Item<Collection>; sheets?: Item<Sheet>[] }
+type Selection = {
+  book: Item<Book>
+  name: string
+  pages: number[]
+  sheets?: Item<Sheet>[]
+  direct?: boolean
+}
 
-export function collectionCount(collection: Collection, sheets?: Sheet[]) {
+export function collectionCount(collection: Pick<Collection, 'pages'>, sheets?: Sheet[]) {
   if (sheets) {
     if (!sheets.length) return 'Noch keine Notizblätter'
     return sheets.length === 1 ? '1 Notizblatt' : sheets.length + ' Notizblätter'
@@ -32,10 +38,18 @@ export function collectionCount(collection: Collection, sheets?: Sheet[]) {
   return n === 1 ? '1 Buchseite' : n + ' Buchseiten'
 }
 
-export function CollectionExport({ book, collection, sheets }: Selection) {
+export function CollectionExport({
+  book,
+  collection,
+  sheets,
+}: {
+  book: Item<Book>
+  collection: Item<Collection>
+  sheets?: Item<Sheet>[]
+}) {
   const selected = sheets && collectionSheets(collection, sheets)
   const [preview, show] = useState<Selection>()
-  const open = () => show({ book, collection, sheets: selected })
+  const open = () => show({ book, name: collection.name, pages: collection.pages, sheets: selected })
   return (
     <>
       {selected ? (
@@ -70,7 +84,36 @@ export function CollectionExport({ book, collection, sheets }: Selection) {
           <span>Als PDF</span>
         </Btn>
       )}
-      {preview && <CollectionPreview selection={preview} close={() => show(undefined)} />}
+      {preview && <PdfPreview selection={preview} close={() => show(undefined)} />}
+    </>
+  )
+}
+
+export function SheetExport({
+  book,
+  sheets,
+  filtered,
+}: {
+  book: Item<Book>
+  sheets: Item<Sheet>[]
+  filtered?: boolean
+}) {
+  const [preview, show] = useState<Selection>()
+  const single = sheets.length === 1
+  const name = single ? sheets[0].name : filtered ? 'Gefilterte Notizen' : 'Alle Notizen'
+  const action = single ? 'Als PDF' : filtered ? 'Treffer als PDF' : 'Alle als PDF'
+  return (
+    <>
+      <Btn
+        icon={FileDown}
+        className="collectionPdf"
+        label={single ? 'Notizblatt als PDF · ' + name : action}
+        disabled={!sheets.length}
+        onClick={() => show({ book, name, pages: sheets.map((s) => s.page), sheets, direct: true })}
+      >
+        <span>{action}</span>
+      </Btn>
+      {preview && <PdfPreview selection={preview} close={() => show(undefined)} />}
     </>
   )
 }
@@ -82,15 +125,16 @@ type Preview = {
   printed: (page: number) => string
 }
 
-function CollectionPreview({ selection, close }: { selection: Selection; close: () => void }) {
-  const { book, collection, sheets } = selection
+function PdfPreview({ selection, close }: { selection: Selection; close: () => void }) {
+  const { book, name, pages, sheets, direct } = selection
+  const single = direct && sheets?.length === 1
   const [preview, show] = useState<Preview>()
   const [page, move] = useState(1)
   const [zoomed, zoom] = useState(false)
   const index = useRef<HTMLDivElement>(null)
   const [status, message] = useState('Vorschau wird erstellt …')
   const [error, fail] = useState('')
-  const title = book.title + ' · ' + collection.name
+  const title = book.title + ' · ' + name
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
@@ -134,7 +178,7 @@ function CollectionPreview({ selection, close }: { selection: Selection; close: 
           {
             ...printStyle,
             mode: sheets ? 'sheets' : 'book',
-            pages: collection.pages,
+            pages,
             sheetIds: sheets?.map((s) => s.id),
             skip: [],
             exclude: [],
@@ -174,8 +218,8 @@ function CollectionPreview({ selection, close }: { selection: Selection; close: 
       <div className="sheetExport">
         <div className="exportIndex">
           <small>{book.title}</small>
-          <h2>{collection.name}</h2>
-          <small>{collectionCount(collection, sheets)} · In Buchreihenfolge</small>
+          <h2>{single ? 'Notizblatt' : name}</h2>
+          {!single && <small>{collectionCount(selection, sheets)} · In Buchreihenfolge</small>}
           {!sheets && <small>Druckbild mit deinen Anmerkungen</small>}
           {preview && (
             <div className="exportSheets" ref={index}>
@@ -192,7 +236,7 @@ function CollectionPreview({ selection, close }: { selection: Selection; close: 
                       {s.name}
                     </Btn>
                   ))
-                : collection.pages.map((n, i) => (
+                : pages.map((n, i) => (
                     <Btn key={n} active={page === i + 1} onClick={() => move(i + 1)}>
                       Seite {preview.printed(n)}
                       {preview.printed(n) !== String(n) && <small>PDF-Seite {n}</small>}
@@ -242,7 +286,8 @@ function CollectionPreview({ selection, close }: { selection: Selection; close: 
                   icon={Download}
                   onClick={() => {
                     fail('')
-                    const file = title + (sheets ? ' - Notizen.pdf' : ' - Sammlung.pdf')
+                    const file =
+                      title + (direct ? '.pdf' : sheets ? ' - Notizen.pdf' : ' - Sammlung.pdf')
                     void output(preview.blob, file).catch((e) => fail(failure(e)))
                   }}
                 >

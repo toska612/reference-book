@@ -198,6 +198,10 @@ Die PDF enthält das Druckbild der Buchseiten mit deinen Markierungen, Zeichnung
 
 ### Notizen als PDF speichern
 
+Unter **Notizen** wählst du zuerst dein Buch. [**Als PDF** neben einem Notizblatt](docs/Notizen-Direktexport.png) öffnet die Vorschau für genau dieses Blatt. Ab zwei Blättern kannst du mit **Alle als PDF** eine gemeinsame Datei erstellen. Gibst du einen Suchbegriff ein, fasst **Treffer als PDF** nur die gefundenen Blätter zusammen. Mit **PDF speichern** lädst du die angezeigte Datei herunter.
+
+Für die Notizblätter einer Sammlung gibt es einen eigenen Weg.
+
 1. Öffne **Notizen als PDF** im Hauptmenü und wähle das Buch aus.
 2. Klicke bei der [gewünschten Sammlung](docs/Notizen-als-PDF.png) auf **Vorschau**. Unter dem Namen siehst du, wie viele Notizblätter die Sammlung enthält. Die Vorschau ist ab dem ersten Blatt verfügbar.
 3. In der [PDF-Vorschau](docs/Sammlungs-PDF.png) kannst du direkt ein Blatt auswählen, mit den Pfeilen durch die Druckseiten blättern und mit der Lupe die Ansicht vergrößern. **PDF speichern** speichert genau die angezeigte Datei.

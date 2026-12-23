@@ -493,8 +493,12 @@ main {
 .section {
   margin: 38px 0 22px;
 }
-.section button {
+.section > button,
+.section > .searchbox button {
   color: var(--rose);
+}
+.section:has(.collectionPdf) {
+  flex-wrap: wrap;
 }
 .emptySlot {
   background: transparent;
@@ -2628,7 +2632,8 @@ pre {
   .pageTitle {
     gap: 4px;
   }
-  .section button {
+  .section > button,
+  .section > .searchbox button {
     padding: 8px;
   }
   .section {
@@ -3158,14 +3163,14 @@ pre {
   min-width: 0;
 }
 .collectionPdf,
-button.shelfDelete {
+button.shelfAction {
   flex: none;
   min-height: 44px;
   background: var(--soft);
   color: var(--rose);
   border: 1px solid var(--line);
 }
-button.shelfDelete {
+button.shelfAction {
   min-width: 44px;
 }
 @media (hover: hover) {
@@ -3173,8 +3178,8 @@ button.shelfDelete {
     border-color: var(--rose);
     background: var(--soft);
   }
-  .libraryEntry > button.shelfDelete:hover,
-  .libraryEntry > button.collectionPdf:hover {
+  .libraryEntry > button.shelfAction:hover,
+  button.collectionPdf:hover {
     background: var(--blush);
   }
 }
@@ -3210,11 +3215,12 @@ button.shelfDelete {
     gap: 8px;
     padding: 10px 12px;
   }
-  .collectionPdf {
+  .libraryEntry .collectionPdf {
     width: 44px;
     padding: 0;
   }
-  .collectionPdf > span {
+  .libraryEntry .collectionPdf > span,
+  .libraryEntry .sheetBook {
     display: none;
   }
   .libraryEntry .exportEntry {
