@@ -92,13 +92,7 @@ const navigation = {
   'Buch erweitern': BookPlus,
 }
 function LibraryArt() {
-  return (
-    <svg className="books" viewBox="0 -65 450 379" aria-hidden="true" focusable="false">
-      <image href="/books.svg" width="450" height="330" />
-      <ellipse cx="237" cy="94" rx="97" ry="9" fill="#995360" opacity=".14" />
-      <image href="/parrotlets.webp" x="96" y="-62" width="282" height="171" />
-    </svg>
-  )
+  return <img className="books" src="/birds/library.png" alt="" />
 }
 function App() {
   const library =

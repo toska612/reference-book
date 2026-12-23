@@ -74,24 +74,20 @@ test('Bücherstapel und Vogelpaar bleiben nach dem Import und beim Suchen sichtb
   page: p,
 }) => {
   await p.goto('/')
-  const art = p.locator('.library .books')
-  await expect(p.locator('.hero .books')).toBeVisible()
-  await expect(art).toHaveCSS('pointer-events', 'none')
-  const sources = await art
-    .locator('image')
-    .evaluateAll((images) => images.map((image) => image.getAttribute('href')))
-  expect(sources).toEqual(['/books.svg', '/parrotlets.webp'])
-  for (const src of sources) {
-    await p.evaluate(async (src) => {
-      const image = new Image()
-      image.src = src!
-      await image.decode()
-    }, src)
+  const art = p.locator('.library img.books')
+  async function expectLibraryArt() {
+    await expect(art).toBeVisible()
+    await expect(art).toHaveAttribute('src', '/birds/library.png')
+    await expect(art).toHaveCSS('object-fit', 'contain')
+    await expect(art).toHaveCSS('pointer-events', 'none')
+    await art.evaluate((image: HTMLImageElement) => image.decode())
   }
+  await expectLibraryArt()
   await field(p, 'PDF-Datei').setInputFiles('test-results/samples/Text.pdf')
   await p.locator('.reader').waitFor()
   await btn(p, 'Bibliothek').click()
   await expect(p.locator('.recent .books')).toBeVisible()
+  await expectLibraryArt()
   await field(p, 'Bibliothek durchsuchen').fill('Kein Treffer')
   await expect(p.locator('.cards .book')).toHaveCount(0)
   for (const width of [1366, 820, 390]) {

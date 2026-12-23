@@ -487,6 +487,7 @@ main {
 .books {
   width: 46%;
   max-width: 390px;
+  aspect-ratio: 450 / 379;
   filter: drop-shadow(0 7px 8px #97576d17);
 }
 .section {
