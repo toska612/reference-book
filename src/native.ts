@@ -35,7 +35,7 @@ export const dataURL = (blob: Blob) =>
     reader.onerror = () => reject(reader.error)
     reader.readAsDataURL(blob)
   })
-export async function output(file: Blob, name: string, action = 'save') {
+export async function output(file: Blob, name: string, action = 'save', options: Args = {}) {
   name = name.replace(/[\\/:?*"<>|\x00-\x1f]/g, '-')
   if (window.mac || window.buch) {
     const handle = await call('begin', { name, type: file.type })
@@ -45,12 +45,13 @@ export async function output(file: Blob, name: string, action = 'save') {
           handle,
           data: (await dataURL(file.slice(i, i + 384 * 1024))).split(',')[1],
         })
-      await call(action, { handle, name, type: file.type })
+      await call(action, { ...options, handle, name, type: file.type })
     } finally {
       await call('finish', { handle })
     }
     return
   }
+  if (action === 'backup') throw Error('Sicherungsordner ist nicht verfügbar.')
   const url = URL.createObjectURL(file)
   if (action === 'print') {
     const w = window.open(url, '_blank')

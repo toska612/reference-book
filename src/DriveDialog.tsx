@@ -8,6 +8,7 @@ import { Btn, Modal, failure, usePref } from './ui'
 import { call } from './native'
 export function useSync() {
   const [enabled, set] = usePref('drive-on', false),
+    [last, syncedAt] = usePref('drive-last', 0),
     [msg, status] = useState(''),
     [error, fail] = useState(''),
     [info, about] = useState('')
@@ -46,6 +47,8 @@ export function useSync() {
           (info.limit ? ' von ' + (info.limit / 1073741824).toFixed(1) + ' GB' : ''),
       )
       await reconcile(drive)
+      if (signal.aborted) return
+      syncedAt(Date.now())
       status('Synchronisiert')
     } catch (e) {
       if (!signal.aborted) {
@@ -60,6 +63,7 @@ export function useSync() {
   async function disconnect() {
     active.current?.abort()
     set(false)
+    syncedAt(0)
     status('')
     about('')
     fail('')
@@ -99,6 +103,7 @@ export function useSync() {
   }, [enabled])
   return {
     info,
+    last,
     enabled,
     busy,
     run,
@@ -110,9 +115,11 @@ export function useSync() {
       ? 'Offline'
       : busy
         ? 'Wird synchronisiert'
-        : pending || !enabled
-          ? 'Lokal gespeichert'
-          : msg || 'Lokal gespeichert',
+        : enabled && error
+          ? 'Abgleich prüfen'
+          : pending || !enabled
+            ? 'Lokal gespeichert'
+            : msg || 'Lokal gespeichert',
   }
 }
 function summary(rev: Revision) {
@@ -141,11 +148,32 @@ export function DriveDialog({ s, close }: { s: ReturnType<typeof useSync>; close
         <p>
           {s.status} · {s.pending} lokale Änderungen ausstehend
         </p>
-        <p>{s.info}</p>
+        {s.enabled && s.last > 0 && (
+          <small>
+            Letzter erfolgreicher Abgleich auf diesem Gerät ·{' '}
+            {new Date(s.last).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}
+          </small>
+        )}
+        {s.info && <p>{s.info}</p>}
         <p>
           Der Abgleich überträgt alle Bücher und Notizen in den privaten App-Ordner deines Google-Kontos.
           Auf beiden Geräten dasselbe Konto verwenden.
         </p>
+        {(window.mac || window.buch) && !s.enabled && (
+          <details>
+            <summary>Erste Verbindung einrichten</summary>
+            <p>
+              Aktiviere die Drive API in deinem Google-Cloud-Projekt. Lege dort je einen Zugang für
+              Desktop und Android an. Für Android brauchst du den Paketnamen de.toska.buch und den
+              SHA-1-Fingerabdruck deiner App-Signatur.
+            </p>
+            <p>
+              Bewahre zuerst eine ZIP-Sicherung auf. Teste den Abgleich in einer leeren Bibliothek mit
+              einem kleinen Buch. Nach dem Wechsel zuerst auf dem bisherigen Gerät und danach auf dem
+              zweiten Gerät synchronisieren.
+            </p>
+          </details>
+        )}
         {window.mac && !s.enabled && (
           <>
             <input

@@ -2,7 +2,7 @@
 
 Persönliche Bibliothek für PDF-Bücher und Scans auf macOS und Android-Tablets. Lesen, Schreiben, Suchen, lokale Texterkennung und Sichern funktionieren ohne Konto. Google Drive ist optional. Die App hat keinen eigenen Server.
 
-**Stand der Erprobung** · [Prüfprotokoll und Gerätetests](docs/PRUEFUNG.md) · [Anforderungskatalog mit Nachweisen](docs/MATRIX.md) · [Technik und Lizenzen](docs/TECHNIK.md) · [Google Drive einrichten](docs/GOOGLE.md)
+**Stand der Erprobung** · [Umzug und Sicherungen](docs/UMZUG.md) · [Prüfprotokoll und Gerätetests](docs/PRUEFUNG.md) · [Anforderungskatalog mit Nachweisen](docs/MATRIX.md) · [Technik und Lizenzen](docs/TECHNIK.md) · [Google Drive einrichten](docs/GOOGLE.md)
 
 [Geprüfte Installationsdateien für beide Mac-Architekturen und Android](docs/PRUEFUNG.md#installationsdateien-im-geprüften-lauf) · [Installationsanleitung](#installation-und-start)
 
@@ -329,7 +329,8 @@ npm audit
 | Ziel | Bedienung und Ergebnis |
 | --- | --- |
 | Bearbeitbaren Stand aufbewahren | **Menü → ZIP-Sicherung** für jedes Buch. Das unverschlüsselte Paket enthält Original-PDF, alle gesicherten Fassungen mit Seitenzuordnung, Anmerkungen, Blätter, eigene Sticker und Bilder, Werkzeugsets, Verzeichnisse, Sammlungen, Lesezeichen, OCR und Ansicht. Privat und getrennt vom Gerät aufbewahren. |
-| Wieder einsteigen | In der leeren Bibliothek **Sicherung öffnen** oder **Einstellungen → ZIP-Sicherung wiederherstellen**. Auf leerem Profil wird die Ansicht mitgebracht. Bei vorhandenen Daten werden Versionen zusammengeführt. Für einen isolierten historischen Stand ein frisches Profil verwenden. |
+| Automatisch sichern | Unter **Bibliothek → Sicherungen** pro Gerät einen eigenen privaten Ordner wählen. Die App behält bis zu sieben geprüfte ZIPs pro Buch. [Zeitpunkte und Einschränkungen](docs/UMZUG.md) |
+| Wieder einsteigen | In der Bibliothek **Sicherungen → ZIP prüfen und wiederherstellen**. Auf leerem Profil wird die Ansicht mitgebracht. Bei vorhandenen Daten werden Versionen zusammengeführt. Für einen isolierten historischen Stand ein frisches Profil verwenden. |
 | Buch oder Sammlung weitergeben | **Drucken und Export → Buch / Sammlung**. Umfang, Anmerkungsarten und Papier wählen. Lesefilter und Randbeschnitt sind zunächst aus. Das Seitenbild enthält die gewählten Zeichnungen und Marker. Kommentare liegen mit vollem Text als PDF-Notizen am Rand. Ihre Anzeige hängt vom verwendeten PDF-Programm ab. |
 | Vollständige Notizen ausgeben | **Alle Notizen** wählen. Optional **Zugehörige Buchseiten hinzufügen**. Bei aktiver Sammlung für das ganze Buch den Umfang **Buch** einstellen. Eingeklappte Kommentare und geschlossene Blätter sind enthalten. Über **Markdown speichern** Texte sowie markierte Zitate mit Farbcode und Deckkraft weiterverwenden. |
 | Ausgabe kontrollieren | **Vorschau erstellen**, Seiten durchblättern, dann PDF speichern, teilen oder im Systemdialog drucken. Alle drei Wege verwenden dieselbe Vorschau-PDF. |

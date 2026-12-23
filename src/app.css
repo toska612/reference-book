@@ -3158,6 +3158,47 @@ pre {
 .scanForm {
   gap: 6px;
 }
+.backupPanel {
+  overflow-wrap: anywhere;
+}
+.backupBox,
+.backupList details {
+  display: grid;
+  gap: 8px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  padding: 14px;
+  border-radius: 14px;
+}
+.backupBox .row > svg,
+.backupBox[role='alert'] {
+  color: var(--rose);
+}
+.backupBox[role='alert'] {
+  white-space: pre-line;
+}
+.backupList {
+  max-height: 28dvh;
+  overflow: auto;
+  display: grid;
+  gap: 8px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.backupList summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.backupList small {
+  display: block;
+  margin-top: 4px;
+}
+button.backupWarning {
+  pointer-events: auto;
+  background: var(--blush);
+  color: var(--rose);
+  border: 1px solid var(--rose);
+}
 .libraryEntry .entry {
   flex: 1;
   min-width: 0;

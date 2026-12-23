@@ -294,6 +294,7 @@ test('concurrent deletion is visible until deliberately resolved', async () => {
   expect(current(await db.heads.get('k'))).toBeNull()
 })
 test('resumable upload probes accepted range on retry and sends the missing bytes', async () => {
+  const before = await db.state.toArray()
   const session = 'https://www.googleapis.com/upload/drive/v3/files?upload_id=test'
   const fetchMock = vi
     .fn()
@@ -308,7 +309,7 @@ test('resumable upload probes accepted range on retry and sends the missing byte
   await d.put('abc', b)
   expect(fetchMock.mock.calls[2][1].headers.get('Content-Range')).toBe('bytes */300000')
   expect(fetchMock.mock.calls[3][1].headers.get('Content-Range')).toBe('bytes 262144-299999/300000')
-  expect(await db.state.count()).toBe(0)
+  expect(await db.state.toArray()).toEqual(before)
 })
 test('restore rejects invalid data before replacing local work', async () => {
   await save(id, 'sheet', sheet)

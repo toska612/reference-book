@@ -183,7 +183,7 @@ export function revisions(data: unknown) {
 function editions(edits: Revision[]) {
   return [...new Set(edits.flatMap(({ value: v }) => (v?.kind === 'book' ? [...editionFiles(v)] : [])))]
 }
-export async function archive(book: string, progress?: (s: string) => void) {
+export async function archive(book: string, progress?: (s: string) => void, verify = false) {
   const { ZipWriter, BlobWriter, BlobReader, TextReader } = await import('@zip.js/zip.js')
   const { file, edits, view, indexes, copies } = await db.transaction(
     'r',
@@ -200,6 +200,15 @@ export async function archive(book: string, progress?: (s: string) => void) {
     },
   )
   if (!file) throw Error('Original-PDF fehlt.')
+  if (verify) {
+    progress?.('Buchdaten prüfen …')
+    revisions(edits)
+    if (!edits.some((r) => r.key === book && r.value?.kind === 'book'))
+      throw Error('Das Buch wurde inzwischen entfernt.')
+    for (const pdf of [file, ...copies])
+      if (!pdf || (await hash(pdf.blob)) !== pdf.id)
+        throw Error('Eine PDF fehlt oder ist beschädigt. Die bisherige Sicherung bleibt erhalten.')
+  }
   const manifest = { schema: copies.length ? 2 : 1, book, edits, view, indexes }
   const writer = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false })
   await writer.add('Original.pdf', new BlobReader(file.blob), {
@@ -261,7 +270,7 @@ async function extractArchive(file: Blob, progress?: (s: string) => void) {
     await reader.close()
   }
 }
-export async function restore(file: Blob, progress?: (s: string) => void) {
+export async function inspectArchive(file: Blob, progress?: (s: string) => void) {
   const { data, blob, copies, edits } = await extractArchive(file, progress)
   const book = await hash(blob, (p) => progress?.('Original prüfen · ' + Math.round(100 * p) + ' %'))
   if (book !== data.book) throw Error('Originaldatei oder Sicherungsversion stimmt nicht überein.')
@@ -284,6 +293,18 @@ export async function restore(file: Blob, progress?: (s: string) => void) {
       !Array.isArray(view.edges))
   )
     throw Error('Ansicht ungültig.')
+  return { book, blob, copies, edits, pages, view }
+}
+
+export async function restore(file: Blob, progress?: (s: string) => void) {
+  return restoreChecked(await inspectArchive(file, progress))
+}
+
+export type CheckedArchive = Awaited<ReturnType<typeof inspectArchive>>
+export async function restoreChecked(
+  { book, blob, copies, edits, pages, view }: CheckedArchive,
+  recoverDeleted = false,
+) {
   await transaction(async () => {
     const head = await db.heads.get(book)
     const previous = current(head)
@@ -296,8 +317,11 @@ export async function restore(file: Blob, progress?: (s: string) => void) {
     if (!(await db.files.get(book))) await db.files.put({ id: book, blob })
     for (const p of pages) if (!(await db.pages.get(p.id))) await db.pages.put(p)
     for (const v of edits) {
-      if (removed && v.book === book && v.value && (await db.heads.get(v.key))?.kind === 'deleted')
-        await save(book, v.key, v.value)
+      const rescue =
+        recoverDeleted && v.value && ['sheet', 'bookmark', 'collection', 'mark'].includes(v.value.kind)
+      const old =
+        v.book === book && v.value && (removed || rescue) ? await db.heads.get(v.key) : undefined
+      if (old?.kind === 'deleted' && old.versions.length === 1) await save(book, v.key, v.value)
       else await integrate(v, true)
     }
     if (view && !(await db.views.get(book))) await db.views.put(view)

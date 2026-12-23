@@ -31,7 +31,7 @@ class Library extends Dexie {
   pages!: Table<IndexPage, string>
   pending!: Table<Revision, string>
   parts!: Table<{ id: string; start: number; data: Blob }, [string, number]>
-  state!: Table<{ id: string; data: string }, string>
+  state!: Table<{ id: string; data: string; directory?: FileSystemDirectoryHandle }, string>
   constructor() {
     super('BuchApp')
     this.version(1).stores({
@@ -113,10 +113,14 @@ export function valueOf(v: Item): Value {
 }
 export async function integrate(v: Revision, local = false) {
   const h = await db.heads.get(v.key)
+  if (h && h.book !== v.book) throw Error('Ein Eintrag gehört bereits zu einem anderen Buch.')
   const versions = merge(h?.versions ?? [], v)
   if (versions === h?.versions) return
   const active = versions[0].value
   await db.heads.put({ book: v.book, key: v.key, kind: active?.kind || 'deleted', versions })
+  // Local and remote edits, including deletions, mark the book in the same transaction.
+  // Reading alone does not require another full copy of the PDF.
+  if (v.value?.kind !== 'position') await setState('changed:' + v.book, v.rev)
   if (active?.kind === 'ocr') await db.pages.put(active.index)
   if (local) {
     // A replacement may supersede only versions it has actually observed.

@@ -14,6 +14,7 @@ import {
 import { type Book, type BookVersion, type Item, type View } from './model'
 import { activeFile, restoreVersion } from './books'
 import { archive } from './archive'
+import { runBackups } from './backups'
 import { fileId, insertionPlan, pageNumber, type Insertion } from './pageOrder'
 import { output } from './native'
 import { type PDF, loadPDF } from './pdf'
@@ -241,6 +242,7 @@ export function BookExtension({ book, back, open, initialPage }: Props) {
     wait('Sicherung prüfen …')
     warn('')
     try {
+      await runBackups('change', wait, book.id)
       await restoreVersion(book, index)
       reset()
       notify('Buchfassung wiederhergestellt · ' + book.history!.versions[index].count + ' Seiten')
@@ -259,6 +261,8 @@ export function BookExtension({ book, back, open, initialPage }: Props) {
     wait('Buch vorbereiten …')
     warn('')
     try {
+      await runBackups('change', wait, book.id)
+      controller.signal.throwIfAborted()
       const updated = await extend(
         book,
         { base: source.base, supplement: source.file, count: book.count, extra: total, entries },

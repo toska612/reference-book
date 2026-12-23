@@ -10,6 +10,7 @@ import {
   Settings,
   Plus,
   ArchiveRestore,
+  ShieldCheck,
   Trash2,
   ArrowRight,
   ArrowLeft,
@@ -28,6 +29,7 @@ import { FilterSearch } from './FilterSearch'
 import { contains, emptyFilter } from './searchTerms'
 import { BookmarkRemoval } from './BookmarkRemoval'
 import { BookTrash } from './BookTrash'
+import { Backups, useBackups } from './BackupDialog'
 import { BookExtension } from './BookExtension'
 import { fileId, pageAnchor, pageNumber } from './pageOrder'
 import { activeFile } from './books'
@@ -134,6 +136,7 @@ function App() {
     [msg, notice] = useState(''),
     [busy, wait] = useState(''),
     [filter, search] = useState(emptyFilter)
+  const backups = useBackups()
   const sync = useSync(),
     pick = useRef<HTMLInputElement>(null),
     zip = useRef<HTMLInputElement>(null),
@@ -499,6 +502,14 @@ function App() {
               <div className="row pageTitle">
                 <h1>{nav}</h1>
                 <i />
+                {nav === 'Bibliothek' && (
+                  <Btn
+                    label="Sicherungen"
+                    active={!!backups.warning}
+                    icon={ShieldCheck}
+                    onClick={() => dialog('Sicherungen')}
+                  />
+                )}
                 {nav === 'Bibliothek' && (
                   <Btn
                     label="Papierkorb"
@@ -868,9 +879,23 @@ function App() {
         />
       )}
       {modal === 'Drive' && <DriveDialog s={sync} close={close} />}
+      {modal === 'Sicherungen' && (
+        <Backups
+          status={backups}
+          reading={!!active}
+          close={close}
+          opened={async (id) => {
+            await open(id)
+            notice('Sicherung wiederhergestellt.')
+          }}
+        />
+      )}
       {modal === 'Einstellungen' && (
         <Modal title="Einstellungen" close={close}>
           <div className="form">
+            <Btn icon={ShieldCheck} onClick={() => dialog('Sicherungen')}>
+              Sicherungen
+            </Btn>
             <Check label="Dunkle Oberfläche" original={false} on={dark} set={theme} />
             <DefaultDesk
               desk={desk}
@@ -997,6 +1022,11 @@ function App() {
           <FileUp />
           PDF oder Sicherung hier ablegen
         </div>
+      )}
+      {backups.warning && !modal && !msg && !busy && (
+        <Btn className="toast backupWarning" icon={ShieldCheck} onClick={() => dialog('Sicherungen')}>
+          Sicherung prüfen
+        </Btn>
       )}
       {msg && !modal && (
         <div role="status" className="toast" onClick={() => notice('')}>

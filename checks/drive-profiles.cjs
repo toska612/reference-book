@@ -70,6 +70,7 @@ async function sync(p, first = false) {
   const dialog = p.getByRole('dialog', { name: 'Google Drive' })
   await btn(p, first ? 'Verbinden und abgleichen' : 'Jetzt synchronisieren').click()
   await expect(dialog).toContainText('Synchronisiert · 0 lokale Änderungen', { timeout: 14000 })
+  await expect(dialog).toContainText('Letzter erfolgreicher Abgleich auf diesem Gerät')
   return dialog
 }
 ;(async () => {

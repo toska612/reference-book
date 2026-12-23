@@ -24,14 +24,15 @@ import java.util.concurrent.*;
 
 public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
-    private static final int PICK=11, WRITE=12, AUTH=13;
+    private static final int PICK=11, WRITE=12, AUTH=13, FOLDER=14;
     private static final String SCOPE="https://www.googleapis.com/auth/drive.appdata";
     private final Map<String,File> files=new ConcurrentHashMap<>();
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private WebView web;
     private ValueCallback<Uri[]> chooser;
     private File writing;
-    private Reply saveReply, authReply;
+    private Reply saveReply, authReply, folderReply;
+    private BackupFolder backups;
     private TextToSpeech tts;
     private boolean ready, fullscreen;
     private String speaking="";
@@ -40,6 +41,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        backups=new BackupFolder(this);
         web=new WebView(this);
         setContentView(web);
         web.setOnApplyWindowInsetsListener((view,insets)->{
@@ -122,6 +124,21 @@ public final class MainActivity extends Activity {
         String action=q.getString("action"),key=q.optString("handle");
         File file=files.get(key);
         switch(action){
+        case "chooseBackups":
+            if(folderReply!=null)throw new IOException();
+            folderReply=reply;
+            try{
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                        .addFlags(BackupFolder.FLAGS|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),FOLDER);
+            }catch(Exception e){folderReply=null;throw e;}
+            return;
+        case "retireBackup": case "backup":
+            boolean retire=action.equals("retireBackup");
+            if(!retire && file==null)throw new IOException();
+            io.execute(()->{
+                try{backups.store(q,retire?null:file);reply.ok("");}
+                catch(Exception e){reply.error("Sicherungsordner, Berechtigung und freien Speicher prüfen.");}
+            });return;
         case "begin":{
             String id=UUID.randomUUID().toString();
             File dir=new File(getCacheDir(),"exports");
@@ -207,6 +224,14 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
+        if(request==FOLDER && folderReply!=null){
+            Reply reply=folderReply;folderReply=null;
+            if(uri==null){reply.ok("");return;}
+            io.execute(()->{
+                try{reply.ok(backups.choose(uri));}
+                catch(Exception e){reply.error("Bitte einen beschreibbaren Ordner auswählen.");}
+            });return;
+        }
         if(request==PICK&&chooser!=null){chooser.onReceiveValue(uri==null?null:new Uri[]{uri});chooser=null;}
         if(request==AUTH)try{grant(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data));}catch(Exception e){authError();}
         if(request==WRITE&&saveReply!=null){

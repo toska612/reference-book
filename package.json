@@ -2,7 +2,7 @@
   "name": "buch-app",
   "productName": "Buch-App",
   "displayName": "+°ღ wiktoria¹⁷★",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "main": "mac/main.cjs",

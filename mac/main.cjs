@@ -31,6 +31,7 @@ const profile =
 require('node:fs').mkdirSync(profile, { recursive: true })
 app.setPath('userData', profile)
 app.setPath('sessionData', profile)
+const backups = require('./backups.cjs')(profile)
 app.setName(displayName)
 app.whenReady().then(() => {
   app.setAboutPanelOptions({ applicationName: displayName, applicationVersion: app.getVersion() })
@@ -93,6 +94,14 @@ ipcMain.handle('native', async (event, action, args) => {
     name = path.basename(args.name || 'Buch.pdf')
   if (action === 'token') return oauth.token(args)
   if (action === 'disconnect') return oauth.disconnect()
+  if (action === 'chooseBackups') {
+    const result = await dialog.showOpenDialog(win, {
+      title: 'Privaten Sicherungsordner wählen',
+      properties: ['openDirectory', 'createDirectory'],
+    })
+    return result.canceled ? '' : backups.choose(result.filePaths[0])
+  }
+  if (action === 'retireBackup') return backups.store(args)
   if (action === 'external' && /^https?:\/\//i.test(url)) return shell.openExternal(url)
   if (action === 'begin') {
     const key = randomUUID()
@@ -105,6 +114,9 @@ ipcMain.handle('native', async (event, action, args) => {
   const file = files.get(handle)
   if (!file) throw Error('Unbekannte Datei')
   switch (action) {
+    case 'backup':
+      if (file === 'share') throw Error('Ungültige Sicherungsdatei.')
+      return backups.store(args, file)
     case 'append':
       await fs.appendFile(file, Buffer.from(data, 'base64'), { mode: 0o600 })
       break
