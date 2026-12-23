@@ -267,6 +267,41 @@ test('einzelne Blätter auf derselben Seite auswählen, neu zuordnen und aus ein
   await expect(text(p)).toHaveValue('Privat')
 })
 
+test('Sammlung im Hauptmenü erst nach Bestätigung löschen und die Buchstelle behalten', async ({
+  page: p,
+}) => {
+  await load(p)
+  await add(p, 3, 'Blüte', 'Im Juni')
+  await btn(p, 'Lesezeichen hinzufügen').click()
+  await collect(p, 'Blütenzeit', [3, 5])
+  await fromHome(p, 'Sammlungen')
+  const remove = btn(p, 'Sammlung löschen · Blütenzeit')
+  await expect(btn(p, 'Sammlung als PDF · Blütenzeit')).toBeEnabled()
+  await remove.click()
+  const dialog = p.getByRole('dialog', { name: 'Sammlung löschen?' })
+  await expect(dialog).toContainText('Blütenzeit')
+  await expect(dialog).toContainText('2 Buchseiten')
+  await btn(p, 'Abbrechen').click()
+  await expect(remove).toBeVisible()
+  await p.setViewportSize({ width: 375, height: 812 })
+  await expect(remove).toBeInViewport({ ratio: 1 })
+  await remove.click()
+  await btn(p, 'Ja, löschen').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(p.locator('.libraryEntry')).toHaveCount(0)
+  await expect(p.getByText('Noch keine Sammlungen in diesem Buch.')).toBeVisible()
+  await p.setViewportSize({ width: 1366, height: 840 })
+  await p.reload()
+  await btn(p, 'Weiterlesen').click()
+  await expect(field(p, 'Buchseite')).toHaveValue('3')
+  await expect(p.locator('.sheetPane')).toHaveCount(0)
+  await expect(p.locator('[data-page="3"] .bookmarkBadge')).toBeVisible()
+  await btn(p, 'Notizblatt').click()
+  await expect(text(p)).toHaveValue('Im Juni')
+  await btn(p, 'Nächste Seite').click()
+  await expect(field(p, 'Buchseite')).toHaveValue('4')
+})
+
 test('Sammlungen exportiert nur gewählte Buchseiten in Buchreihenfolge mit Randkommentaren', async ({
   page: p,
 }) => {

@@ -12,6 +12,8 @@ Nach dem Import bleibt der Bücherstapel mit dem Vogelpaar neben [Zuletzt gelese
 
 Unter [**Sammlungen**](docs/Sammlungen-Buecher.png), [**Lesezeichen**](docs/Lesezeichen-Buecher.png) und [**Notizen**](docs/Notizen-Buecher.png) wählst du zuerst ein Buch. Unter dem Titel steht die Zahl der zugehörigen Einträge. Die Suche filtert zuerst die Buchtitel und nach der Auswahl die Einträge des Buchs. [**Alle Bücher**](docs/Notizen-Buch-Tablet.png) bringt dich zurück zur Auswahl.
 
+Die [Lesezeichen eines Buchs](docs/Lesezeichen-Buch.png) erscheinen in Seitenreihenfolge mit ihrer Farbe, ihrem Namen und der PDF-Seite. Ein Klick auf die Karte öffnet die Seite am oberen Rand. Über den Papierkorb rechts kannst du das Lesezeichen umbenennen oder nach Bestätigung entfernen.
+
 Mit **Bearbeiten** blendest du die Zeichenleiste ein oder aus. Das Notizblocksymbol rechts neben dem Lesezeichen öffnet das Blatt zur aktuellen Buchseite oder legt das erste Blatt an. Ein zweiter Klick schließt das Blatt und speichert den letzten Text.
 
 Unter **Bearbeiten → Sticker → Set** findest du die [Sticker für Buchseiten und Notizblätter](docs/Sticker-Voegel-SEVENTEEN.png). Wähle ein Motiv und tippe auf die gewünschte Stelle. [Auf dem Tablet](docs/Vogelsticker-Tablet.png) klappt die Auswahl nach dem Antippen des Motivs wieder zu. Ziehe an einer Ecke, um die Größe zu ändern. Mit dem Stern speicherst du einen Favoriten.
@@ -161,6 +163,8 @@ Gibt es mehrere Blätter auf einer Seite, sortiert die App sie nach Titel und ö
 Das kleine Symbol oben rechts auf der Buchseite öffnet und schließt ein einzelnes Blatt. Bei mehreren Blättern öffnet es links die [Auswahl für diese Seite](docs/Notizblaetter-Seite.png). **Bereich** steht auf **Aktuelle Seite**, **Art** auf **Notizblatt**. Das gilt auch für die angeklickte Hälfte einer Doppelseite. Ein erneuter Klick auf das Symbol mit der Anzahl setzt frühere Suchbegriffe und Farbfilter zurück.
 
 ### Seiten für ein Thema sammeln
+
+Im Hauptmenü unter **Sammlungen** findest du nach der Buchauswahl den [Papierkorb neben „Als PDF“](docs/Sammlungen-PDF-Auswahl.png). Prüfe den Namen der Sammlung und bestätige mit **Ja, löschen**. Buchseiten, Notizen, Markierungen, Lesezeichen und andere Sammlungen bleiben erhalten. War die gelöschte Sammlung zuletzt geöffnet, liest du an derselben Stelle im vollständigen Buch weiter.
 
 Klicke links unter [**Sammlungen**](docs/Sammlungen-Seitenleiste.png) auf den [Stift neben dem Namen](docs/Sammlung.png). Rechts neben der Liste öffnet sich die Bearbeitung. Du kannst im Buch weiterblättern, Text markieren und zeichnen. Auf einem [schmalen Tablet](docs/Sammlung-Tablet.png) nimmt die Karte den Platz der Liste ein. Die Symbole für Seiten, Notizen und Lesezeichen bleiben am Rand erreichbar. In sehr schmalen Fenstern liegt die Karte unter der Buchseite.
 

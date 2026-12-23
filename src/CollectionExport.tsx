@@ -67,7 +67,7 @@ export function CollectionExport({ book, collection, sheets }: Selection) {
           disabled={!collection.pages.length}
           onClick={open}
         >
-          Als PDF
+          <span>Als PDF</span>
         </Btn>
       )}
       {preview && <CollectionPreview selection={preview} close={() => show(undefined)} />}

@@ -1,7 +1,22 @@
 import { collectionPages, uid, type Collection, type Item, type Sheet } from './model'
-import { current, db, items, save, transaction } from './db'
+import { current, db, items, save, transaction, type Revision } from './db'
 
 type Selection = Pick<Collection, 'pages' | 'excludedSheets'>
+
+export function deleteCollection({ book, key, rev }: Revision) {
+  return transaction(async () => {
+    const head = await db.heads.get(key)
+    if (head?.book !== book || head.kind !== 'collection' || head.versions[0].rev !== rev)
+      throw Error('Die Sammlung hat sich inzwischen geändert. Bitte wähle sie erneut aus.')
+    if (head.versions.length > 1)
+      throw Error('Bitte kläre zuerst den Konflikt für diese Sammlung unter Google Drive.')
+    await save(book, key, null)
+    // Keep the reading position, but don't reopen the book with a deleted search scope.
+    const view = await db.views.get(book)
+    if (view?.collection === key)
+      await db.views.update(book, { collection: '', followSheets: false, sheet: '' })
+  })
+}
 
 export function sheetOrder(a: Item<Sheet>, b: Item<Sheet>) {
   return (

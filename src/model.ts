@@ -221,6 +221,7 @@ export const fresh = (width: number, tablet: boolean, outline = false): View => 
 })
 export const colors = ['#fa87ae', '#b199e9', '#79c8a9', '#ffab79', '#49323d', '#9e4768']
 export const bookmarkColor = colors[5]
+export const bookmarkOrder = (a: Bookmark, b: Bookmark) => a.page - b.page || a.y - b.y
 export const sheetDefaults = { paper: 'Punktiert', size: 16, font: 'Inter' }
 export const markerColors = [
   ['Rosa', colors[0]],

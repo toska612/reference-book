@@ -31,7 +31,7 @@ import { BookTrash } from './BookTrash'
 import { BookExtension } from './BookExtension'
 import { fileId, pageAnchor, pageNumber } from './pageOrder'
 import { activeFile } from './books'
-import { db, save, items, displayHeads, current, valueOf, type Local } from './db'
+import { db, save, items, displayHeads, current, valueOf, type Local, type Revision } from './db'
 import {
   type Book,
   type Item,
@@ -39,6 +39,7 @@ import {
   type Collection,
   type Bookmark as BookmarkData,
   type Sheet,
+  bookmarkOrder,
   fresh,
   scanDefaults,
   sheetDefaults,
@@ -50,7 +51,7 @@ import { bookBackground, defaultPatterns, readPatterns, type Desk } from './desk
 import { SectionArt } from './SectionArt'
 import { SheetCollections } from './SheetCollections'
 import { collectionCount, CollectionExport } from './CollectionExport'
-import { sheetOrder } from './collectionNotes'
+import { deleteCollection, sheetOrder } from './collectionNotes'
 import {
   Btn,
   Bow,
@@ -127,6 +128,7 @@ function App() {
     search(emptyFilter)
   }
   const [bookmark, confirmBookmark] = useState<{ id: string; book: string }>()
+  const [collectionToDelete, confirmCollection] = useState<Revision>()
   const [assignment, assign] = useState<{ book: Item<Book>; sheet: Item<Sheet> }>()
   const [modal, dialog] = useState(''),
     [msg, notice] = useState(''),
@@ -229,6 +231,19 @@ function App() {
       dialog('Fehler')
       notice(failure(e))
     } finally {
+      wait('')
+    }
+  }
+  async function removeCollection(target: Revision) {
+    if (busy) return
+    wait('Sammlung wird gelöscht …')
+    try {
+      await deleteCollection(target)
+      notice('Sammlung gelöscht.')
+    } catch (e) {
+      alertError(e)
+    } finally {
+      confirmCollection(undefined)
       wait('')
     }
   }
@@ -341,7 +356,7 @@ function App() {
   )
   const links =
     nav === 'Lesezeichen'
-      ? items<BookmarkData>(inBook, 'bookmark')
+      ? items<BookmarkData>(inBook, 'bookmark').sort(bookmarkOrder)
       : category === 'Sammlungen'
         ? items<Collection>(inBook, 'collection')
         : items<Sheet>(inBook, 'sheet').sort(sheetOrder)
@@ -708,8 +723,8 @@ function App() {
                         return (
                           <div key={a.id} className="row libraryEntry">
                             <Btn
-                              icon={navigation[nav]}
-                              className={a.kind === 'bookmark' ? 'entry' : 'entry sheetEntry'}
+                              icon={a.kind === 'bookmark' ? undefined : navigation[nav]}
+                              className="entry sheetEntry"
                               onClick={() =>
                                 open(
                                   id,
@@ -732,28 +747,39 @@ function App() {
                                 )
                               }
                             >
-                              {a.kind === 'bookmark' ? (
-                                <>
-                                  {name.slice(0, 80)}
-                                  <i />
-                                  <small>{b.title}</small>
-                                </>
-                              ) : (
-                                <span>
-                                  {name}
-                                  <small>
-                                    {a.kind === 'sheet'
-                                      ? b.title + ' · PDF-Seite ' + a.page
-                                      : collectionCount(a)}
-                                  </small>
-                                  {description && (
-                                    <span className="collectionSummary">{description}</span>
-                                  )}
-                                </span>
+                              {a.kind === 'bookmark' && (
+                                <Bookmark
+                                  style={{ color: a.color }}
+                                  fill="currentColor"
+                                  aria-hidden="true"
+                                />
                               )}
+                              <span>
+                                {name}
+                                <small>
+                                  {a.kind === 'collection'
+                                    ? collectionCount(a)
+                                    : (a.kind === 'sheet' ? b.title + ' · ' : '') +
+                                      'PDF-Seite ' +
+                                      a.page}
+                                </small>
+                                {description && <span className="collectionSummary">{description}</span>}
+                              </span>
                               <ChevronRight size={16} />
                             </Btn>
-                            {a.kind === 'collection' && <CollectionExport book={b} collection={a} />}
+                            {a.kind === 'collection' && (
+                              <>
+                                <CollectionExport book={b} collection={a} />
+                                <Btn
+                                  className="shelfDelete"
+                                  icon={Trash2}
+                                  label={'Sammlung löschen · ' + name}
+                                  onClick={() =>
+                                    confirmCollection(inBook.find((h) => h.key === a.id)?.versions[0])
+                                  }
+                                />
+                              </>
+                            )}
                             {a.kind === 'sheet' && (
                               <Btn
                                 icon={Layers}
@@ -763,6 +789,7 @@ function App() {
                             )}
                             {a.kind === 'bookmark' && (
                               <Btn
+                                className="shelfDelete"
                                 label={'Lesezeichen entfernen · ' + name}
                                 icon={Trash2}
                                 onClick={() => confirmBookmark({ id: a.id, book: id })}
@@ -795,6 +822,32 @@ function App() {
         />
       )}
       {assignment && <SheetCollections {...assignment} close={() => assign(undefined)} />}
+      {collectionToDelete?.value?.kind === 'collection' && (
+        <Modal title="Sammlung löschen?" close={() => confirmCollection(undefined)}>
+          <div className="form">
+            <div className="row sheetInfo">
+              <Layers size={21} />
+              <div>
+                <strong>{collectionToDelete.value.name}</strong>
+                <small>{collectionCount(collectionToDelete.value)}</small>
+              </div>
+            </div>
+            <p>Alle Buchseiten, Notizen, Markierungen und Lesezeichen bleiben erhalten.</p>
+            <div className="row wrap">
+              <Btn onClick={() => confirmCollection(undefined)}>Abbrechen</Btn>
+              <i />
+              <Btn
+                className="primary"
+                icon={Trash2}
+                disabled={!!busy}
+                onClick={() => removeCollection(collectionToDelete)}
+              >
+                Ja, löschen
+              </Btn>
+            </div>
+          </div>
+        </Modal>
+      )}
       {bookmark && (
         <BookmarkRemoval
           ids={[bookmark.id]}

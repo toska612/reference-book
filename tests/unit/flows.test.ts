@@ -25,6 +25,7 @@ import { A4, sheetSlices, usedSections } from '../../src/sheetLayout'
 import { reconcile, Drive, type Remote } from '../../src/sync'
 import {
   styleFor,
+  fresh,
   collectionPages,
   type Collection,
   range,
@@ -39,7 +40,7 @@ import {
 } from '../../src/model'
 import { extract, label, matches, suggestions, defaultSearch } from '../../src/text'
 import { plan, type PrintOptions } from '../../src/reportPlan'
-import { assignSheet, collectionSheets } from '../../src/collectionNotes'
+import { assignSheet, collectionSheets, deleteCollection } from '../../src/collectionNotes'
 import { readFileSync } from 'node:fs'
 
 const file = new Blob([new Uint8Array(readFileSync('test-results/samples/Text.pdf'))], {
@@ -398,6 +399,33 @@ test('individual sheet links are local to a collection and survive sync and arch
   await reset()
   await restore(snapshot)
   await check()
+})
+test('deleting a collection checks the confirmed revision and clears only its active view', async () => {
+  const topic: Collection = { kind: 'collection', name: 'Wiese', pages: [3] }
+  const old = await save(id, 'topic', topic)
+  const changed = await save(id, 'topic', { ...topic, pages: [3, 5] })
+  const other = await save(id, 'other', topic)
+  const note = await save(id, 'note', sheet)
+  const view = {
+    ...fresh(1200, false),
+    id,
+    page: 3,
+    collection: 'topic',
+    sheet: 'note',
+    followSheets: true,
+  }
+  await db.views.put(view)
+  await expect(deleteCollection(old)).rejects.toThrow('geändert')
+  await expect(deleteCollection(note)).rejects.toThrow('geändert')
+  await expect(deleteCollection({ ...changed, book: 'another' })).rejects.toThrow('geändert')
+  await deleteCollection(other)
+  expect(await db.views.get(id)).toEqual(view)
+  expect(current(await db.heads.get('topic'))).toEqual(changed.value)
+  await deleteCollection(changed)
+  expect(current(await db.heads.get('topic'))).toBeNull()
+  expect(current(await db.heads.get('note'))).toEqual(sheet)
+  expect(await db.views.get(id)).toEqual({ ...view, collection: '', sheet: '', followSheets: false })
+  expect(await db.pending.where('key').equals('topic').first()).toMatchObject({ book: id, value: null })
 })
 test('removing the final page preserves the collection, its description and the original notes', async () => {
   const topic: Collection = {

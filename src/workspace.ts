@@ -25,6 +25,7 @@ import {
   styleFor,
   sheetDefaults,
   bookmarkColor,
+  bookmarkOrder,
   uid,
   clamp,
 } from './model'
@@ -216,7 +217,7 @@ export function useReader(props: ReaderProps) {
   }, [following, stored, allSheets, v.sheet, followedId])
   const [deleteSheetId, setDeleteSheetId] = useState('')
   const sheetToDelete = sheets.find((s) => s.id === deleteSheetId)
-  const bookmarks = items<Bookmark>(live, 'bookmark').sort((a, b) => a.page - b.page || a.y - b.y)
+  const bookmarks = items<Bookmark>(live, 'bookmark').sort(bookmarkOrder)
   const pageBookmarks = bookmarks.filter((b) => b.page === v.page)
   const [bookmarkIds, setBookmarkIds] = useState<string[]>([])
   const [newBookmarkId, setNewBookmarkId] = useState('')

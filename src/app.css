@@ -2661,6 +2661,17 @@ pre {
   }
 }
 @media (max-width: 500px) {
+  .sectionBanner:has(.backToBooks) + .section {
+    margin-block: 24px 16px;
+    row-gap: 12px;
+  }
+  .sectionBanner:has(.backToBooks) + .section .searchbox {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .searchbox input {
+    flex: 1;
+  }
   .recent {
     display: grid;
     grid-template-columns: 35% minmax(0, 1fr);
@@ -3146,12 +3157,26 @@ pre {
   flex: 1;
   min-width: 0;
 }
-.collectionPdf {
+.collectionPdf,
+button.shelfDelete {
   flex: none;
   min-height: 44px;
   background: var(--soft);
   color: var(--rose);
   border: 1px solid var(--line);
+}
+button.shelfDelete {
+  min-width: 44px;
+}
+@media (hover: hover) {
+  .libraryEntry > button:hover {
+    border-color: var(--rose);
+    background: var(--soft);
+  }
+  .libraryEntry > button.shelfDelete:hover,
+  .libraryEntry > button.collectionPdf:hover {
+    background: var(--blush);
+  }
 }
 .libraryEntry .sheetEntry {
   flex-direction: row;
@@ -3169,6 +3194,7 @@ pre {
 }
 .sheetEntry > span {
   flex: 1;
+  min-width: 0;
   font-weight: 600;
 }
 .sheetEntry .previewLink {
@@ -3180,6 +3206,17 @@ pre {
   opacity: 0.8;
 }
 @media (max-width: 600px) {
+  .libraryEntry .sheetEntry {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .collectionPdf {
+    width: 44px;
+    padding: 0;
+  }
+  .collectionPdf > span {
+    display: none;
+  }
   .libraryEntry .exportEntry {
     display: grid;
     grid-template-columns: 40px minmax(0, 1fr);

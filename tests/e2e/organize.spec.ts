@@ -219,6 +219,40 @@ test('Notizblatt löschen bestätigt genau ein Blatt mit seinen Stickern und erl
   expect(await stored(p, 'mark')).toHaveLength(0)
 })
 
+test('Lesezeichen im Hauptmenü zeigen Farbe, Namen und PDF-Seite in Buchreihenfolge', async ({
+  page: p,
+}) => {
+  await load(p)
+  for (const [page, name] of [
+    [5, 'Späte Blüte'],
+    [2, 'Wiesenklee'],
+  ] as const) {
+    await pageNo(p, page)
+    await btn(p, 'Lesezeichen hinzufügen').click()
+    const entry = p.locator('.sidebar .newBookmark')
+    await expect(entry.locator('.bookmarkPage')).toHaveText(String(page))
+    const input = entry.getByLabel('Umbenennen')
+    await input.fill(name)
+    await input.blur()
+    await expect(entry).toContainText(name)
+    await entry.getByLabel('Lesezeichenfarbe', { exact: true }).fill('#855d9a')
+  }
+  await btn(p, 'Bibliothek').click()
+  await btn(p, 'Lesezeichen').click()
+  await p.locator('.cards .book').click()
+  const rows = p.locator('.libraryEntry .entry')
+  await expect(rows.locator('small')).toHaveText(['PDF-Seite 2', 'PDF-Seite 5'])
+  await expect(rows.first()).toHaveCSS('flex-direction', 'row')
+  await expect(rows.first()).toHaveCSS('text-align', 'left')
+  await expect(rows.first().locator('svg').first()).toHaveCSS('fill', 'rgb(133, 93, 154)')
+  await btn(p, 'Lesezeichen entfernen · Wiesenklee').click()
+  await btn(p, 'Abbrechen').click()
+  await field(p, 'Bibliothek durchsuchen').fill('Späte')
+  await expect(rows).toHaveCount(1)
+  await rows.click()
+  await expect(field(p, 'Buchseite')).toHaveValue('5')
+})
+
 test('Am Seitenrand ein einzelnes oder ausgewähltes Lesezeichen umbenennen', async ({ page: p }) => {
   await load(p)
   await btn(p, 'Lesezeichen hinzufügen').click()
