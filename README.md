@@ -32,7 +32,9 @@ Für ein einzelnes Motiv wählst du im selben Fenster [**Sticker löschen**](doc
 
 Der Schriftzug wechselt in Bibliothek und Buchansicht mit dem App-Design zwischen [Altrosa auf Creme](docs/Kopfzeile-hell.png) und [hellem Rosa im Dunkelmodus](docs/Kopfzeile-dunkel.png). Den Dunkelmodus findest du unter **Einstellungen → Dunkle Oberfläche**.
 
-Im hellen Modus umgeben feine rosa Schleifen und goldene Sterne auf Creme und Rosé die Buchseiten. Im Dunkelmodus ist der Hintergrund kakaobraun. Hast du für ein Buch eine eigene Hintergrundfarbe gewählt, bleibt sie erhalten. Mit **Scan → Hintergrund zurücksetzen** folgt der Hintergrund wieder dem hellen oder dunklen Design. Das Papier der PDF und deiner Notizblätter bleibt unverändert.
+Unter **Einstellungen → PDF-Hintergrund** wählst du den Standard für die [helle](docs/Hintergrund-hell.png) und die [dunkle Oberfläche](docs/Hintergrund-dunkel.png) getrennt. Schalte dafür **Dunkle Oberfläche** ein oder aus und tippe auf ein Vorschaubild. **Schlicht** zeigt eine einfarbige Fläche ohne Muster oder Verlauf. Außerdem stehen **Schleifen**, **Rosen**, **Blumenwiese**, **Vichy-Karo** und **Mondlicht** zur Wahl.
+
+Für ein einzelnes Buch öffnest du **Ansicht → PDF-Hintergrund** oder **Scan → PDF-Hintergrund**. Dort wählst du ein Motiv oder über das Farbfeld eine eigene Farbe. Der runde Pfeil hebt die Buchauswahl für den aktuellen Modus auf. Dann gilt wieder dein Standard auf diesem Gerät. Früher eingestellte Buchfarben bleiben erhalten. Die Auswahl ändert nur den Bereich um die Seiten. PDF, Notizpapier und Export bleiben unverändert.
 
 ## Schrift und Handschrift
 
@@ -148,7 +150,7 @@ Der linke Reiter [**Notizen**](docs/Notizen-Seitenleiste.png) öffnet sich mit *
 
 Mit einem Klick auf den Titel öffnest du das Blatt. Rechts neben der Seitenzahl kannst du es über das Ebenensymbol einer Sammlung zuordnen oder mit dem Papierkorb nach Bestätigung löschen.
 
-Mit [**Mitblättern**](docs/Mitblaettern.png) neben **Text** und **Stift** wechselt das rechte Notizfenster beim Scrollen und Blättern zur aktuellen Buchseite. Im ganzen Buch schaltest du das selbst ein. In Sammlungen ist es beim Öffnen bereits aktiv. Ein zweiter Klick hält das angezeigte Blatt fest. Mit **×** beendest du das Mitblättern und schließt das Fenster.
+Mit dem [**Kettensymbol**](docs/Mitblaettern.png) neben **Text** und **Stift** schaltest du das Mitblättern ein. Wenn das Symbol rosa hinterlegt ist, folgt das rechte Notizfenster der aktuellen Buchseite. In Sammlungen ist das beim Öffnen bereits aktiv. Ein zweiter Klick hält das angezeigte Blatt fest. Mit **×** beendest du das Mitblättern und schließt das Fenster.
 
 Gibt es mehrere Blätter auf einer Seite, sortiert die App sie nach Titel und öffnet das erste. Im linken Reiter **Notizen** ist es rosa markiert. Du kannst dort oder über die Auswahlliste im Notizfenster ein anderes Blatt wählen. Die Markierung wechselt mit. Auf Seiten ohne Blatt kannst du eines anlegen oder einfach weiterlesen.
 

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="154" height="132" viewBox="0 0 154 132">
+  <defs>
+    <ellipse id="petal" cy="-5.5" rx="2.1" ry="4.8" fill="#fffdf3" stroke="#cca776" stroke-width=".55"/>
+    <g id="flower" opacity=".64">
+      <use href="#petal"/><use href="#petal" transform="rotate(45)"/>
+      <use href="#petal" transform="rotate(90)"/><use href="#petal" transform="rotate(135)"/>
+      <use href="#petal" transform="rotate(180)"/><use href="#petal" transform="rotate(225)"/>
+      <use href="#petal" transform="rotate(270)"/><use href="#petal" transform="rotate(315)"/>
+      <circle r="3.3" fill="#efbc5c" stroke="#c98e55" stroke-width=".7"/>
+      <circle cx="-1" cy="-1" r="1" fill="#fff0b3"/>
+    </g>
+    <g id="sprig" fill="#97b191" stroke="#829f82" stroke-width=".75" opacity=".67">
+      <path d="M-6 8Q-1 2 2-3Q8-7 6-11Q0-9 2-3M-2 2Q-8 1-6-6Q-1-4-2 2M-4 5Q-1 0 7 2Q4 7-4 5"/>
+    </g>
+  </defs>
+  <use href="#flower" transform="translate(28 29) rotate(11)"/>
+  <use href="#flower" transform="translate(105 95) rotate(-10) scale(.85)"/>
+  <use href="#sprig" transform="translate(105 29)"/>
+  <use href="#sprig" transform="translate(28 95) rotate(-67) scale(.9)"/>
+  <g fill="#d5aa62" opacity=".48">
+    <circle cx="66" cy="62" r="1.4"/><circle cx="143" cy="62" r="1.4"/>
+    <circle cx="66" cy="128" r="1.4"/><circle cx="143" cy="128" r="1.4"/>
+  </g>
+</svg>

@@ -122,6 +122,110 @@ test('Kartengestaltung einzeln und gemeinsam zurücksetzen, auch bei sofortigem 
     })
 })
 
+test('PDF-Hintergründe wechseln je Buch und Oberfläche und folgen nach Zurücksetzen wieder dem Standard', async ({
+  page: p,
+}) => {
+  await p.goto('/')
+  const desk = p.locator('.document')
+  const dark = field(p, 'Dunkle Oberfläche')
+  const current = p.locator('.deskChoices button[aria-pressed=true]')
+  await btn(p, 'Einstellungen').click()
+  await expect(current).toHaveText('Schleifen')
+  await btn(p, 'Rosen').click()
+  await dark.check()
+  await expect(current).toHaveText('Schleifen')
+  await btn(p, 'Mondlicht').click()
+  await dark.uncheck()
+  await expect(current).toHaveText('Rosen')
+  await btn(p, 'Schließen').click()
+  await load(p)
+  const image = () => desk.evaluate((el) => getComputedStyle(el).backgroundImage)
+  const roses = await image()
+  const size = await page(p).boundingBox()
+  await btn(p, 'Ansicht').click()
+  await btn(p, 'PDF-Hintergrund').click()
+  await expect(current).toHaveText('Rosen')
+  const images = new Set<string>()
+  for (const name of ['Rosen', 'Schleifen', 'Vichy-Karo', 'Blumenwiese', 'Mondlicht', 'Schlicht']) {
+    await btn(p, name).click()
+    await expect(current).toHaveText(name)
+    images.add(await image())
+  }
+  expect(images.size).toBe(6)
+  await expect(desk).toHaveCSS('background-image', 'none')
+  await expect(desk).toHaveCSS('background-color', 'rgb(243, 235, 233)')
+  await btn(p, 'Fertig').click()
+  expect(await page(p).boundingBox()).toEqual(size)
+  const changeMode = async (on: boolean) => {
+    await btn(p, 'Menü').click()
+    await btn(p, 'Einstellungen').click()
+    await dark.setChecked(on)
+    await btn(p, 'Schließen').click()
+  }
+  await changeMode(true)
+  await btn(p, 'Scananzeige').click()
+  await btn(p, 'PDF-Hintergrund').click()
+  await expect(current).toHaveText('Mondlicht')
+  await btn(p, 'Schlicht').click()
+  await expect(desk).toHaveCSS('background-image', 'none')
+  await expect(desk).toHaveCSS('background-color', 'rgb(59, 48, 46)')
+  await field(p, 'Hintergrund').fill('#203948')
+  await expect(current).toHaveCount(0)
+  await btn(p, 'Fertig').click()
+  await btn(p, 'Bibliothek').click()
+  await p.reload()
+  await btn(p, 'Weiterlesen').click()
+  await expect(desk).toHaveCSS('background-color', 'rgb(32, 57, 72)')
+  await changeMode(false)
+  await expect(desk).toHaveCSS('background-image', 'none')
+  await btn(p, 'Scananzeige').click()
+  await btn(p, 'Hintergrund zurücksetzen').click()
+  await expect(desk).toHaveCSS('background-image', roses)
+  await btn(p, 'Fertig').click()
+  await changeMode(true)
+  await expect(desk).toHaveCSS('background-color', 'rgb(32, 57, 72)')
+  await btn(p, 'Bibliothek').click()
+  await load(p, 'Scan')
+  await btn(p, 'Scananzeige').click()
+  await btn(p, 'PDF-Hintergrund').click()
+  await expect(current).toHaveText('Mondlicht')
+  await expect(btn(p, 'Hintergrund zurücksetzen')).toBeDisabled()
+})
+
+test('Auf schmalen Geräten sind alle Vorschaubilder und der Reset per Touch erreichbar', async ({
+  browser,
+}) => {
+  const p = await browser.newPage({
+    viewport: { width: 375, height: 812 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  try {
+    await p.goto('/')
+    await btn(p, 'Einstellungen').tap()
+    const choices = p.locator('.deskChoices button')
+    await expect(choices).toHaveCount(6)
+    for (const tile of await choices.all()) {
+      await expect(tile).toBeInViewport({ ratio: 1 })
+      await expect(tile.locator('.deskSample')).toBeVisible()
+    }
+    await btn(p, 'Vichy-Karo').tap()
+    await expect(btn(p, 'Vichy-Karo')).toHaveAttribute('aria-pressed', 'true')
+    await btn(p, 'PDF-Hintergrund zurücksetzen').tap()
+    await expect(btn(p, 'Schleifen')).toHaveAttribute('aria-pressed', 'true')
+    await btn(p, 'Schließen').tap()
+    await load(p)
+    await btn(p, 'Scananzeige').tap()
+    await btn(p, 'PDF-Hintergrund').tap()
+    await btn(p, 'Schlicht').tap()
+    await expect(p.locator('.document')).toHaveCSS('background-image', 'none')
+    await btn(p, 'Hintergrund zurücksetzen').tap()
+    await expect(p.locator('.document')).toHaveCSS('background-image', /radial-gradient/)
+  } finally {
+    await p.close()
+  }
+})
+
 test('Marker, Scananzeige, Lesezeichen und Notizblatt kehren zu den Standardwerten zurück', async ({
   page: p,
 }) => {

@@ -59,6 +59,7 @@ import { stickerLibrary } from './stickers'
 import { collectionSheets, sheetOrder } from './collectionNotes'
 import { alertError, pause, usePref, type Notice } from './ui'
 import { tablet, speech } from './native'
+import type { Desk } from './desks'
 
 type Change = { id: string } & (
   | { style?: false; old: Value | null; next: Value | null }
@@ -86,7 +87,7 @@ export type ModalName =
   | 'tabs'
   | ''
 export type ReaderProps = {
-  deskColor: string
+  desk: Desk
   manageSheet: (sheet: Item<Sheet>) => void
   noteFont: string
   setNoteFont: (font: string) => void

@@ -158,6 +158,7 @@ export type View = {
   light: string
   dark: string
   bg: string
+  backgrounds?: Partial<Record<'light' | 'dark', string>>
   links: boolean
   bars: boolean
   controls: boolean

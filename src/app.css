@@ -1524,24 +1524,43 @@ footer.strip .sheetZoom input {
   overscroll-behavior: contain;
   overflow-anchor: none;
 }
+.app {
+  --desk-plain: var(--desk);
+  --desk-bows:
+    url('./desk-light.svg') left top / 176px 152px,
+    radial-gradient(ellipse at 50% 0%, #fffaf0, #f8e4e89c 90%), var(--desk);
+  --desk-roses: url('./desk-roses.svg'), linear-gradient(130deg, #fdf2ed, #f8e3e7 65%, #faedec);
+  --desk-meadow: url('./desk-meadow.svg'), radial-gradient(ellipse at top, #f8f7e9, #deeadd);
+  --desk-moon: url('./desk-moon.svg'), linear-gradient(155deg, #e1e6f4, #eee6f4 60%, #fae9ec);
+  --desk-check: #d986952b;
+  --desk-thread: #fffaf3a1;
+  --desk-cloth: #fff7ee;
+  --desk-gingham:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 7px,
+      var(--desk-thread) 7px 8px,
+      transparent 8px 32px
+    ),
+    repeating-linear-gradient(transparent 0 7px, var(--desk-thread) 7px 8px, transparent 8px 32px),
+    repeating-linear-gradient(90deg, var(--desk-check) 0 15px, transparent 15px 32px),
+    repeating-linear-gradient(var(--desk-check) 0 15px, transparent 15px 32px), var(--desk-cloth);
+}
+.app.dark {
+  --desk-bows:
+    url('./desk.svg') center top / 176px 152px,
+    radial-gradient(ellipse at 50% 0%, #efb6a51a, transparent 80%), var(--desk);
+  --desk-roses: url('./desk-roses.svg'), linear-gradient(130deg, #492e38, #35232d 65%, #402d33);
+  --desk-meadow: url('./desk-meadow.svg'), radial-gradient(ellipse at top, #344540, #212e2e);
+  --desk-moon: url('./desk-moon.svg'), linear-gradient(155deg, #20283e, #34304a 60%, #453244);
+  --desk-check: #ca81952e;
+  --desk-thread: #ffddc51a;
+  --desk-cloth: #372530;
+}
 .document {
-  background-color: var(--desk);
+  background: var(--desk-fill);
   /* At page fit a disappearing scrollbar must not move the text under the cursor. */
   scrollbar-gutter: stable;
-}
-.app:not(.dark) .document,
-.app:not(.dark) .readingText {
-  background:
-    url('./desk-light.svg') left top / 176px 152px,
-    radial-gradient(ellipse at 50% 0%, #fffaf0, #f8e4e89c 90%),
-    var(--desk);
-}
-.dark .document,
-.dark .readingText {
-  background:
-    url('./desk.svg') center top / 176px 152px,
-    radial-gradient(ellipse at 50% 0%, #efb6a51a, transparent 80%),
-    var(--desk);
 }
 .dark .document .surface[data-page] {
   box-shadow: 0 4px 18px #120a0b55;
@@ -1845,13 +1864,9 @@ button.pageBadge {
 .sheetPane:not(.big) .sheetAdd {
   grid-area: 2 / 1 / 3 / 3;
 }
-.followSheets {
+.followSheets.icon {
   min-width: 44px;
-  min-height: 44px;
-  padding-inline: 8px;
-  gap: 5px;
-  white-space: nowrap;
-  color: var(--rose);
+  height: 44px;
 }
 .followSheets.active {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose) 35%, transparent);
@@ -1881,18 +1896,9 @@ button.pageBadge {
     gap: 4px;
   }
 }
-@container sheet (max-width: 370px) {
+@container sheet (max-width: 274px) {
   .sheetTools svg {
     display: none;
-  }
-}
-@container sheet (max-width: 315px) {
-  .sheetAdd .followSheets svg {
-    display: none;
-  }
-  .sheetAdd .followSheets {
-    font-size: 13px;
-    padding-inline: 4px;
   }
 }
 .sheetPane.big > .setting,
@@ -2894,6 +2900,101 @@ pre {
 .scanModes button {
   flex: 1;
 }
+.deskPicker {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.deskPicker small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 400;
+}
+.deskToggle {
+  flex: 1;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 5px;
+  font-size: 13px;
+}
+.deskToggle > svg {
+  margin-left: auto;
+  color: var(--rose);
+}
+.deskToggle[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.deskPicker input[type='color'] {
+  width: 44px;
+  height: 44px;
+}
+.deskChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.deskChoices button {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 4px 4px 7px;
+  gap: 6px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  background: var(--white);
+}
+.deskChoices button:hover,
+.deskChoices button.active {
+  border-color: var(--rose);
+}
+.deskChoices button.active {
+  background: var(--blush);
+  font-weight: 600;
+}
+.deskChoices svg {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  width: 22px;
+  height: 22px;
+  padding: 4px;
+  color: var(--paper);
+  background: var(--rose);
+  border-radius: 50%;
+}
+.deskSample {
+  position: relative;
+  overflow: hidden;
+  border-radius: 7px;
+  height: 70px;
+}
+.deskSample::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 150%;
+  height: 150%;
+  transform: scale(0.666667);
+  transform-origin: top left;
+  background: var(--desk-fill);
+  background-position: left top;
+}
+.deskToggle .deskSample {
+  width: 54px;
+  height: 38px;
+  border: 1px solid var(--line);
+}
+@media (max-width: 410px) {
+  .deskChoices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .deskToggle .deskSample {
+    display: none;
+  }
+}
 .scanHint {
   background: var(--soft);
   padding: 12px 15px;
@@ -3386,7 +3487,7 @@ img.sectionArt {
   min-height: 0;
   overflow: auto;
   position: relative;
-  background: var(--well);
+  background: var(--desk-fill);
   padding: 22px;
   overscroll-behavior: contain;
   overflow-anchor: none;

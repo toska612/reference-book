@@ -6,7 +6,6 @@ import {
   clamp,
   geometry,
   rows,
-  scanDefaults,
   sheetDefaults,
   type Box,
   type Size,
@@ -231,7 +230,6 @@ export function Document({ r }: { r: Workspace }) {
     <div
       ref={ref}
       className={'document ' + (v.bars ? '' : 'noBars')}
-      style={{ background: v.bg === scanDefaults().bg ? undefined : v.bg }}
       onScroll={(e) => {
         const y = e.currentTarget.scrollTop
         setTop(y)
@@ -410,9 +408,7 @@ export function SheetPane({ r }: { r: Workspace }) {
       label="Mitblättern"
       aria-description="Beim Seitenwechsel das passende Notizblatt anzeigen"
       onClick={r.toggleFollowSheets}
-    >
-      <span>Mitblättern</span>
-    </Btn>
+    />
   )
   return (
     <aside

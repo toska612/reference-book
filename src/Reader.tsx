@@ -67,6 +67,8 @@ import {
 } from './ui'
 import { BookmarkRemoval } from './BookmarkRemoval'
 import { Document, SheetPane } from './Document'
+import { BookDesk, deskStyle } from './DeskPicker'
+import { bookBackground, changeBackground } from './desks'
 import { sheetZoomRange } from './sheetLayout'
 import { filters } from './Surface'
 import { DirectoryPanel } from './DirectoryPanel'
@@ -308,7 +310,10 @@ export function Reader(props: ReaderProps) {
     )
   const hidden = r.focus || r.presentation
   return (
-    <div className={'reader ' + (tablet ? 'tablet ' : '') + (hidden ? 'focused' : '')}>
+    <div
+      className={'reader ' + (tablet ? 'tablet ' : '') + (hidden ? 'focused' : '')}
+      style={deskStyle(bookBackground(v, r.desk.mode) ?? r.desk.pattern)}
+    >
       {!hidden && (
         <>
           <header className="mainbar strip">
@@ -914,6 +919,7 @@ function ScanControls({ r }: { r: Workspace }) {
   const turn = (d: number) => update({ rotate: (v.rotate + d + 360) % 360 })
   return (
     <>
+      <BookDesk r={r} />
       <Field
         label="Zoom"
         original={original.zoom}
@@ -999,13 +1005,7 @@ function ScanControls({ r }: { r: Workspace }) {
           />
         </div>
       )}
-      <ColorField
-        label="Hintergrund"
-        original={r.deskColor}
-        value={v.bg === original.bg ? r.deskColor : v.bg}
-        set={(bg) => update({ bg: bg === r.deskColor ? original.bg : bg })}
-      />
-      <Btn icon={RotateCcw} onClick={() => update(original)}>
+      <Btn icon={RotateCcw} onClick={() => update({ ...original, ...changeBackground(v, r.desk.mode) })}>
         Originaldarstellung
       </Btn>
 
@@ -1032,6 +1032,7 @@ function ViewDialog({ r }: { r: Workspace }) {
             r.timer(0)
             update({
               ...scanDefaults(),
+              ...changeBackground(v, r.desk.mode),
               layout,
               manual,
               gap,

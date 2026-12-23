@@ -45,6 +45,8 @@ import {
 } from './model'
 import { importPDF, loadPDF, type PDF } from './pdf'
 import { Reader, KeySettings } from './Reader'
+import { DefaultDesk, deskStyle } from './DeskPicker'
+import { bookBackground, defaultPatterns, isPattern, type Desk } from './desks'
 import { SectionArt } from './SectionArt'
 import { SheetCollections } from './SheetCollections'
 import { collectionCount, CollectionExport } from './CollectionExport'
@@ -107,7 +109,13 @@ function App() {
     [closed, remember] = usePref<string[]>('closed', [])
   const [dark, theme] = usePref('dark', false),
     [reduced, motion] = usePref('motion', false)
-  const deskColor = dark ? '#3b302e' : scanDefaults().bg
+  const [patterns, setPatterns] = usePref('desk-patterns', defaultPatterns)
+  const mode = dark ? 'dark' : 'light'
+  const desk: Desk = {
+    mode,
+    color: dark ? '#3b302e' : scanDefaults().bg,
+    pattern: isPattern(patterns?.[mode]) ? patterns[mode] : defaultPatterns[mode],
+  }
   const [noteSize, setSize] = usePref('noteSize', sheetDefaults.size)
   const [noteFont, setFont] = usePref('noteFont', sheetDefaults.font)
   const [active, session] = useState<Session>(),
@@ -345,10 +353,12 @@ function App() {
       ].join(' '),
     ),
   )
+  const extensionView = extending && chosenBook && views.find((v) => v.id === chosenBook.id)
+  const background = extensionView ? bookBackground(extensionView, mode) : undefined
   return (
     <div
       className={'app ' + (dark ? 'dark ' : '') + (reduced ? 'reduced ' : '') + (tablet ? 'tablet' : '')}
-      style={{ '--desk': deskColor } as CSSProperties}
+      style={{ '--desk': desk.color, ...deskStyle(background ?? desk.pattern) } as CSSProperties}
       onDragOver={(e) => {
         if (extending) {
           e.preventDefault()
@@ -401,7 +411,7 @@ function App() {
           <Reader
             key={active.pdf.loadingTask.docId}
             book={book}
-            deskColor={deskColor}
+            desk={desk}
             noteFont={noteFont}
             setNoteFont={setFont}
             noteSize={noteSize}
@@ -797,6 +807,10 @@ function App() {
         <Modal title="Einstellungen" close={close}>
           <div className="form">
             <Check label="Dunkle Oberfläche" original={false} on={dark} set={theme} />
+            <DefaultDesk
+              desk={desk}
+              choose={(pattern) => setPatterns({ ...patterns, [mode]: pattern })}
+            />
             <Check label="Bewegung reduzieren" original={false} on={reduced} set={motion} />
             <FontField
               label="Neue Notizblätter · Schrift"
@@ -816,6 +830,7 @@ function App() {
               label="Oberfläche und Blattschrift"
               reset={() => {
                 theme(false)
+                setPatterns(defaultPatterns)
                 motion(false)
                 setFont(sheetDefaults.font)
                 setSize(sheetDefaults.size)

@@ -3,7 +3,22 @@ import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { db, save, hash, items } from '../../src/db'
-import { geometry, styleFor, type Mark } from '../../src/model'
+import { geometry, scanDefaults, styleFor, type Mark } from '../../src/model'
+import { bookBackground, changeBackground } from '../../src/desks'
+
+test('Alte Buchfarben gelten in beiden Modi, bis man sie einzeln ersetzt oder zurücksetzt', () => {
+  expect(bookBackground(scanDefaults(), 'light')).toBeUndefined()
+  const legacy = { bg: '#af9687' }
+  expect(bookBackground(legacy, 'dark')).toBe(legacy.bg)
+  const updated = changeBackground(legacy, 'dark', 'moon')
+  expect(bookBackground(updated, 'light')).toBe(legacy.bg)
+  expect(bookBackground(updated, 'dark')).toBe('moon')
+  const restored = JSON.parse(JSON.stringify(changeBackground(updated, 'light')))
+  expect(bookBackground(restored, 'light')).toBeUndefined()
+  expect(bookBackground(restored, 'dark')).toBe('moon')
+  expect(bookBackground({ bg: 'unknown' }, 'light')).toBeUndefined()
+})
+
 test('PDF text, stable ID and a note across a database restart', async () => {
   const data = readFileSync('test-results/samples/Text.pdf')
   const id = await hash(new Blob([new Uint8Array(data)]))
