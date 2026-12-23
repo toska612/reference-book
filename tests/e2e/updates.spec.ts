@@ -103,8 +103,13 @@ test('Bücherstapel und Vogelpaar bleiben nach dem Import und beim Suchen sichtb
   await btn(p, 'Weiterlesen').click()
   await expect(p.locator('.reader')).toBeVisible()
 })
-test('Eigene Vogelbilder für Notizexport und Bucherweiterung', async ({ page: p }) => {
+test('Eigene Vogelbilder für Lesezeichen, Notizexport und Bucherweiterung', async ({ page: p }) => {
   await p.goto('/')
+  await btn(p, 'Lesezeichen').click()
+  const bookmark = p.locator('.sectionBanner img.sectionArt')
+  await expect(bookmark).toBeVisible()
+  await expect(bookmark).toHaveAttribute('src', '/birds/bookmark.webp')
+  await bookmark.evaluate((image: HTMLImageElement) => image.decode())
   for (const [section, file] of [
     ['Notizen als PDF', 'notes'],
     ['Buch erweitern', 'binder'],

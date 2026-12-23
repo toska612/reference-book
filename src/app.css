@@ -3210,6 +3210,10 @@ pre {
   width: min(38%, 285px);
   filter: drop-shadow(0 6px 6px #97576d15);
 }
+img.sectionArt {
+  aspect-ratio: 300 / 154;
+  object-fit: contain;
+}
 .sectionBanner .cover {
   width: 72px;
   cursor: default;

@@ -4,6 +4,9 @@ export function SectionArt({
 }: {
   section: 'Sammlungen' | 'Lesezeichen' | 'Notizen' | 'Notizen als PDF' | 'Buch erweitern'
 }) {
+  if (section === 'Lesezeichen') {
+    return <img className="sectionArt" src="/birds/bookmark.webp" alt="" />
+  }
   return (
     <svg className="sectionArt" viewBox="0 0 300 154" aria-hidden="true" focusable="false">
       <ellipse cx="153" cy="135" rx="114" ry="7" fill="#b46f89" opacity=".14" />
@@ -23,15 +26,6 @@ export function SectionArt({
         <image href="/birds/notes.webp" x="20" y="7" width="262" height="136" />
       ) : section === 'Buch erweitern' ? (
         <image href="/birds/binder.webp" x="25" y="3" width="250" height="140" />
-      ) : section === 'Lesezeichen' ? (
-        <>
-          <image href="/books.svg" x="18" y="18" width="187" height="136" />
-          <g transform="translate(85 49) rotate(8)">
-            <image href="/ribbon.svg" width="47" height="84" />
-            <image href="/bow.png" x="-4" y="-11" width="58" height="44" />
-          </g>
-          <image href="/birds/mint.webp" x="144" y="6" width="139" height="139" />
-        </>
       ) : (
         <>
           <g transform="translate(32 34) rotate(-10)" stroke="#b8778e" strokeWidth="1.2">
